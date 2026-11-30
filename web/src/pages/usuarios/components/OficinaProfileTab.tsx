@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,156 +21,117 @@ const PAYMENT_TERMS_OPTIONS: { value: PaymentTerms; label: string }[] = [
   { value: "mensal", label: "Mensal" },
   { value: "personalizado", label: "Personalizado" },
 ];
-
 const KNOWN_PAYMENT_TERMS = new Set(["semanal", "quinzenal", "mensal"]);
 
 const FIELD_MAP: Record<string, string> = {
-  nome_responsavel: "responsible",
-  email: "email",
-  email_secundario: "secondaryEmail",
-  codigo_pais_telefone: "phone",
-  numero_telefone: "phone",
-  iso_pais_telefone: "phone",
-  telefone_secundario: "whatsapp",
-  codigo_pais_telefone_secundario: "whatsapp",
-  iso_pais_telefone_secundario: "whatsapp",
-  rua: "street",
-  numero: "number",
-  complemento: "complement",
-  cidade: "city",
-  estado: "state",
-  cep: "zip",
-  pais: "country",
-  prazo_pagamento: "paymentTerm",
-  telefone_titular: "phoneOwner",
-  telefone_secundario_titular: "whatsappOwner",
-  nome_fantasia: "tradeName",
-  razao_social: "companyName",
-  documento: "companyDocument",
+  nome_responsavel: "responsible", email: "email", email_secundario: "secondaryEmail",
+  codigo_pais_telefone: "phone", numero_telefone: "phone", iso_pais_telefone: "phone",
+  telefone_secundario: "whatsapp", codigo_pais_telefone_secundario: "whatsapp",
+  iso_pais_telefone_secundario: "whatsapp", rua: "street", numero: "number",
+  complemento: "complement", cidade: "city", estado: "state", cep: "zip", pais: "country",
+  prazo_pagamento: "paymentTerm", telefone_titular: "phoneOwner",
+  telefone_secundario_titular: "whatsappOwner", nome_fantasia: "tradeName",
+  razao_social: "companyName", documento: "companyDocument",
 };
 
-type Props = {
-  user: AppUser;
-  onUserUpdated: (user: AppUser) => void;
+type Props = { user: AppUser; onUserUpdated: (user: AppUser) => void };
+type FormValues = {
+  tradeName: string; companyName: string; companyDocument: string; responsible: string;
+  email: string; secondaryEmail: string; phone: PhoneValue; phoneOwner: string;
+  whatsapp: PhoneValue; whatsappOwner: string; street: string; number: string;
+  complement: string; city: string; state: string; zip: string; countryIso: string;
+  paymentTerm: PaymentTerms; customPaymentTerm: string;
 };
+
+function getInitialValues(user: AppUser): FormValues {
+  const loadedPaymentTerm = user.paymentTerm ?? "mensal";
+  const knownTerm = KNOWN_PAYMENT_TERMS.has(loadedPaymentTerm);
+  return {
+    tradeName: user.tradeName ?? user.name ?? "", companyName: user.companyName ?? "",
+    companyDocument: user.companyDocument ?? user.document ?? "", responsible: user.responsible ?? "",
+    email: user.email, secondaryEmail: user.secondaryEmail ?? "",
+    phone: { codigo_pais_telefone: user.phoneCountryCode ?? "+39", numero_telefone: user.phoneNumber ?? "", iso_pais_telefone: user.phoneCountryIso ?? "IT" },
+    phoneOwner: user.phoneOwner ?? "",
+    whatsapp: { codigo_pais_telefone: user.secondaryPhoneCountryCode ?? "+39", numero_telefone: user.secondaryPhoneNumber ?? "", iso_pais_telefone: user.secondaryPhoneCountryIso ?? "IT" },
+    whatsappOwner: user.secondaryPhoneOwner ?? "", street: user.street ?? "", number: user.number ?? "",
+    complement: user.complement ?? "", city: user.city ?? "", state: user.state ?? "", zip: user.zip ?? "",
+    countryIso: user.country ?? "", paymentTerm: knownTerm ? loadedPaymentTerm as PaymentTerms : "personalizado",
+    customPaymentTerm: knownTerm ? "" : loadedPaymentTerm,
+  };
+}
 
 export default function OficinaProfileTab({ user, onUserUpdated }: Props) {
-  const [tradeName, setTradeName] = useState(user.tradeName ?? user.name ?? "");
-  const [companyName, setCompanyName] = useState(user.companyName ?? "");
-  const [companyDocument, setCompanyDocument] = useState(user.companyDocument ?? user.document ?? "");
-  const [responsible, setResponsible] = useState(user.responsible ?? "");
-  const [email, setEmail] = useState(user.email);
-  const [secondaryEmail, setSecondaryEmail] = useState(user.secondaryEmail ?? "");
-  const [phone, setPhone] = useState<PhoneValue>({
-    codigo_pais_telefone: user.phoneCountryCode ?? "+39",
-    numero_telefone: user.phoneNumber ?? "",
-    iso_pais_telefone: user.phoneCountryIso ?? "IT",
-  });
-  const [phoneOwner, setPhoneOwner] = useState(user.phoneOwner ?? "");
-  const [whatsapp, setWhatsapp] = useState<PhoneValue>({
-    codigo_pais_telefone: user.secondaryPhoneCountryCode ?? "+39",
-    numero_telefone: user.secondaryPhoneNumber ?? "",
-    iso_pais_telefone: user.secondaryPhoneCountryIso ?? "IT",
-  });
-  const [whatsappOwner, setWhatsappOwner] = useState(user.secondaryPhoneOwner ?? "");
-  const [street, setStreet] = useState(user.street ?? "");
-  const [number, setNumber] = useState(user.number ?? "");
-  const [complement, setComplement] = useState(user.complement ?? "");
-  const [city, setCity] = useState(user.city ?? "");
-  const [state, setState] = useState(user.state ?? "");
-  const [zip, setZip] = useState(user.zip ?? "");
-  const [countryIso, setCountryIso] = useState(user.country ?? "");
-
-  const loadedPaymentTerm = user.paymentTerm ?? "mensal";
-  const [paymentTerm, setPaymentTerm] = useState(
-    KNOWN_PAYMENT_TERMS.has(loadedPaymentTerm) ? loadedPaymentTerm : "personalizado",
-  );
-  const [customPaymentTerm, setCustomPaymentTerm] = useState(
-    KNOWN_PAYMENT_TERMS.has(loadedPaymentTerm) ? "" : loadedPaymentTerm,
-  );
-
+  const [values, setValues] = useState(() => getInitialValues(user));
+  const [editing, setEditing] = useState(false);
+  const [showSecondPhone, setShowSecondPhone] = useState(Boolean(user.secondaryPhoneNumber));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [passwordSaving, setPasswordSaving] = useState(false);
-  const { markDirty, markSaved } = useUnsavedChanges();
+  const { markDirty, markSaved, confirmDiscard } = useUnsavedChanges();
 
   useEffect(() => {
-    setTradeName(user.tradeName ?? user.name ?? "");
-    setCompanyName(user.companyName ?? "");
-    setCompanyDocument(user.companyDocument ?? user.document ?? "");
-    setResponsible(user.responsible ?? "");
-    setEmail(user.email);
-    setSecondaryEmail(user.secondaryEmail ?? "");
-    setPhone({
-      codigo_pais_telefone: user.phoneCountryCode ?? "+39",
-      numero_telefone: user.phoneNumber ?? "",
-      iso_pais_telefone: user.phoneCountryIso ?? "IT",
-    });
-    setPhoneOwner(user.phoneOwner ?? "");
-    setWhatsapp({
-      codigo_pais_telefone: user.secondaryPhoneCountryCode ?? "+39",
-      numero_telefone: user.secondaryPhoneNumber ?? "",
-      iso_pais_telefone: user.secondaryPhoneCountryIso ?? "IT",
-    });
-    setWhatsappOwner(user.secondaryPhoneOwner ?? "");
+    setValues(getInitialValues(user));
+    setShowSecondPhone(Boolean(user.secondaryPhoneNumber));
+    setEditing(false);
+    setErrors({});
     markSaved();
-    setStreet(user.street ?? "");
-    setNumber(user.number ?? "");
-    setComplement(user.complement ?? "");
-    setCity(user.city ?? "");
-    setState(user.state ?? "");
-    setZip(user.zip ?? "");
-    setCountryIso(user.country ?? "");
-  }, [user]);
+  }, [user, markSaved]);
+
+  function update<K extends keyof FormValues>(key: K, value: FormValues[K]) {
+    setValues((current) => ({ ...current, [key]: value }));
+  }
+
+  function cancelEditing() {
+    if (!confirmDiscard()) return;
+    setValues(getInitialValues(user));
+    setShowSecondPhone(Boolean(user.secondaryPhoneNumber));
+    setErrors({});
+    setEditing(false);
+    markSaved();
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!editing) return;
     setSubmitting(true);
     setErrors({});
-    const prazoPagamento = paymentTerm === "personalizado" ? customPaymentTerm.trim() : paymentTerm;
-
+    const prazoPagamento = values.paymentTerm === "personalizado"
+      ? values.customPaymentTerm.trim()
+      : values.paymentTerm;
     try {
       const data = await userService.update(user.id, {
-        nome_fantasia: tradeName.trim() || null,
-        razao_social: companyName.trim() || null,
-        documento: companyDocument.trim() || null,
-        nome_responsavel: responsible.trim() || null,
-        email: email.trim().toLowerCase(),
-        email_secundario: secondaryEmail.trim().toLowerCase() || null,
-        codigo_pais_telefone: phone.codigo_pais_telefone,
-        numero_telefone: phone.numero_telefone,
-        telefone_titular: phoneOwner.trim() || null,
-        iso_pais_telefone: phone.iso_pais_telefone,
-        telefone_secundario: whatsapp.numero_telefone || null,
-        telefone_secundario_titular: whatsapp.numero_telefone ? (whatsappOwner.trim() || null) : null,
-        codigo_pais_telefone_secundario: whatsapp.numero_telefone ? whatsapp.codigo_pais_telefone : null,
-        iso_pais_telefone_secundario: whatsapp.numero_telefone ? whatsapp.iso_pais_telefone : null,
-        rua: street.trim() || null,
-        numero: number.trim() || null,
-        complemento: complement.trim() || null,
-        cidade: city.trim() || null,
-        estado: state.trim() || null,
-        cep: zip.trim() || null,
-        pais: countryIso || null,
-        prazo_pagamento: prazoPagamento || null,
+        nome_fantasia: values.tradeName.trim() || null,
+        razao_social: values.companyName.trim() || null,
+        documento: values.companyDocument.trim() || null,
+        nome_responsavel: values.responsible.trim() || null,
+        email: values.email.trim().toLowerCase(),
+        email_secundario: values.secondaryEmail.trim().toLowerCase() || null,
+        codigo_pais_telefone: values.phone.codigo_pais_telefone,
+        numero_telefone: values.phone.numero_telefone,
+        telefone_titular: values.phoneOwner.trim() || null,
+        iso_pais_telefone: values.phone.iso_pais_telefone,
+        telefone_secundario: showSecondPhone ? values.whatsapp.numero_telefone || null : null,
+        telefone_secundario_titular: showSecondPhone && values.whatsapp.numero_telefone ? values.whatsappOwner.trim() || null : null,
+        codigo_pais_telefone_secundario: showSecondPhone && values.whatsapp.numero_telefone ? values.whatsapp.codigo_pais_telefone : null,
+        iso_pais_telefone_secundario: showSecondPhone && values.whatsapp.numero_telefone ? values.whatsapp.iso_pais_telefone : null,
+        rua: values.street.trim() || null, numero: values.number.trim() || null,
+        complemento: values.complement.trim() || null, cidade: values.city.trim() || null,
+        estado: values.state.trim() || null, cep: values.zip.trim() || null,
+        pais: values.countryIso || null, prazo_pagamento: prazoPagamento || null,
       });
-
       onUserUpdated(data);
       markSaved();
+      setEditing(false);
       toast.success("Alterações salvas.");
     } catch (error) {
       const validationErrors = getApiValidationErrors(error);
       if (validationErrors) {
         const mapped: Record<string, string> = {};
-        for (const [field, message] of Object.entries(validationErrors)) {
-          mapped[FIELD_MAP[field] ?? field] = message;
-        }
+        for (const [field, message] of Object.entries(validationErrors)) mapped[FIELD_MAP[field] ?? field] = message;
         setErrors(mapped);
-      } else {
-        toast.error(getApiErrorMessage(error));
-      }
+      } else toast.error(getApiErrorMessage(error));
     } finally {
       setSubmitting(false);
     }
@@ -180,13 +142,9 @@ export default function OficinaProfileTab({ user, onUserUpdated }: Props) {
       toast.error("Confirme a nova senha corretamente.");
       return;
     }
-
     setPasswordSaving(true);
     try {
-      const { message } = await userService.updatePassword(user.id, {
-        senha: newPassword,
-        confirmar_senha: confirmPassword,
-      });
+      const { message } = await userService.updatePassword(user.id, { senha: newPassword, confirmar_senha: confirmPassword });
       toast.success(message);
       setNewPassword("");
       setConfirmPassword("");
@@ -197,118 +155,57 @@ export default function OficinaProfileTab({ user, onUserUpdated }: Props) {
     }
   }
 
-  return (
-    <>
-      <form onSubmit={handleSubmit} onChange={markDirty} className="space-y-6">
-        <div className="pb-4 border-b border-border">
-          <h3 className="font-semibold">Perfil da oficina</h3>
-          <p className="text-xs text-muted-foreground mt-1">
-            Preenchimento: {user.profileCompletionPercent ?? 0}%
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="space-y-2"><Label>Nome da oficina</Label><Input value={tradeName} onChange={(e) => setTradeName(e.target.value)} /></div>
-          <div className="space-y-2"><Label>Razão social</Label><Input value={companyName} onChange={(e) => setCompanyName(e.target.value)} /></div>
-          <div className="space-y-2 md:col-span-2"><Label>CNPJ</Label><Input value={companyDocument} onChange={(e) => setCompanyDocument(e.target.value)} /></div>
-          <div className="space-y-2 md:col-span-2">
-            <Label>Nome do responsável</Label>
-            <Input value={responsible} onChange={(e) => setResponsible(e.target.value)} />
-            {errors.responsible && <p className="text-xs text-destructive">{errors.responsible}</p>}
-          </div>
-          <div className="space-y-2"><PhoneInput label="Telefone" value={phone} onChange={setPhone} error={errors.phone} /><Label>De quem é este telefone?</Label><Input value={phoneOwner} onChange={(e) => setPhoneOwner(e.target.value)} placeholder="Ex.: Responsável" />{errors.phoneOwner && <p className="text-xs text-destructive">{errors.phoneOwner}</p>}</div>
-          <div className="space-y-2"><PhoneInput label="WhatsApp" value={whatsapp} onChange={setWhatsapp} error={errors.whatsapp} /><Label>De quem é este telefone?</Label><Input value={whatsappOwner} onChange={(e) => setWhatsappOwner(e.target.value)} placeholder="Ex.: Recepção" />{errors.whatsappOwner && <p className="text-xs text-destructive">{errors.whatsappOwner}</p>}</div>
-          <div className="space-y-2">
-            <Label>E-mail</Label>
-            <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-            {errors.email && <p className="text-xs text-destructive">{errors.email}</p>}
-          </div>
-          <div className="space-y-2">
-            <Label>E-mail secundário</Label>
-            <Input type="email" value={secondaryEmail} onChange={(e) => setSecondaryEmail(e.target.value)} />
-            {errors.secondaryEmail && <p className="text-xs text-destructive">{errors.secondaryEmail}</p>}
-          </div>
-          <div className="space-y-2 md:col-span-2">
-            <Label>Rua</Label>
-            <Input value={street} onChange={(e) => setStreet(e.target.value)} />
-          </div>
-          <div className="space-y-2">
-            <Label>Número</Label>
-            <Input value={number} onChange={(e) => setNumber(e.target.value)} />
-          </div>
-          <div className="space-y-2">
-            <Label>Complemento</Label>
-            <Input value={complement} onChange={(e) => setComplement(e.target.value)} />
-          </div>
-          <div className="space-y-2">
-            <Label>Cidade</Label>
-            <CityInput listId={`oficina-city-${user.id}`} value={city} onChange={(e) => setCity(e.target.value)} placeholder="Digite para localizar a cidade" />
-          </div>
-          <div className="space-y-2">
-            <Label>Estado</Label>
-            <Input value={state} onChange={(e) => setState(e.target.value)} />
-          </div>
-          <div className="space-y-2">
-            <Label>CEP</Label>
-            <Input value={zip} onChange={(e) => setZip(e.target.value)} />
-          </div>
-          <div className="space-y-2">
-            <Label>País</Label>
-            <Select value={countryIso} onValueChange={(value) => { setCountryIso(value); markDirty(); }}>
-              <SelectTrigger><SelectValue placeholder="Selecionar" /></SelectTrigger>
-              <SelectContent className="max-h-72">
-                {COUNTRIES.map((c) => (
-                  <SelectItem key={c.code} value={c.code}>{c.code}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-2 md:col-span-2">
-            <Label>Prazo de pagamento</Label>
-            <Select value={paymentTerm} onValueChange={(value) => { setPaymentTerm(value as PaymentTerms); markDirty(); }}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {PAYMENT_TERMS_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {paymentTerm === "personalizado" && (
-              <Input
-                className="mt-2"
-                placeholder="Descreva o prazo de pagamento"
-                value={customPaymentTerm}
-                onChange={(e) => setCustomPaymentTerm(e.target.value)}
-              />
-            )}
-          </div>
-        </div>
-
-        <div className="flex justify-end pt-4 border-t border-border">
-          <Button type="submit" disabled={submitting}>
-            {submitting ? "Salvando..." : "Salvar alterações"}
-          </Button>
-        </div>
-      </form>
-
-      <div className="mt-8 pt-6 border-t border-border space-y-4">
-        <h3 className="font-semibold">Alterar senha</h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="space-y-2">
-            <Label>Nova senha</Label>
-            <Input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" />
-          </div>
-          <div className="space-y-2">
-            <Label>Confirmar senha</Label>
-            <Input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" />
-          </div>
-        </div>
-        <Button type="button" variant="outline" disabled={passwordSaving} onClick={handlePasswordChange}>
-          {passwordSaving ? "Salvando..." : "Atualizar senha"}
-        </Button>
+  function actions(position: "top" | "bottom") {
+    return <div key={`${position}-${editing ? "editing" : "readonly"}`} className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+      <div className="flex gap-2">
+        {editing ? <>
+          <Button key={`save-${position}`} type="submit" disabled={submitting}>{submitting ? "Salvando..." : "Salvar"}</Button>
+          <Button key={`cancel-${position}`} type="button" variant="outline" onClick={cancelEditing} disabled={submitting}>Cancelar</Button>
+        </> : <Button key={`edit-${position}`} type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setEditing(true); markSaved(); }}>Editar</Button>}
       </div>
+      <UserSuspendAction user={user} onUserUpdated={onUserUpdated} compact />
+    </div>;
+  }
 
-      <UserSuspendAction user={user} onUserUpdated={onUserUpdated} />
-    </>
-  );
+  const disabled = !editing;
+  const fieldClass = "space-y-2";
+  const selectPaymentTerm = values.paymentTerm;
+
+  return <div className="space-y-6">
+    <form onSubmit={handleSubmit} onChange={markDirty} className="space-y-6">
+      {actions("top")}
+      <p className="text-xs text-muted-foreground">Preenchimento: {user.profileCompletionPercent ?? 0}%</p>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <section className="space-y-4">
+          <h3 className="font-semibold text-base border-b border-border pb-2">Dados da oficina</h3>
+          <div className={fieldClass}><Label>Nome da oficina</Label><Input disabled={disabled} value={values.tradeName} onChange={(e) => update("tradeName", e.target.value)} />{errors.tradeName && <p className="text-xs text-destructive">{errors.tradeName}</p>}</div>
+          <div className={fieldClass}><Label>Razão social</Label><Input disabled={disabled} value={values.companyName} onChange={(e) => update("companyName", e.target.value)} />{errors.companyName && <p className="text-xs text-destructive">{errors.companyName}</p>}</div>
+          <div className={fieldClass}><Label>Celular da oficina</Label><PhoneInput disabled={disabled} label="" value={values.phone} onChange={(value) => update("phone", value)} error={errors.phone} /><Label>De quem é este telefone?</Label><Input disabled={disabled} value={values.phoneOwner} onChange={(e) => update("phoneOwner", e.target.value)} placeholder="Ex.: Recepção" />{errors.phoneOwner && <p className="text-xs text-destructive">{errors.phoneOwner}</p>}</div>
+          <div className={fieldClass}><Label>E-mail</Label><Input disabled={disabled} type="email" value={values.email} onChange={(e) => update("email", e.target.value)} />{errors.email && <p className="text-xs text-destructive">{errors.email}</p>}</div>
+          <div className={fieldClass}><Label>E-mail secundário</Label><Input disabled={disabled} type="email" value={values.secondaryEmail} onChange={(e) => update("secondaryEmail", e.target.value)} />{errors.secondaryEmail && <p className="text-xs text-destructive">{errors.secondaryEmail}</p>}</div>
+          <div className={fieldClass}><Label>CNPJ</Label><Input disabled={disabled} value={values.companyDocument} onChange={(e) => update("companyDocument", e.target.value)} />{errors.companyDocument && <p className="text-xs text-destructive">{errors.companyDocument}</p>}</div>
+          <div className={fieldClass}><Label>Rua</Label><Input disabled={disabled} value={values.street} onChange={(e) => update("street", e.target.value)} /></div>
+          <div className="grid grid-cols-2 gap-3"><div className={fieldClass}><Label>Número</Label><Input disabled={disabled} value={values.number} onChange={(e) => update("number", e.target.value)} /></div><div className={fieldClass}><Label>Complemento</Label><Input disabled={disabled} value={values.complement} onChange={(e) => update("complement", e.target.value)} /></div></div>
+          <div className="grid grid-cols-2 gap-3"><div className={fieldClass}><Label>Cidade</Label><CityInput disabled={disabled} listId={`oficina-city-${user.id}`} value={values.city} onChange={(e) => update("city", e.target.value)} placeholder="Cidade" /></div><div className={fieldClass}><Label>Estado</Label><Input disabled={disabled} value={values.state} onChange={(e) => update("state", e.target.value)} /></div></div>
+          <div className="grid grid-cols-2 gap-3"><div className={fieldClass}><Label>CEP</Label><Input disabled={disabled} value={values.zip} onChange={(e) => update("zip", e.target.value)} /></div><div className={fieldClass}><Label>País</Label><Select disabled={disabled} value={values.countryIso} onValueChange={(value) => { update("countryIso", value); markDirty(); }}><SelectTrigger><SelectValue placeholder="Selecionar" /></SelectTrigger><SelectContent className="max-h-72">{COUNTRIES.map((country) => <SelectItem key={country.code} value={country.code}>{country.code}</SelectItem>)}</SelectContent></Select></div></div>
+          <div className="h-4" aria-hidden="true" />
+          {editing && !showSecondPhone && <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => { setShowSecondPhone(true); markDirty(); }}><Plus className="w-4 h-4 mr-1" />Adicionar número</Button>}
+        </section>
+
+        <section className="space-y-4">
+          <h3 className="font-semibold text-base border-b border-border pb-2">Informações</h3>
+          <div className={fieldClass}><Label>Nome do responsável</Label><Input disabled={disabled} value={values.responsible} onChange={(e) => update("responsible", e.target.value)} />{errors.responsible && <p className="text-xs text-destructive">{errors.responsible}</p>}</div>
+          {showSecondPhone ? <div className={fieldClass}><Label>Celular do responsável</Label><PhoneInput disabled={disabled} label="" value={values.whatsapp} onChange={(value) => update("whatsapp", value)} error={errors.whatsapp} /><Label>De quem é este telefone?</Label><Input disabled={disabled} value={values.whatsappOwner} onChange={(e) => update("whatsappOwner", e.target.value)} placeholder="Ex.: Responsável" />{errors.whatsappOwner && <p className="text-xs text-destructive">{errors.whatsappOwner}</p>}{editing && <Button type="button" variant="ghost" size="sm" className="w-fit px-0" onClick={() => { setShowSecondPhone(false); update("whatsapp", { ...values.whatsapp, numero_telefone: "" }); markDirty(); }}>Remover celular adicional</Button>}</div> : <div className={fieldClass}><Label>Celular do responsável</Label><p className="text-sm text-muted-foreground py-2">Nenhum celular adicional informado.</p></div>}
+          <div className={fieldClass}><Label>Prazo de pagamento</Label><Select disabled={disabled} value={selectPaymentTerm} onValueChange={(value) => { update("paymentTerm", value as PaymentTerms); markDirty(); }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{PAYMENT_TERMS_OPTIONS.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent></Select>{selectPaymentTerm === "personalizado" && <Input disabled={disabled} className="mt-2" placeholder="Descreva o prazo de pagamento" value={values.customPaymentTerm} onChange={(e) => update("customPaymentTerm", e.target.value)} />}{errors.paymentTerm && <p className="text-xs text-destructive">{errors.paymentTerm}</p>}</div>
+        </section>
+      </div>
+      {actions("bottom")}
+    </form>
+
+    <section className="space-y-4 border-t border-border pt-6">
+      <h3 className="font-semibold">Alterar senha</h3>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4"><div className={fieldClass}><Label>Nova senha</Label><Input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" /></div><div className={fieldClass}><Label>Confirmar nova senha</Label><Input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" /></div></div>
+      <Button type="button" variant="outline" disabled={passwordSaving} onClick={handlePasswordChange}>{passwordSaving ? "Salvando..." : "Atualizar senha"}</Button>
+    </section>
+  </div>;
 }

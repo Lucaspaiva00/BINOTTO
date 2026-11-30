@@ -10,7 +10,7 @@ import { userService } from "@/services/userService";
 import type { AppUser } from "@/types/user";
 import OficinaProfileTab from "./components/OficinaProfileTab";
 import OficinaDocumentsTab from "./components/OficinaDocumentsTab";
-import OficinaSupportTab from "./components/OficinaSupportTab";
+import OficinaSettingsTab from "./components/OficinaSettingsTab";
 import TecnicoProfileTab from "./components/TecnicoProfileTab";
 import TecnicoDocumentsTab from "./components/TecnicoDocumentsTab";
 
@@ -36,7 +36,7 @@ export default function UserEdit() {
   const displayName = user.name || user.tradeName || user.nickname || user.email;
   const isActive = user.status === "ativo";
 
-  return <AppLayout title={isTech ? "Usuário" : "Editar usuário"} subtitle={displayName}>
+  return <AppLayout title="Usuário" subtitle={displayName}>
     <Button variant="ghost" size="sm" onClick={() => navigate("/usuarios")} className="mb-4"><ArrowLeft className="w-4 h-4 mr-2" />Voltar para usuários</Button>
     <div className="bg-card border border-border rounded-2xl p-4 sm:p-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-border">
@@ -46,11 +46,11 @@ export default function UserEdit() {
         <TabsList className="flex flex-wrap h-auto">
           <TabsTrigger value="perfil">Perfil</TabsTrigger>
           <TabsTrigger value="documentos">Documentos</TabsTrigger>
-          {!isTech && <TabsTrigger value="suporte">Suporte</TabsTrigger>}
+          {!isTech && <TabsTrigger value="configuracoes">Configurações</TabsTrigger>}
         </TabsList>
         <TabsContent value="perfil" className="mt-6">{isTech ? <TecnicoProfileTab user={user} onUserUpdated={setUser} /> : <OficinaProfileTab user={user} onUserUpdated={setUser} />}</TabsContent>
         <TabsContent value="documentos" className="mt-6">{isTech ? <TecnicoDocumentsTab userId={user.id} /> : <OficinaDocumentsTab userId={user.id} />}</TabsContent>
-        {!isTech && <TabsContent value="suporte" className="mt-6"><OficinaSupportTab userId={user.id} /></TabsContent>}
+        {!isTech && <TabsContent value="configuracoes" className="mt-6"><OficinaSettingsTab userId={user.id} /></TabsContent>}
       </Tabs>
     </div>
   </AppLayout>;
