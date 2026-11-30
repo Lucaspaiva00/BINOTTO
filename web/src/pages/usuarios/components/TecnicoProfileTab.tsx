@@ -136,7 +136,7 @@ export default function TecnicoProfileTab({ user, onUserUpdated }: Props) {
 
   function actions() {
     return <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
-      <div className="flex gap-2">{editing ? <><Button type="submit" disabled={submitting}>{submitting ? "Salvando..." : "Salvar"}</Button><Button type="button" variant="outline" onClick={cancelEditing} disabled={submitting}>Cancelar</Button></> : <Button type="button" onClick={() => { setEditing(true); markSaved(); }}>Editar</Button>}</div>
+      <div className="flex gap-2">{editing ? <><Button key="save" type="submit" disabled={submitting}>{submitting ? "Salvando..." : "Salvar"}</Button><Button key="cancel" type="button" variant="outline" onClick={cancelEditing} disabled={submitting}>Cancelar</Button></> : <Button key="edit" type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setEditing(true); markSaved(); }}>Editar</Button>}</div>
       <UserSuspendAction user={user} onUserUpdated={onUserUpdated} compact />
     </div>;
   }
