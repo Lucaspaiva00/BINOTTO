@@ -324,6 +324,9 @@ class UsuarioController extends Controller
                 'cep' => 'cep',
                 'pais' => 'pais',
                 'prazo_pagamento' => 'prazo_pagamento',
+                'preco_reparacao' => 'preco_reparacao',
+                'aw_reparacao' => 'aw_reparacao',
+                'preco_tecnico_reparacao' => 'preco_tecnico_reparacao',
             ];
 
             foreach ($map as $input => $column) {

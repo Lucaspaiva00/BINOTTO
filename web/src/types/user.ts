@@ -32,6 +32,9 @@ export interface AppUser {
   zip?: string | null;
   country: string | null;
   paymentTerm: string | null;
+  repairPrice?: number | null;
+  repairAw?: number | null;
+  repairTechnicianPrice?: number | null;
   languages?: Array<{ idioma: string; nivel: "basico" | "intermediario" | "avancado" | "fluente" | "nativo" }>;
   bankName?: string | null;
   bankIban?: string | null;
@@ -72,6 +75,17 @@ export interface CreateUserPayload {
   apelido?: string | null;
   nome_fantasia?: string;
   nome_responsavel?: string;
+  razao_social?: string | null;
+  documento?: string | null;
+  telefone_secundario?: string | null;
+  rua?: string | null; numero?: string | null; complemento?: string | null; cidade?: string | null;
+  estado?: string | null; cep?: string | null; pais?: string | null;
+  nome_fantasia_empresa?: string | null; razao_social_empresa?: string | null;
+  cnpj_empresa?: string | null; endereco_empresa?: string | null;
+  banco_nome?: string | null; banco_iban?: string | null; banco_swift?: string | null; banco_endereco?: string | null;
+  prazo_pagamento?: string | null;
+  codigo_pais_telefone_secundario?: string | null; iso_pais_telefone_secundario?: string | null;
+  telefone_secundario_titular?: string | null;
 }
 
 export interface UpdateUserPayload {
@@ -104,6 +118,9 @@ export interface UpdateUserPayload {
   pais?: string | null;
   status?: boolean;
   prazo_pagamento?: string | null;
+  preco_reparacao?: number | null;
+  aw_reparacao?: number | null;
+  preco_tecnico_reparacao?: number | null;
   idiomas?: Array<{ idioma: string; nivel: "basico" | "intermediario" | "avancado" | "fluente" | "nativo" }> | null;
   banco_nome?: string | null;
   banco_iban?: string | null;
@@ -121,6 +138,7 @@ export interface OficinaDocument {
   mime_type: string | null;
   tamanho: number | null;
   tipo: string;
+  visivel_app: boolean;
   arquivo_url?: string | null;
   tamanho_formatado?: string | null;
   created_at?: string;

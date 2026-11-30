@@ -30,6 +30,9 @@ class Oficina extends Model
         'estado',
         'pais',
         'prazo_pagamento',
+        'preco_reparacao',
+        'aw_reparacao',
+        'preco_tecnico_reparacao',
     ];
 
     protected $casts = [

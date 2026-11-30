@@ -2,7 +2,7 @@ export const PERICIA_COLUMNS = { date: "Data", workshop: "Oficina", inspector: "
 export const FINANCE_COLUMNS = { date: "Data", workshop: "Cliente", city: "Cidade", country: "País", value: "Valor", vat: "IVA", accounting: "Contabilidade", total: "Valor total", model: "Modelo", plate: "Placa", chassis: "Chassi" };
 export const PAYABLE_COLUMNS = { date: "Data", number: "Número", workshop: "Técnico", city: "Cidade", country: "País", value: "Valor", vat: "IVA", accounting: "Contabilidade" };
 
-export function getTableColumns<T extends string>(key: string, labels: Record<T, string>) {
+export function getTableColumns<T extends string>(key: string, labels: Partial<Record<T, string>>) {
   const defaults = Object.keys(labels) as T[];
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(key) ?? "null");

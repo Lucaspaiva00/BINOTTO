@@ -53,6 +53,7 @@ Route::prefix('admin')->middleware(['locale'])->group(function () {
             Route::get('/{id}/documentos', [AdminOficinaDocumentoController::class, 'index']);
             Route::post('/{id}/documentos', [AdminOficinaDocumentoController::class, 'store']);
             Route::delete('/{id}/documentos/{documentoId}', [AdminOficinaDocumentoController::class, 'destroy']);
+            Route::patch('/{id}/documentos/{documentoId}/visibilidade', [AdminOficinaDocumentoController::class, 'updateVisibility']);
 
             Route::get('/{id}/suporte', [AdminSuporteChamadoController::class, 'index']);
             Route::post('/{id}/suporte', [AdminSuporteChamadoController::class, 'store']);

@@ -59,6 +59,24 @@ class OficinaDocumentoController extends Controller
         ]);
     }
 
+    public function updateVisibility(Request $request, int $usuarioId, int $documentoId)
+    {
+        $data = $request->validate(['visivel_app' => ['required', 'boolean']]);
+        $usuario = $this->resolveUsuario($usuarioId);
+        if (!$usuario || $usuario->perfil !== 'OFICINA' || !$usuario->oficina) {
+            return response()->json(['message' => __('main.oficina_not_found')], 404);
+        }
+
+        $documento = OficinaDocumento::query()
+            ->where('oficina_id', $usuario->oficina->id)
+            ->where('tipo', 'doc_empresa')
+            ->find($documentoId);
+        if (!$documento) return response()->json(['message' => 'Documento não encontrado.'], 404);
+
+        $documento->update(['visivel_app' => $data['visivel_app']]);
+        return response()->json(['document' => $documento->fresh()]);
+    }
+
     public function store(Request $request, int $usuarioId)
     {
         try {

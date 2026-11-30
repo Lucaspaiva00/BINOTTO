@@ -26,6 +26,7 @@ class OficinaDocumentoController extends Controller
 
         $documentos = OficinaDocumento::query()
             ->where('oficina_id', $oficina->id)
+            ->where('visivel_app', true)
             ->latest()
             ->get();
 
@@ -102,6 +103,7 @@ class OficinaDocumentoController extends Controller
 
         $documento = OficinaDocumento::query()
             ->where('oficina_id', $oficina->id)
+            ->where('visivel_app', true)
             ->find($id);
 
         if (!$documento) {

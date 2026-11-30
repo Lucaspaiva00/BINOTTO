@@ -2,7 +2,7 @@ import { ColumnFilter } from "@/components/ui/column-filter";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { Wrench, UserRound, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { userService } from "@/services/userService";
 import { getApiErrorMessage } from "@/utils/getApiErrorMessage";
 import { COMMON_COUNTRIES } from "@/constants/countries";
 import type { AppUser, UserType, UserStatus } from "@/types/user";
+import { getUserColumns, USER_COLUMNS, type UserColumn } from "@/constants/userColumnPreferences";
 
 type TypeFilter = "all" | "PERITO" | UserType;
 type StatusFilter = "all" | UserStatus;
@@ -33,6 +34,8 @@ export default function UsersList() {
   const [loading, setLoading] = useState(true);
   const [lastPage, setLastPage] = useState(1);
   const [total, setTotal] = useState(0);
+  const columnsProfile = type === "OFICINA" || type === "PERITO" ? type : "TECNICO";
+  const columns = getUserColumns(columnsProfile);
 
   useEffect(() => {
     let cancelled = false;
@@ -105,52 +108,25 @@ export default function UsersList() {
       </div>
 
       <div className="bg-card border border-border rounded-2xl mt-4 overflow-x-auto">
-        <Table className="min-w-235">
+        <Table className="min-w-max">
           <TableHeader>
             <TableRow>
-              <TableHead className="w-12" />
-              <TableHead>ID</TableHead>
-              <TableHead>{filter("Nome", query, setQuery)}</TableHead>
-              <TableHead>{type === "TECNICO" ? "Apelido" : type === "OFICINA" ? "Responsável" : "Responsável / Apelido"}</TableHead>
-              <TableHead>{filter("Cidade", city, setCity)}</TableHead>
-              <TableHead>{filter("País", country, setCountry, COMMON_COUNTRIES.map(c => [c, c]))}</TableHead>
-              <TableHead>{filter("Status", status, value => setStatus(value as StatusFilter), [["ativo", "Ativos"], ["desativado", "Suspensos"]])}</TableHead>
-              <TableHead>Cadastro</TableHead>
+              {columns.map((column) => <TableHead key={column}>{column === "city" ? filter("Cidade", city, setCity) : column === "country" ? filter("País", country, setCountry, COMMON_COUNTRIES.map(c => [c, c])) : column === "status" ? filter("Status", status, value => setStatus(value as StatusFilter), [["ativo", "Ativos"], ["desativado", "Suspensos"]]) : column === "name" || column === "client" ? filter(USER_COLUMNS[column], query, setQuery) : USER_COLUMNS[column]}</TableHead>)}
             </TableRow>
           </TableHeader>
           <TableBody>
             {loading ? (
-              <TableRow><TableCell colSpan={8} className="text-center py-10"><Spinner className="w-6 h-6 mx-auto" /></TableCell></TableRow>
+              <TableRow><TableCell colSpan={columns.length} className="text-center py-10"><Spinner className="w-6 h-6 mx-auto" /></TableCell></TableRow>
             ) : users.length === 0 && inspectors.length === 0 ? (
-              <TableRow><TableCell colSpan={8} className="text-center py-10 text-muted-foreground">Nenhum usuário encontrado.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={columns.length} className="text-center py-10 text-muted-foreground">Nenhum usuário encontrado.</TableCell></TableRow>
             ) : (
               <> {users.map((u) => (
                 <TableRow key={u.id} onClick={() => navigate(`/usuarios/${u.id}`)} className="cursor-pointer hover:bg-accent/50">
-                  <TableCell>
-                    <div className="w-8 h-8 rounded-full bg-accent flex items-center justify-center text-muted-foreground">
-                      {u.profile === "OFICINA" ? <Wrench className="w-4 h-4" /> : <UserRound className="w-4 h-4" />}
-                    </div>
-                  </TableCell>
-                  <TableCell className="font-medium">#{u.id}</TableCell>
-                  <TableCell><div className="font-medium text-foreground">{u.name ?? "—"}</div></TableCell>
-                  <TableCell>{u.profile === "TECNICO" ? (u.nickname ?? "—") : (u.responsible ?? "—")}</TableCell>
-                  <TableCell>{u.city ?? "—"}</TableCell>
-                  <TableCell>{u.country ?? "—"}</TableCell>
-                  <TableCell>
-                    {u.status === "ativo" ? (
-                      <Badge className="bg-emerald-500/15 text-emerald-500 hover:bg-emerald-500/15 border-transparent">Ativo</Badge>
-                    ) : (
-                      <Badge variant="secondary">Suspenso</Badge>
-                    )}
-                  </TableCell>
-                  <TableCell><span className="text-sm font-medium">{u.profileCompletionPercent != null ? `${u.profileCompletionPercent}%` : "—"}</span></TableCell>
+                  {columns.map((column) => <TableCell key={column}>{renderUserColumn(u, column)}</TableCell>)}
                 </TableRow>
               ))}
                 {(type === "PERITO" || page === 1) && inspectors.map(inspector => <TableRow key={`inspector-${inspector.id}`}>
-                  <TableCell><UserRound className="size-4" /></TableCell>
-                  <TableCell>—</TableCell>
-                  <TableCell className="font-medium">{inspector.nome} <Badge variant="outline">Perito</Badge></TableCell>
-                  <TableCell colSpan={5}>—</TableCell>
+                  {columns.map((column) => <TableCell key={column}>{column === "id" ? `#${inspector.id}` : column === "name" ? <>{inspector.nome} <Badge variant="outline">Perito</Badge></> : "—"}</TableCell>)}
                 </TableRow>)}
               </>
             )}
@@ -169,4 +145,17 @@ export default function UsersList() {
       </div>
     </AppLayout>
   );
+}
+
+function renderUserColumn(user: AppUser, column: UserColumn) {
+  const value: Partial<Record<UserColumn, string | number | null | undefined>> = {
+    id: `#${user.id}`, name: user.name, nickname: user.nickname, client: user.tradeName ?? user.name,
+    responsible: user.responsible, legalName: user.companyName, city: user.city, country: user.country,
+    completion: user.profileCompletionPercent == null ? "—" : `${user.profileCompletionPercent}%`,
+    cpf: user.profile === "TECNICO" ? user.document : null, phone: user.phoneNumber, email: user.email,
+    cnpj: user.companyDocument ?? (user.profile === "OFICINA" ? user.document : null), company: user.tradeName,
+  };
+  if (column === "status") return user.status === "ativo" ? <Badge className="border-transparent bg-emerald-500/15 text-emerald-500 hover:bg-emerald-500/15">Ativo</Badge> : <Badge variant="secondary">Suspenso</Badge>;
+  const display = value[column];
+  return column === "id" || column === "name" || column === "client" ? <span className="font-medium">{display ?? "—"}</span> : display ?? "—";
 }

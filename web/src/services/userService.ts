@@ -111,6 +111,10 @@ export const userService = {
     return data;
   },
 
+  async updateDocumentVisibility(id: number | string, documentId: number, visible: boolean): Promise<void> {
+    await api.patch(`${BASE_URL}/${id}/documentos/${documentId}/visibilidade`, { visivel_app: visible });
+  },
+
   async listSupportTickets(id: number | string): Promise<SupportTicket[]> {
     const { data } = await api.get<{ data: SupportTicket[] }>(`${BASE_URL}/${id}/suporte`);
     return data.data;

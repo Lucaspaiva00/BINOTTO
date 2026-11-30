@@ -9,6 +9,7 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
 import { getServiceVehicleView, saveServiceVehicleView } from "@/constants/serviceVehicleView";
 import { FINANCE_TABS, getFinanceTabs, saveFinanceTabs, type FinanceTabId } from "@/constants/financeTabPreferences";
+import { USER_COLUMN_SETS, USER_COLUMN_STORAGE } from "@/constants/userColumnPreferences";
 
 const sections = [
   { id: "dashboard", label: "Dashboard" },
@@ -23,7 +24,7 @@ const sections = [
 
 type SectionId = (typeof sections)[number]["id"];
 
-function TableDisplaySettings<T extends string>({ storageKey, labels, group }: { storageKey: string; labels: Record<T, string>; group?: { parent: T; child: T } }) {
+function TableDisplaySettings<T extends string>({ storageKey, labels, group, title = "Mostrador da tela principal" }: { storageKey: string; labels: Partial<Record<T, string>>; group?: { parent: T; child: T }; title?: string }) {
   const [visible, setVisible] = useState(() => getTableColumns(storageKey, labels));
   const [order, setOrder] = useState(() => [...visible, ...(Object.keys(labels) as T[]).filter(id => !visible.includes(id))]);
   const draggedColumn = useRef<T | null>(null);
@@ -43,7 +44,7 @@ function TableDisplaySettings<T extends string>({ storageKey, labels, group }: {
   }
 
   return <div className="space-y-3">
-    <h2 className="font-semibold">Mostrador da tela principal</h2>
+    <h2 className="font-semibold">{title}</h2>
     <ul className="max-w-lg divide-y rounded-lg border">
       {rows.map((id, index) => <li key={id} className="flex items-center justify-between gap-2 px-3 py-1"
         onDragOver={event => event.preventDefault()}
@@ -55,14 +56,14 @@ function TableDisplaySettings<T extends string>({ storageKey, labels, group }: {
         <label className="flex flex-1 items-center gap-2">
           <input type="checkbox" checked={visible.includes(id)} onChange={event =>
             persist(order, event.target.checked ? [...visible, id] : visible.filter(column => column !== id))} />
-          {labels[id]}
+          {labels[id] ?? id}
         </label>
         {group && id === group.parent && <label className="flex items-center gap-2">
           <input type="checkbox" checked={visible.includes(group.child)} onChange={event =>
             persist(order, event.target.checked ? [...visible, group.child] : visible.filter(column => column !== group.child))} />
           {labels[group.child]}
         </label>}
-        <Button variant="ghost" size="icon" draggable className="cursor-grab" aria-label={`Reordenar ${labels[id]}`}
+        <Button variant="ghost" size="icon" draggable className="cursor-grab" aria-label={`Reordenar ${labels[id] ?? id}`}
           onDragStart={event => { draggedColumn.current = id; event.dataTransfer.setData("text/plain", id); }}
           onDragEnd={() => { draggedColumn.current = null; }}
           onKeyDown={event => {
@@ -161,6 +162,11 @@ export default function Settings() {
           <section><h2 className="mb-3 text-lg font-semibold">Contas a receber</h2><TableDisplaySettings storageKey="binotto-finance-columns" labels={FINANCE_COLUMNS} group={{ parent: "value", child: "vat" }} /></section>
           <section><h2 className="mb-3 text-lg font-semibold">Contas a pagar</h2><TableDisplaySettings storageKey="binotto-payable-columns" labels={PAYABLE_COLUMNS} /></section>
           <FinanceTabSettings />
+        </div>}
+        {activeSection === "usuario" && <div className="grid gap-6 md:grid-cols-3">
+          <TableDisplaySettings storageKey={USER_COLUMN_STORAGE.TECNICO} labels={USER_COLUMN_SETS.TECNICO} title="Tela Principal TÉCNICO" />
+          <TableDisplaySettings storageKey={USER_COLUMN_STORAGE.OFICINA} labels={USER_COLUMN_SETS.OFICINA} title="Tela Principal CLIENTE" />
+          <TableDisplaySettings storageKey={USER_COLUMN_STORAGE.PERITO} labels={USER_COLUMN_SETS.PERITO} title="Tela Principal PERÍTO" />
         </div>}
         {activeSection === "pericias" && <TableDisplaySettings key="pericias" storageKey="binotto-pericia-columns" labels={PERICIA_COLUMNS} />}
         {activeSection === "historico" && <AdminHistory />}
