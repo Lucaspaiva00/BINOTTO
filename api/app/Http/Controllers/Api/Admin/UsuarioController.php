@@ -282,6 +282,7 @@ class UsuarioController extends Controller
                 'nome_fantasia_empresa' => 'nome_fantasia_empresa',
                 'razao_social_empresa' => 'razao_social_empresa',
                 'cnpj_empresa' => 'cnpj',
+                'endereco_empresa' => 'endereco_empresa',
                 'rua' => 'endereco_rua',
                 'numero' => 'endereco_numero',
                 'complemento' => 'endereco_complemento',

@@ -23,6 +23,7 @@ export interface AppUser {
   tradeName?: string | null;
   companyName?: string | null;
   companyDocument?: string | null;
+  companyAddress?: string | null;
   street?: string | null;
   number?: string | null;
   complement?: string | null;
@@ -83,6 +84,7 @@ export interface UpdateUserPayload {
   nome_fantasia_empresa?: string | null;
   razao_social_empresa?: string | null;
   cnpj_empresa?: string | null;
+  endereco_empresa?: string | null;
   email?: string;
   email_secundario?: string | null;
   codigo_pais_telefone?: string;

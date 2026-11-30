@@ -13,8 +13,6 @@ import OficinaDocumentsTab from "./components/OficinaDocumentsTab";
 import OficinaSupportTab from "./components/OficinaSupportTab";
 import TecnicoProfileTab from "./components/TecnicoProfileTab";
 import TecnicoDocumentsTab from "./components/TecnicoDocumentsTab";
-import UserCompanyTab from "./components/UserCompanyTab";
-import TecnicoBankingTab from "./components/TecnicoBankingTab";
 
 export default function UserEdit() {
   const navigate = useNavigate();
@@ -31,14 +29,14 @@ export default function UserEdit() {
     return () => { cancelled = true; };
   }, [id]);
 
-  if (loading) return <AppLayout title="Editar usuário"><div className="flex justify-center py-16"><Spinner className="w-8 h-8" /></div></AppLayout>;
+  if (loading) return <AppLayout title="Usuário"><div className="flex justify-center py-16"><Spinner className="w-8 h-8" /></div></AppLayout>;
   if (notFound || !user) return <AppLayout title="Usuário não encontrado"><Button variant="outline" onClick={() => navigate("/usuarios")}><ArrowLeft className="w-4 h-4 mr-2" />Voltar</Button></AppLayout>;
 
   const isTech = user.profile === "TECNICO";
   const displayName = user.name || user.tradeName || user.nickname || user.email;
   const isActive = user.status === "ativo";
 
-  return <AppLayout title="Editar usuário" subtitle={displayName}>
+  return <AppLayout title={isTech ? "Usuário" : "Editar usuário"} subtitle={displayName}>
     <Button variant="ghost" size="sm" onClick={() => navigate("/usuarios")} className="mb-4"><ArrowLeft className="w-4 h-4 mr-2" />Voltar para usuários</Button>
     <div className="bg-card border border-border rounded-2xl p-4 sm:p-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-border">
@@ -47,14 +45,12 @@ export default function UserEdit() {
       <Tabs value={tab} onValueChange={setTab} className="mt-6">
         <TabsList className="flex flex-wrap h-auto">
           <TabsTrigger value="perfil">Perfil</TabsTrigger>
-          {isTech && <TabsTrigger value="empresa">Empresa</TabsTrigger>}
           <TabsTrigger value="documentos">Documentos</TabsTrigger>
-          {isTech ? <TabsTrigger value="bancarios">Dados bancários</TabsTrigger> : <TabsTrigger value="suporte">Suporte</TabsTrigger>}
+          {!isTech && <TabsTrigger value="suporte">Suporte</TabsTrigger>}
         </TabsList>
         <TabsContent value="perfil" className="mt-6">{isTech ? <TecnicoProfileTab user={user} onUserUpdated={setUser} /> : <OficinaProfileTab user={user} onUserUpdated={setUser} />}</TabsContent>
-        {isTech && <TabsContent value="empresa" className="mt-6"><UserCompanyTab user={user} onUserUpdated={setUser} /></TabsContent>}
         <TabsContent value="documentos" className="mt-6">{isTech ? <TecnicoDocumentsTab userId={user.id} /> : <OficinaDocumentsTab userId={user.id} />}</TabsContent>
-        {isTech ? <TabsContent value="bancarios" className="mt-6"><TecnicoBankingTab user={user} onUserUpdated={setUser} /></TabsContent> : <TabsContent value="suporte" className="mt-6"><OficinaSupportTab userId={user.id} /></TabsContent>}
+        {!isTech && <TabsContent value="suporte" className="mt-6"><OficinaSupportTab userId={user.id} /></TabsContent>}
       </Tabs>
     </div>
   </AppLayout>;

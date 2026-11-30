@@ -44,6 +44,7 @@ class UsuarioResource extends JsonResource
                 'TECNICO' => $this->tecnico?->cnpj,
                 default => null,
             },
+            'companyAddress' => $this->perfil === 'TECNICO' ? $this->tecnico?->endereco_empresa : null,
             'street' => $this->ruaPerfil(),
             'number' => $this->numeroPerfil(),
             'complement' => $this->complementoPerfil(),

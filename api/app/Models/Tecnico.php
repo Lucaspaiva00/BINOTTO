@@ -27,6 +27,7 @@ class Tecnico extends Model
         'cnpj',
         'nome_fantasia_empresa',
         'razao_social_empresa',
+        'endereco_empresa',
         'endereco_rua',
         'endereco_numero',
         'endereco_complemento',

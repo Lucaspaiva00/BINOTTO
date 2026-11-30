@@ -21,9 +21,10 @@ import type { AppUser } from "@/types/user";
 type Props = {
   user: AppUser;
   onUserUpdated: (user: AppUser) => void;
+  compact?: boolean;
 };
 
-export default function UserSuspendAction({ user, onUserUpdated }: Props) {
+export default function UserSuspendAction({ user, onUserUpdated, compact = false }: Props) {
   const isActive = user.status === "ativo";
   const label = user.profile === "TECNICO" ? "técnico" : "oficina";
   const [open, setOpen] = useState(false);
@@ -54,13 +55,15 @@ export default function UserSuspendAction({ user, onUserUpdated }: Props) {
   }
 
   return (
-    <div className="mt-8 pt-6 border-t border-border">
-      <h3 className="font-semibold">Acesso ao sistema</h3>
-      <p className="text-xs text-muted-foreground mt-1 mb-4">
-        {isActive
-          ? `Suspenda o acesso do ${label} sem excluir o cadastro ou o histórico.`
-          : `O ${label} está suspenso. A reativação exige a senha do administrador.`}
-      </p>
+    <div className={compact ? "" : "mt-8 pt-6 border-t border-border"}>
+      {!compact && <>
+        <h3 className="font-semibold">Acesso ao sistema</h3>
+        <p className="text-xs text-muted-foreground mt-1 mb-4">
+          {isActive
+            ? `Suspenda o acesso do ${label} sem excluir o cadastro ou o histórico.`
+            : `O ${label} está suspenso. A reativação exige a senha do administrador.`}
+        </p>
+      </>}
       <Button
         type="button"
         variant={isActive ? "destructive" : "outline"}

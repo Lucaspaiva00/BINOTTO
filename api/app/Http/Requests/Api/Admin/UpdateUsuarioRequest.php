@@ -24,6 +24,7 @@ class UpdateUsuarioRequest extends FormRequest
             'nome_fantasia_empresa' => 'sometimes|nullable|string|max:255',
             'razao_social_empresa' => 'sometimes|nullable|string|max:255',
             'cnpj_empresa' => 'sometimes|nullable|string|max:30',
+            'endereco_empresa' => 'sometimes|nullable|string|max:500',
             'email' => ['sometimes', 'email', Rule::unique('usuarios', 'email')->ignore($this->route('id'))],
             'email_secundario' => 'sometimes|nullable|email|max:255',
             'codigo_pais_telefone' => 'sometimes|string|max:5',
