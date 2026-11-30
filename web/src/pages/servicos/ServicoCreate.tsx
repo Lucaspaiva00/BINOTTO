@@ -158,6 +158,8 @@ export default function ServicoCreate({ inspection = false }: { inspection?: boo
         placa: normalizeVehicleReference(form.plate) || null,
         chassi: normalizeVehicleReference(form.chassis) || null,
         marca_modelo: `${form.brand} ${form.vehicleModel}`.trim() || null,
+        marca: form.brand.trim() || null,
+        modelo: form.vehicleModel.trim() || null,
         valor_total: price,
         remuneracao_tipo: techPrice.tipo,
         remuneracao_tecnico: techPrice.tipo === "porcentagem" ? parseAmount(techPrice.valor) : compensation,

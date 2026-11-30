@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { ArrowLeft, CalendarDays, ClipboardList, Save } from "lucide-react";
+import { ArrowLeft, CalendarDays, ClipboardList, Save, Search } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,14 +10,15 @@ import { DateInput } from "@/components/ui/date-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { userService } from "@/services/userService";
 import { serviceService } from "@/services/serviceService";
+import { periciaService } from "@/services/periciaService";
 import { getApiErrorMessage } from "@/utils/getApiErrorMessage";
 import { getApiValidationErrors } from "@/utils/getApiValidationErrors";
 import type { PartInspection } from "@/types/carParts";
 import type { UserSelectionItem } from "@/types/user";
+import type { Pericia } from "@/types/pericia";
 import { useUnsavedChanges } from "@/hooks/useUnsavedChanges";
 import { ServiceAdminForm, initialServiceForm, type ServiceAdminFormState } from "./ServiceAdminForm";
-import { ServicePartDialog } from "./ServicePartDialog";
-import { buildServiceDetailsFormData, createInitialServiceParts, validateDetails, parseAmount, resolveDetailedPrices, SERVICE_PARTS_ORDER } from "./serviceDetails";
+import { buildServiceDetailsFormData, createInitialServiceParts, emptyVehiclePhotos, validateDetails, parseAmount, resolveDetailedPrices, SERVICE_PARTS_ORDER } from "./serviceDetails";
 
 export default function ServicoNew() {
   const navigate = useNavigate();
@@ -30,9 +31,12 @@ export default function ServicoNew() {
   const [quantityType,setQuantityType] = useState<"carros"|"dias">("carros");
   const [quantity,setQuantity] = useState("1");
   const [partsState,setPartsState] = useState<Record<string,PartInspection>>(createInitialServiceParts);
-  const [selectedPartId,setSelectedPartId] = useState<string|null>(null);
-  const [editingPart,setEditingPart] = useState<PartInspection|null>(null);
   const [errors,setErrors] = useState<Record<string,string>>({});
+  const [inspectionSearchOpen, setInspectionSearchOpen] = useState(false);
+  const [inspectionSearch, setInspectionSearch] = useState("");
+  const [inspectionResults, setInspectionResults] = useState<Pericia[]>([]);
+  const [selectedInspection, setSelectedInspection] = useState<Pericia | null>(null);
+  const [loadingInspection, setLoadingInspection] = useState(false);
   const [saving,setSaving] = useState(false);
   const {markDirty, markSaved, confirmDiscard} = useUnsavedChanges();
   const selectedWorkshop = workshops.find(w=>String(w.id)===form.workshopId);
@@ -45,11 +49,39 @@ export default function ServicoNew() {
       .finally(()=>{if(!cancelled)setLoading(false);});
     return ()=>{cancelled=true;};
   },[]);
+  useEffect(()=>{
+    if (!inspectionSearchOpen || inspectionSearch.trim().length < 2) { setInspectionResults([]); return; }
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      periciaService.list({status:"concluida", busca:inspectionSearch.trim(), per_page:20})
+        .then(result => { if (!cancelled) setInspectionResults(result.data.filter(item => !item.serviceId)); })
+        .catch(error => { if (!cancelled) toast.error(getApiErrorMessage(error)); });
+    }, 250);
+    return ()=>{cancelled=true;window.clearTimeout(timer);};
+  },[inspectionSearch,inspectionSearchOpen]);
+  async function selectInspection(id:number) {
+    setLoadingInspection(true);
+    try {
+      const inspection = await periciaService.show(id);
+      if (inspection.serviceId) { toast.error("Esta perícia já está vinculada a um serviço."); return; }
+      setSelectedInspection(inspection);
+      setForm(current=>({...current,
+        plate:inspection.licensePlate??"", chassis:inspection.chassis??"",
+        brand:inspection.brand??"", vehicleModel:inspection.vehicleModel??"",
+        inspectionType:inspection.tipo==="completa"?"completa":"simples",
+        vehiclePhotos:{...emptyVehiclePhotos(),...(inspection.photos??{})},
+      }));
+      const seeded=createInitialServiceParts();
+      for(const repair of inspection.repairs??[]) {
+        if(!repair.part || !seeded[repair.part]) continue;
+        seeded[repair.part]={...seeded[repair.part],assessed:true,repairType:(repair.repairType||"SEM_DANO") as PartInspection["repairType"],dentCount:repair.dentCount??0,impactsOver25:repair.impactsOver25??0,impactsUnder25:repair.impactsUnder25??0,notes:repair.notes??"",photos:[]};
+      }
+      setPartsState(seeded); setInspectionSearchOpen(false); setInspectionSearch(""); markDirty();
+    } catch(error) { toast.error(getApiErrorMessage(error)); }
+    finally { setLoadingInspection(false); }
+  }
   function change<K extends keyof ServiceAdminFormState>(field:K,next:ServiceAdminFormState[K]) {
     setForm(current=>({...current,[field]:next}));markDirty();
-  }
-  function openPart(partId:string) {
-    setSelectedPartId(partId);setEditingPart({...partsState[partId], photos:[...partsState[partId].photos]});
   }
   async function submit(e:React.FormEvent) {
     e.preventDefault();
@@ -76,6 +108,7 @@ export default function ServicoNew() {
     try {
       const created=await serviceService.createRequest({
         modo_completo:true,
+        pericia_id:selectedInspection?.id??null,
         oficina_id:Number(form.workshopId), status:form.status,
         data_servico:form.serviceDate, tecnico_nome_manual:form.technicianId?null:form.manualTechnicianName.trim()||null,
         tecnico_id:form.technicianId?Number(form.technicianId):null,
@@ -83,6 +116,7 @@ export default function ServicoNew() {
         quantidade_tipo:quantityType, quantidade:Number(quantity),
         placa:form.plate.trim()||null, chassi:form.chassis.trim()||null,
         marca_modelo:`${form.brand} ${form.vehicleModel}`.trim()||null,
+        marca:form.brand.trim()||null, modelo:form.vehicleModel.trim()||null,
         valor_total:price,
         remuneracao_tipo:techPrice.tipo,
         remuneracao_tecnico:pay,
@@ -121,10 +155,13 @@ export default function ServicoNew() {
         </div>
         <p className="text-xs text-muted-foreground flex items-center gap-2"><CalendarDays className="h-4 w-4"/>Sem técnico selecionado, a solicitação fica disponível para interessados. Se selecionar um técnico, ela será direcionada a ele.</p>
       </section>
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Perícias</h2><p className="text-sm text-muted-foreground">Vincule uma perícia já concluída para usar as marcações como base do serviço.</p></div><Button type="button" variant="outline" onClick={()=>setInspectionSearchOpen(open=>!open)}><Search className="mr-2 size-4"/>Adicionar perícia</Button></div>
+        {selectedInspection && <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/30 p-3 text-sm"><span>Perícia {selectedInspection.publicNumber||`#${selectedInspection.id}`} · {selectedInspection.licensePlate||"Sem placa"} · marcações copiadas</span><Button type="button" variant="ghost" size="sm" onClick={()=>{setSelectedInspection(null);setPartsState(createInitialServiceParts());markDirty();}}>Remover perícia</Button></div>}
+        {inspectionSearchOpen && <div className="space-y-2"><Input autoFocus value={inspectionSearch} onChange={e=>setInspectionSearch(e.target.value)} placeholder="Pesquisar perícia concluída por número, placa ou oficina" aria-label="Pesquisar perícia concluída"/>{loadingInspection?<p className="text-sm text-muted-foreground">Carregando perícia...</p>:inspectionSearch.trim().length<2?<p className="text-xs text-muted-foreground">Digite pelo menos dois caracteres.</p>:<div className="max-h-60 overflow-y-auto rounded-lg border">{inspectionResults.map(item=><button key={item.id} type="button" className="flex w-full items-center justify-between gap-3 border-b px-3 py-2 text-left text-sm last:border-0 hover:bg-accent" onClick={()=>void selectInspection(item.id)}><span>Perícia {item.publicNumber||`#${item.id}`} · {item.licensePlate||"Sem placa"}</span><span className="text-xs text-muted-foreground">{item.workshop||"—"}</span></button>)}{inspectionResults.length===0&&<p className="p-3 text-sm text-muted-foreground">Nenhuma perícia concluída e disponível encontrada.</p>}</div>}</div>}
+      </section>
       <fieldset disabled={saving || loading} className="min-w-0">
-      <ServiceAdminForm value={form} onChange={change} workshops={workshops} technicians={technicians} partsState={partsState} onPartSelect={openPart}
-        onPartChange={(id,part)=>{setPartsState(prev=>({...prev,[id]:part}));markDirty();}} errors={errors}partEditor={selectedPartId && <ServicePartDialog key={selectedPartId} partId={selectedPartId} value={editingPart} onClose={()=>{setSelectedPartId(null);setEditingPart(null);}}
-      onSave={value=>{setEditingPart(value);if(selectedPartId)setPartsState(prev=>({...prev,[selectedPartId]:value}));setSelectedPartId(null);setEditingPart(null);markDirty();}}/>}
+      <ServiceAdminForm value={form} onChange={change} workshops={workshops} technicians={technicians} partsState={partsState} showRepairEditor={false} errors={errors}
       />
       </fieldset>
       <div className="flex justify-end"><Button type="submit" disabled={saving||loading}>{saving?"Salvando...":"Criar solicitação"}</Button></div>

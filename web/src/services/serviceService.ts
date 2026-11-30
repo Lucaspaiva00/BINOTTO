@@ -31,11 +31,14 @@ export interface CreateServiceRequestPayload {
   quantidade: number;
   observacoes?: string;
   modo_completo?: boolean;
+  pericia_id?: number | null;
   tecnico_id?: number | null;
   status?: ServiceStatus;
   placa?: string | null;
   chassi?: string | null;
   marca_modelo?: string | null;
+  marca?: string | null;
+  modelo?: string | null;
   valor_total?: number;
   remuneracao_tipo?: "valor" | "porcentagem" | null;
   remuneracao_tecnico?: number | null;
@@ -61,6 +64,8 @@ export interface AdminServicePayload {
   placa?: string | null;
   chassi?: string | null;
   marca_modelo?: string | null;
+  marca?: string | null;
+  modelo?: string | null;
   valor_total?: number | null;
   remuneracao_tipo?: "valor" | "porcentagem" | null;
   remuneracao_tecnico?: number | null;

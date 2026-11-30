@@ -1,4 +1,4 @@
-import { normalizeVehicleReference } from "@/constants/servicePreferences";
+import { getSpecificationColumns, normalizeVehicleReference, SPECIFICATION_COLUMNS, type SpecificationColumn } from "@/constants/servicePreferences";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { Camera, CarFront, Check, CircleDollarSign, ClipboardList, Loader2, ThumbsDown, ThumbsUp } from "lucide-react";
@@ -23,7 +23,7 @@ import type { PartInspection, RepairType } from "@/types/carParts";
 import type { ServiceStatus } from "@/types/service";
 import type { UserSelectionItem } from "@/types/user";
 import {
-  parseAmount, localTodayISO, defaultPrices, emptyVehiclePhotos, SERVICE_PARTS_ORDER, SERVICE_DENT_FIELDS, VEHICLE_PHOTOS, resolveDetailedPrices, servicePartLabel, shortServicePartLabel, summarizeServiceParts,
+  parseAmount, localTodayISO, defaultPrices, emptyVehiclePhotos, SERVICE_PARTS_ORDER, VEHICLE_PHOTOS, resolveDetailedPrices, servicePartLabel, shortServicePartLabel, summarizeServiceParts,
   type DetailedPrices, type DetailedPriceKey, type SuggestionPriceKey, type VehiclePhotoKey, type VehiclePhotoMap,
 } from "./serviceDetails";
 
@@ -78,6 +78,7 @@ interface Props {
   onAccept?: () => void;
   onRefuse?: () => void;
   fixedInvoice?: boolean;
+  showRepairEditor?: boolean;
   inspector?: { name: string; onChange: (name: string) => void; options: { id: number; nome: string }[]; onSelect: (name: string) => void; onCreate: () => void; creating?: boolean };
   canAccept?: boolean;
   canRefuse?: boolean;
@@ -86,7 +87,7 @@ interface Props {
   errors?: Record<string, string>;
 }
 export function ServiceAdminForm({ value, onChange, workshops, technicians, partsState, partEditor, onPartSelect, onPartChange,
-  onAccept, onRefuse, fixedInvoice = false, canAccept = false, canRefuse = false, actionBusy = false, statusOptions, errors = {}, inspector,
+  onAccept, onRefuse, fixedInvoice = false, showRepairEditor = true, canAccept = false, canRefuse = false, actionBusy = false, statusOptions, errors = {}, inspector,
 }: Props) {
   const [recognizing, setRecognizing] = useState<VehiclePhotoField | null>(null);
   const [inspectorFocused, setInspectorFocused] = useState(false);
@@ -139,6 +140,7 @@ export function ServiceAdminForm({ value, onChange, workshops, technicians, part
   }
   const [vehicleView] = useState(getServiceVehicleView);
   const partTotals = summarizeServiceParts(partsState);
+  const activeSpecificationColumns = getSpecificationColumns();
   const totals = resolveDetailedPrices(value.detailedPrices);
   const formatted = (amount: number | undefined) => amount == null ? "—" : new Intl.NumberFormat("pt-BR", {minimumFractionDigits: 2, maximumFractionDigits: 2}).format(amount);
   return <div className="space-y-5">
@@ -196,7 +198,7 @@ export function ServiceAdminForm({ value, onChange, workshops, technicians, part
       </div>
     </section>
 
-    <div className="@container">
+    {showRepairEditor && <div className="@container">
       <div className="grid gap-4 @min-[760px]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
     <section className="min-w-0 space-y-3 rounded-2xl border border-border bg-card p-4" aria-label="Serviço">
       <div className="flex flex-wrap gap-2" role="group" aria-label="Tipo de perícia">
@@ -224,18 +226,10 @@ export function ServiceAdminForm({ value, onChange, workshops, technicians, part
       <div className="flex h-full flex-col p-3 sm:p-4" inert={Boolean(partEditor)}>
         <h2 id="service-spec-title" className="mb-3 font-semibold">Especificações</h2>
         <table className="h-full w-full table-fixed text-xs [overflow-wrap:anywhere]">
-          <colgroup>
-            <col className="w-[25%]" />
-            {SERVICE_DENT_FIELDS.map(([key]) => <col key={key} className="w-[8%]" />)}
-            <col className="w-[6%]" /><col className="w-[9%]" /><col className="w-[8%]" />
-            <col className="w-[10%]" /><col className="w-[6%]" /><col className="w-[12%]" />
-          </colgroup>
+          <colgroup>{activeSpecificationColumns.map(id => <col key={id} className={id === "piece" ? "w-[22%]" : ""} />)}</colgroup>
           <thead className="text-muted-foreground">
             <tr className="border-b [&>th]:px-0.5 [&>th]:py-2">
-              <th scope="col" className="text-left">Peça</th>
-              {SERVICE_DENT_FIELDS.map(([key, label]) => <th key={key} scope="col">{label}</th>)}
-              <th scope="col">Cola</th><th scope="col">Alumínio</th><th scope="col">Pintura</th>
-              <th scope="col">Percentual</th><th scope="col">UT</th><th scope="col">Total</th>
+              {activeSpecificationColumns.map(id => <th key={id} scope="col" className={id === "piece" ? "text-left" : ""}>{SPECIFICATION_COLUMNS[id]}</th>)}
             </tr>
           </thead>
           <tbody>
@@ -244,38 +238,35 @@ export function ServiceAdminForm({ value, onChange, workshops, technicians, part
               const spec = part?.specification;
               const type = part?.repairType;
               const assessed = part?.assessed !== false;
-              const flags = [
-                ["Cola", spec?.cola],
-                ["Alumínio", spec?.aluminio ?? type?.startsWith("ALUMINIO_")],
-                ["Pintura", assessed && (type === "PINTURA" || type === "ALUMINIO_PINTURA")],
-              ] as const;
+              const flags: Partial<Record<SpecificationColumn, boolean | undefined>> = {
+                glue: spec?.cola,
+                aluminum: spec?.aluminio ?? type?.startsWith("ALUMINIO_"),
+                paint: assessed && (type === "PINTURA" || type === "ALUMINIO_PINTURA"),
+              };
+              const numbers: Partial<Record<SpecificationColumn, string | number>> = {
+                under25: spec?.amassadosMenor25 ?? "—", between25And50: spec?.amassados25a50 ?? "—", over50: spec?.amassadosMaior50 ?? "—",
+                percentage: spec?.percentual == null ? "—" : `${spec.percentual.toLocaleString("pt-BR")}%`,
+                ut: spec?.ut == null ? "—" : String(spec.ut).padStart(2, "0"),
+                total: assessed && type === "TROCA" ? "NOVO" : formatted(spec?.total ?? undefined),
+              };
               return <tr key={id} className="border-b last:border-0 hover:bg-muted/40 [&>td]:px-0.5 [&>td]:py-1.5 [&>td]:text-center">
-                <th scope="row" className="py-1 text-left font-medium">
+                {activeSpecificationColumns.map(column => column === "piece" ? <th key={column} scope="row" className="py-1 text-left font-medium">
                   {onPartSelect
                     ? <button type="button" className="w-full rounded px-0.5 py-1 text-left hover:underline focus-visible:ring-2 focus-visible:ring-ring"
                         onClick={() => { setSelectedPiece(id); onPartSelect(id); }} title={servicePartLabel(id)}>{shortServicePartLabel(id)}</button>
                     : shortServicePartLabel(id)}
-                </th>
-                {SERVICE_DENT_FIELDS.map(([key]) => <td key={key} className="tabular-nums">{spec?.[key] ?? "—"}</td>)}
-                {flags.map(([label, checked]) => <td key={label}>
+                </th> : ["glue", "aluminum", "paint"].includes(column) ? <td key={column}>
                   <span className="relative inline-flex size-3.5 items-center justify-center rounded-full border border-muted-foreground/60 align-middle">
-                    {checked && <Check aria-hidden="true" strokeWidth={3} className="absolute -right-1 -top-1 size-5 text-emerald-600 dark:text-emerald-400" />}
-                    <span className="sr-only">{label}: {checked ? "sim" : "não"}</span>
+                    {flags[column] && <Check aria-hidden="true" strokeWidth={3} className="absolute -right-1 -top-1 size-5 text-emerald-600 dark:text-emerald-400" />}
+                    <span className="sr-only">{SPECIFICATION_COLUMNS[column]}: {flags[column] ? "sim" : "não"}</span>
                   </span>
-                </td>)}
-                <td className="tabular-nums">{spec?.percentual == null ? "—" : `${spec.percentual.toLocaleString("pt-BR")}%`}</td>
-                <td className="tabular-nums">{spec?.ut == null ? "—" : String(spec.ut).padStart(2, "0")}</td>
-                <td className="tabular-nums font-medium">{assessed && type === "TROCA" ? "NOVO" : formatted(spec?.total ?? undefined)}</td>
+                </td> : <td key={column} className="tabular-nums">{column === "total" ? <span className="font-medium">{numbers[column]}</span> : numbers[column] ?? "—"}</td>)}
               </tr>;
             })}
           </tbody>
           <tfoot className="border-t bg-muted/60 font-semibold tabular-nums">
             <tr className="[&>td]:px-0.5 [&>td]:py-3 [&>td]:text-center">
-              <th scope="row" className="px-1 text-left">TOTAL</th>
-              {SERVICE_DENT_FIELDS.map(([key]) => <td key={key}>{partTotals[key]}</td>)}
-              <td colSpan={4} />
-              <td>{partTotals.ut}</td>
-              <td>{formatted(partTotals.total)}</td>
+              {activeSpecificationColumns.map(column => <td key={column} className={column === "piece" ? "px-1 text-left" : ""}>{column === "piece" ? "TOTAL" : column === "under25" ? partTotals.amassadosMenor25 : column === "between25And50" ? partTotals.amassados25a50 : column === "over50" ? partTotals.amassadosMaior50 : column === "ut" ? partTotals.ut : column === "total" ? formatted(partTotals.total) : ""}</td>)}
             </tr>
           </tfoot>
         </table>
@@ -290,7 +281,7 @@ export function ServiceAdminForm({ value, onChange, workshops, technicians, part
           </li>)}
         </ul>
       </div>
-    </div>
+    </div>}
 
     <section className="rounded-2xl border border-border bg-card p-5 space-y-4">
       <h2 className="font-semibold flex items-center gap-2"><CircleDollarSign className="h-5 w-5"/>Precificação</h2>

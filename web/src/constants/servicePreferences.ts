@@ -6,6 +6,33 @@ export const SERVICE_COLUMNS = {
   chassis: "Chassi", technicianPrice: "Preço técnico", disassembly: "Desmontagem",
   technicianPercentage: "Porcentagem técnico", commission: "Comissão empresa", notes: "Observação",
 } as const;
+export const SPECIFICATION_COLUMNS = {
+  piece: "Peça", under25: "<25 mm", between25And50: "25–50 mm", over50: ">50 mm",
+  glue: "Cola", aluminum: "Alumínio", paint: "Pintura", percentage: "Percentual", ut: "UT", total: "Total",
+} as const;
+export type SpecificationColumn = keyof typeof SPECIFICATION_COLUMNS;
+export const SPECIFICATION_STORAGE_KEY = "binotto-service-specification-columns";
+export function getSpecificationColumns(): SpecificationColumn[] {
+  const defaults = Object.keys(SPECIFICATION_COLUMNS) as SpecificationColumn[];
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(SPECIFICATION_STORAGE_KEY) ?? "null");
+    return Array.isArray(saved) ? [...new Set(saved.filter((id): id is SpecificationColumn => defaults.includes(id)))] : defaults;
+  } catch { return defaults; }
+}
+export function saveSpecificationColumns(columns: SpecificationColumn[]) {
+  localStorage.setItem(SPECIFICATION_STORAGE_KEY, JSON.stringify(columns));
+}
+export type WorkshopReference = "nome_fantasia" | "razao_social" | "responsavel";
+const WORKSHOP_REFERENCE_KEY = "binotto-service-workshop-reference";
+export function getWorkshopReference(): WorkshopReference {
+  try {
+    const saved = localStorage.getItem(WORKSHOP_REFERENCE_KEY);
+    return saved === "razao_social" || saved === "responsavel" ? saved : "nome_fantasia";
+  } catch { return "nome_fantasia"; }
+}
+export function saveWorkshopReference(reference: WorkshopReference) {
+  localStorage.setItem(WORKSHOP_REFERENCE_KEY, reference);
+}
 export type ServiceColumn = keyof typeof SERVICE_COLUMNS;
 export type ColumnPreference = { id: ServiceColumn; visible: boolean };
 export type VehicleReference = "placa" | "chassi" | "ambos";

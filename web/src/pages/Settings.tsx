@@ -1,7 +1,7 @@
 import { toast } from "sonner";
 import { FINANCE_COLUMNS, PAYABLE_COLUMNS, PERICIA_COLUMNS, getTableColumns } from "@/constants/tablePreferences";
 import { GripVertical } from "lucide-react";
-import { getServiceColumns, getVehicleReference, saveServiceColumns, saveVehicleReference, SERVICE_COLUMNS, type ServiceColumn, type ColumnPreference } from "@/constants/servicePreferences";
+import { getServiceColumns, getVehicleReference, saveServiceColumns, saveVehicleReference, SERVICE_COLUMNS, SPECIFICATION_COLUMNS, SPECIFICATION_STORAGE_KEY, getWorkshopReference, saveWorkshopReference, type WorkshopReference, type ServiceColumn, type ColumnPreference } from "@/constants/servicePreferences";
 import { AdminHistory } from "./AdminHistory";
 import { useEffect, useRef, useState } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -111,6 +111,7 @@ export default function Settings() {
   const [activeSection, setActiveSection] = useState<SectionId>("dashboard");
 
   const [vehicleView, setVehicleView] = useState(getServiceVehicleView);
+  const [workshopReference, setWorkshopReference] = useState<WorkshopReference>(getWorkshopReference);
 
   const [reference, setReference] = useState<"placa" | "chassi" | "ambos" | null>(null);
   const [savingReference, setSavingReference] = useState(false);
@@ -172,6 +173,11 @@ export default function Settings() {
         {activeSection === "historico" && <AdminHistory />}
         {activeSection === "servico" && (
           <div className="space-y-3">
+            <h2 className="font-semibold">Referência da Oficina</h2>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Referência da Oficina">
+              {([["nome_fantasia", "Nome da Oficina"], ["razao_social", "Razão Social"], ["responsavel", "Nome do Responsável"]] as const).map(([key, label]) =>
+                <Button key={key} type="button" aria-pressed={workshopReference === key} variant={workshopReference === key ? "default" : "outline"} onClick={() => { saveWorkshopReference(key); setWorkshopReference(key); }}>{label}</Button>)}
+            </div>
             <h2 className="font-semibold">Visualização do veículo</h2>
             <div className="flex gap-2" role="group" aria-label="Visualização do veículo">
               {(["2d", "3d"] as const).map(view => (
@@ -224,6 +230,9 @@ export default function Settings() {
                   }}><GripVertical className="size-4" /></Button>
               </li>)}
             </ul>
+            <div className="border-t pt-5">
+              <TableDisplaySettings storageKey={SPECIFICATION_STORAGE_KEY} labels={SPECIFICATION_COLUMNS} title="Mostrador Especificações" />
+            </div>
           </div>
         )}
       </section>

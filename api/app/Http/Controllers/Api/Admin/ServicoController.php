@@ -9,6 +9,7 @@ use App\Http\Requests\Api\Admin\StoreServicoRequest;
 use App\Http\Resources\Api\Admin\ServicoResource;
 use App\Http\Services\CriarServicoService;
 use App\Models\Oficina;
+use App\Models\Pericia;
 use App\Models\ContaReceber;
 use App\Models\ContaPagar;
 use App\Models\Servico;
@@ -159,6 +160,13 @@ class ServicoController extends Controller
                 throw ValidationException::withMessages(['oficina_id' => [__('main.service_workshop_address_required')]]);
             }
             $servico = DB::transaction(function () use ($data, $request, $oficina) {
+                $pericia = null;
+                if (! empty($data['pericia_id'])) {
+                    $pericia = Pericia::whereKey($data['pericia_id'])->lockForUpdate()->firstOrFail();
+                    if ((int) $pericia->oficina_id !== (int) $oficina->id || $pericia->status?->value !== 'concluida' || $pericia->servico_id) {
+                        throw ValidationException::withMessages(['pericia_id' => ['Selecione uma perícia concluída, da mesma oficina e ainda sem serviço.']]);
+                    }
+                }
                 $assigned = ! empty($data['tecnico_id']);
                 $servico = Servico::create([
                     'oficina_id' => $oficina->id,
@@ -183,10 +191,15 @@ class ServicoController extends Controller
                 $servico->veiculos()->create([
                     'placa' => $this->nullableUpper($data['placa'] ?? null),
                     'chassi' => $this->nullableUpper($data['chassi'] ?? null),
+                    'marca' => $data['marca'] ?? $pericia?->marca,
+                    'modelo' => $data['modelo'] ?? $pericia?->modelo,
                     'marca_modelo' => $data['marca_modelo'] ?? null,
                     'preco_total' => $data['valor_total'] ?? 0,
                     'reparos_execucao' => $data['reparos_execucao'] ?? [],
                 ]);
+                if ($pericia) {
+                    $pericia->update(['servico_id' => $servico->id]);
+                }
                 ServicoLog::create([
                     'servico_id' => $servico->id,
                     'oficina_id' => $oficina->id,
@@ -292,6 +305,8 @@ class ServicoController extends Controller
                 $servico->veiculos()->create([
                     'placa' => $this->nullableUpper($data['placa'] ?? null),
                     'chassi' => $this->nullableUpper($data['chassi'] ?? null),
+                    'marca' => $data['marca'] ?? null,
+                    'modelo' => $data['modelo'] ?? null,
                     'marca_modelo' => $data['marca_modelo'] ?? null,
                     'preco_total' => $data['valor_total'] ?? 0,
                     'reparos_execucao' => [],
@@ -378,7 +393,7 @@ class ServicoController extends Controller
                     $servico->update($updates);
                 }
 
-                $hasVehicleFields = collect(['placa', 'chassi', 'marca_modelo', 'valor_total'])
+                $hasVehicleFields = collect(['placa', 'chassi', 'marca_modelo', 'marca', 'modelo', 'valor_total'])
                     ->contains(fn ($key) => array_key_exists($key, $data));
 
                 if ($hasVehicleFields) {
@@ -396,6 +411,9 @@ class ServicoController extends Controller
                     }
                     if (array_key_exists('marca_modelo', $data)) {
                         $vehicleUpdates['marca_modelo'] = $data['marca_modelo'];
+                    }
+                    foreach (['marca', 'modelo'] as $field) {
+                        if (array_key_exists($field, $data)) $vehicleUpdates[$field] = $data[$field];
                     }
                     if (array_key_exists('valor_total', $data)) {
                         $vehicleUpdates['preco_total'] = $data['valor_total'];
@@ -509,6 +527,8 @@ class ServicoController extends Controller
             'placa' => ['sometimes', 'nullable', 'string', 'max:20'],
             'chassi' => ['sometimes', 'nullable', 'string', 'max:30'],
             'marca_modelo' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'marca' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'modelo' => ['sometimes', 'nullable', 'string', 'max:120'],
             'valor_total' => ['sometimes', 'nullable', 'numeric', 'min:0'],
             'remuneracao_tipo' => ['sometimes', 'nullable', Rule::in(['valor', 'porcentagem'])],
             'remuneracao_tecnico' => ['sometimes', 'nullable', 'numeric', 'min:0'],

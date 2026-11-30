@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ColumnFilter } from "@/components/ui/column-filter";
-import { getServiceColumns, SERVICE_COLUMNS, type ServiceColumn } from "@/constants/servicePreferences";
+import { getServiceColumns, getWorkshopReference, SERVICE_COLUMNS, type ServiceColumn } from "@/constants/servicePreferences";
 import { pdfPending } from "./servicePdf";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
@@ -119,6 +119,7 @@ function WorkshopFilterOptions({ workshops, selected }: { workshops: UserSelecti
 export default function ServicosList() {
   const navigate = useNavigate();
   const [columns] = useState(() => getServiceColumns().filter(column => column.visible));
+  const [workshopReference] = useState(getWorkshopReference);
   const [filters, setFilters] = useState<Partial<Record<FilterKey, string>>>({});
   const [workshops, setWorkshops] = useState<UserSelectionItem[]>([]);
   const [services, setServices] = useState<Service[]>([]);
@@ -248,7 +249,8 @@ export default function ServicosList() {
     const amount = (value: number | null | undefined) => value == null ? "—" : money(value, service.currency);
     const values: Record<ServiceColumn, ReactNode> = {
       date: formatDate(service.serviceDate ?? service.startDate ?? service.createdAt?.slice(0, 10)),
-      workshop: service.workshop, technician: service.technician, city: service.workshopCity, country: service.workshopCountry,
+      workshop: workshopReference === "razao_social" ? service.workshopLegalName || service.workshop : workshopReference === "responsavel" ? service.workshopResponsible || service.workshop : service.workshopTradeName || service.workshop,
+      technician: service.technician, city: service.workshopCity, country: service.workshopCountry,
       billed: amount(billed), brand: service.brand, model: service.vehicleModel ?? service.model, plate: service.licensePlate,
       chassis: service.chassis, technicianPrice: amount(technician), disassembly: amount(disassembly?.oficina),
       technicianPercentage: service.technicianPercentage == null ? null : `${service.technicianPercentage}%`,

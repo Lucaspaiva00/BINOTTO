@@ -283,6 +283,8 @@ class PericiaController extends Controller
                     $pericia->servico->primeiroVeiculo->update([
                         'placa' => strtoupper($data['placa']),
                         'chassi' => strtoupper($data['chassi']),
+                        'marca' => array_key_exists('marca', $data) ? $data['marca'] : $pericia->marca,
+                        'modelo' => array_key_exists('modelo', $data) ? $data['modelo'] : $pericia->modelo,
                         'marca_modelo' => $data['marca_modelo'],
                     ]);
                 }
@@ -321,6 +323,8 @@ class PericiaController extends Controller
                 $servico->veiculos()->create([
                     'placa' => $pericia->placa,
                     'chassi' => $pericia->chassi,
+                    'marca' => $pericia->marca,
+                    'modelo' => $pericia->modelo,
                     'marca_modelo' => $pericia->marca_modelo,
                     'reparos_execucao' => $pericia->reparos_necessarios,
                     'preco_total' => 0,
@@ -331,15 +335,45 @@ class PericiaController extends Controller
                     'tecnico_id' => $servico->tecnico_id ?: $pericia->tecnico_id,
                 ]);
 
-                if (! $servico->veiculos()->exists()) {
-                    $servico->veiculos()->create([
+                $veiculo = $servico->primeiroVeiculo;
+                if (! $veiculo) {
+                    $veiculo = $servico->veiculos()->create([
                         'placa' => $pericia->placa,
                         'chassi' => $pericia->chassi,
+                        'marca' => $pericia->marca,
+                        'modelo' => $pericia->modelo,
                         'marca_modelo' => $pericia->marca_modelo,
                         'reparos_execucao' => $pericia->reparos_necessarios,
                         'preco_total' => 0,
                     ]);
                 }
+
+                // A solicitação pode já ter criado um veículo vazio. Use a perícia concluída
+                // como base nessa primeira entrada em execução, preservando edições reais.
+                $inspectionRepairs = collect($pericia->reparos_necessarios ?? [])->keyBy('peca');
+                $currentRepairs = collect($veiculo->reparos_execucao ?? [])->keyBy('peca');
+                $mergedRepairs = $inspectionRepairs->map(function (array $base, string $part) use ($currentRepairs) {
+                    $current = $currentRepairs->get($part);
+                    if (! is_array($current)) return $base;
+                    $hasEdits = (bool) ($current['avaliada'] ?? false)
+                        || ($current['tipoReparo'] ?? 'SEM_DANO') !== 'SEM_DANO'
+                        || (int) ($current['quantidadeAmassados'] ?? 0) > 0
+                        || (int) ($current['quantidadeImpactosMaior25'] ?? 0) > 0
+                        || (int) ($current['quantidadeImpactosMenor25'] ?? 0) > 0
+                        || trim((string) ($current['observacoes'] ?? '')) !== ''
+                        || ! empty($current['fotos'])
+                        || ! empty($current['especificacoes']);
+                    return $hasEdits ? array_replace($base, $current) : $base;
+                })->values()->all();
+
+                $veiculo->update([
+                    'placa' => $pericia->placa,
+                    'chassi' => $pericia->chassi,
+                    'marca' => $pericia->marca,
+                    'modelo' => $pericia->modelo,
+                    'marca_modelo' => $pericia->marca_modelo,
+                    'reparos_execucao' => $mergedRepairs ?: ($veiculo->reparos_execucao ?? []),
+                ]);
             }
 
             $pericia->status = PericiaStatusEnum::EM_EXECUCAO;

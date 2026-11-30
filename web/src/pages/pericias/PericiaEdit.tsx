@@ -52,7 +52,7 @@ export default function PericiaEdit() {
       const shop=p.workshopId?shops.find(w=>w.id===p.workshopId):shops.find(w=>w.name===p.workshop);
       setWorkshopId(shop?String(shop.id):"");setInspectorName(p.inspectorName??"");
       setPlate(p.licensePlate??"");setChassis(p.chassis??"");
-      setBrand(p.brand??"");setVehicleModel(p.vehicleModel??p.model??"");
+      setBrand(p.brand??"");setVehicleModel(p.vehicleModel??"");
       setCarValue(p.inspectionValue??p.suggestedPrice??0);
       setDisassembly(p.disassemblyValue??0);setSuggested(p.technicianSuggestedValue??0);
       setVisibility(p.priceVisibility??{carro:true,desmontagem:true,total:true,sugerido:true});

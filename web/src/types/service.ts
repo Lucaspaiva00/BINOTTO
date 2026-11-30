@@ -54,6 +54,9 @@ export interface Service {
   statusLabel: string | null;
   workshopId: number | null;
   workshop: string | null;
+  workshopTradeName?: string | null;
+  workshopLegalName?: string | null;
+  workshopResponsible?: string | null;
   workshopCity: string | null;
   workshopCountry: string | null;
   technicianId: number | null;

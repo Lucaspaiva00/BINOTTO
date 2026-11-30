@@ -62,8 +62,10 @@ export function SearchableSelect({ value, onChange, options, placeholder = "Sele
   }
 
   return (
-    <div ref={container} className={cn("relative", className)} onBlur={event => {
-      if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) close();
+      <div ref={container} className={cn("relative", className)} onBlur={() => {
+      window.setTimeout(() => {
+        if (open && !container.current?.contains(document.activeElement)) close();
+      }, 0);
     }} onKeyDownCapture={event => {
       if (event.key === "Escape" && open) {
         event.preventDefault();
