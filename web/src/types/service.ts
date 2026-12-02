@@ -77,6 +77,7 @@ export interface Service {
   canAdminAccept?: boolean;
   canAdminRefuse?: boolean;
   vehicleRepairs: ServiceVehicleRepair[];
+  referenceInspectionRepairs?: ServiceVehicleRepair[] | null;
   vehiclePrice: number;
   startDate: string | null;
   endDate: string | null;

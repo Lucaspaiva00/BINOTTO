@@ -56,6 +56,9 @@ class ServicoResource extends JsonResource
                 $repair['fotos'] = collect($repair['fotos'] ?? [])->map(fn ($path) => Storage::disk('public')->url($path))->all();
                 return $repair;
             })->all(),
+            'referenceInspectionRepairs' => $this->whenLoaded('pericias', fn () => $pericia
+                ? collect($pericia->reparos_necessarios ?? [])->map(fn ($part) => array_replace($part, ['fotos' => []]))->values()->all()
+                : null),
             'vehiclePrice' => (float) ($this->primeiroVeiculo?->preco_total ?? 0),
             'startDate' => $this->data_inicio?->format('Y-m-d'),
             'endDate' => $this->data_fim?->format('Y-m-d'),

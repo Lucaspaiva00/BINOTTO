@@ -72,6 +72,8 @@ interface Props {
   workshops: UserSelectionItem[];
   technicians: UserSelectionItem[];
   partsState: Record<string, PartInspection>;
+  referenceParts?: Record<string, PartInspection> | null;
+  disabled?: boolean;
   partEditor?: ReactNode;
   onPartSelect?: (id: string) => void;
   onPartChange?: (id: string, next: PartInspection) => void;
@@ -87,11 +89,16 @@ interface Props {
   errors?: Record<string, string>;
 }
 export function ServiceAdminForm({ value, onChange, workshops, technicians, partsState, partEditor, onPartSelect, onPartChange,
-  onAccept, onRefuse, fixedInvoice = false, showRepairEditor = true, canAccept = false, canRefuse = false, actionBusy = false, statusOptions, errors = {}, inspector,
+  onAccept, onRefuse, fixedInvoice = false, showRepairEditor = true, canAccept = false, canRefuse = false, actionBusy = false, statusOptions, errors = {}, inspector, referenceParts, disabled = false,
 }: Props) {
   const [recognizing, setRecognizing] = useState<VehiclePhotoField | null>(null);
   const [inspectorFocused, setInspectorFocused] = useState(false);
   const [selectedPiece, setSelectedPiece] = useState<string | null>(null);
+  const [repairView, setRepairView] = useState<"execution" | "reference" | "both" | null>(null);
+  const comparing = repairView === "both" && Boolean(referenceParts) && !partEditor;
+  const showReference = repairView === "reference" && !partEditor;
+  const editingRepairs = !disabled && !showReference && !comparing;
+  const displayedParts = showReference ? referenceParts ?? {} : partsState;
   function photoChange(key: VehiclePhotoKey, photo: File | string | null) {
     onChange("vehiclePhotos", { ...value.vehiclePhotos, [key]: photo });
   }
@@ -139,11 +146,42 @@ export function ServiceAdminForm({ value, onChange, workshops, technicians, part
     onChange("detailedPrices", { ...value.detailedPrices, [key]: { ...value.detailedPrices[key], ...update } });
   }
   const [vehicleView] = useState(getServiceVehicleView);
-  const partTotals = summarizeServiceParts(partsState);
+  const partTotals = summarizeServiceParts(displayedParts);
   const activeSpecificationColumns = getSpecificationColumns();
   const totals = resolveDetailedPrices(value.detailedPrices);
   const formatted = (amount: number | undefined) => amount == null ? "—" : new Intl.NumberFormat("pt-BR", {minimumFractionDigits: 2, maximumFractionDigits: 2}).format(amount);
+  function toggleRepairView(source: "execution" | "reference") {
+    setRepairView(current => {
+      if (!current || !referenceParts || current === source) return source;
+      if (current === "both") return source === "execution" ? "reference" : "execution";
+      return "both";
+    });
+  }
+
+  function diagram(parts: Record<string, PartInspection>, editable: boolean) {
+    const onSelectPart = (id: string) => {
+      if (!editable) return;
+      setSelectedPiece(id);
+      onPartSelect?.(id);
+    };
+    const options = { partsState: parts, selectedPartId: editable ? selectedPiece : null, onSelectPart, canEdit: editable };
+    return vehicleView === "2d"
+      ? <CarDiagram2D square layout="separated" partOrder={SERVICE_PARTS_ORDER} partLabel={servicePartLabel} {...options} />
+      : <CarDiagram square servicePalette vehicleModel={`${value.brand} ${value.vehicleModel}`} {...options} />;
+  }
+
+  const inspectionTypes = (
+    <div className="grid grid-cols-2 divide-x divide-border overflow-hidden rounded-lg border border-border bg-card" role="group" aria-label="Tipo de perícia">
+      {([["simples", "Perícia básica"], ["completa", referenceParts === undefined ? "Perícia detalhada" : "Perícia assicurativa"]] as const).map(([type, label]) => (
+        <Button key={type} type="button" disabled={disabled} aria-pressed={value.inspectionType === type}
+          variant={value.inspectionType === type ? "default" : "ghost"} className="h-auto min-h-10 rounded-none whitespace-normal"
+          onClick={() => onChange("inspectionType", type)}>{label}</Button>
+      ))}
+    </div>
+  );
+
   return <div className="space-y-5">
+    <fieldset disabled={disabled} className="min-w-0 space-y-5">
     <section className="rounded-2xl border border-border bg-card p-4 space-y-3">
       <h2 className="font-semibold flex items-center gap-2"><ClipboardList className="h-5 w-5" />{inspector ? "Solicitante e Perito" : "Solicitante e Técnico"}</h2>
       <div className={inspector ? "grid gap-3 sm:grid-cols-3" : "grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(8rem,10rem)_minmax(0,1fr)_minmax(7rem,0.75fr)_auto]"}>
@@ -198,30 +236,44 @@ export function ServiceAdminForm({ value, onChange, workshops, technicians, part
       </div>
     </section>
 
-    {showRepairEditor && <div className="@container">
-      <div className="grid gap-4 @min-[760px]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+    </fieldset>
+    {showRepairEditor && <div className="@container space-y-4">
+      {referenceParts !== undefined && inspectionTypes}
+      {referenceParts !== undefined && <div className="grid grid-cols-2 divide-x divide-border overflow-hidden rounded-lg border border-border bg-card" role="group" aria-label="Origem dos reparos">
+        {([["execution", "Feito pelo técnico"], ["reference", "Perícia"]] as const).map(([source, label]) => {
+          const active = (repairView ?? "execution") === source || repairView === "both";
+          return <Button key={source} type="button" aria-pressed={active} variant={active ? "default" : "ghost"}
+            className="h-auto min-h-10 rounded-none whitespace-normal" disabled={Boolean(partEditor)}
+            onClick={() => toggleRepairView(source)}>{label}</Button>;
+        })}
+      </div>}
+      <div className={`grid gap-4 ${comparing ? "@min-[760px]:grid-cols-2" : "@min-[760px]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"}`}>
     <section className="min-w-0 space-y-3 rounded-2xl border border-border bg-card p-4" aria-label="Serviço">
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Tipo de perícia">
-        <Button type="button" size="sm" variant={value.inspectionType === "simples" ? "default" : "outline"} onClick={() => onChange("inspectionType", "simples")}>Perícia básica</Button>
-        <Button type="button" size="sm" variant={value.inspectionType === "completa" ? "default" : "outline"} onClick={() => onChange("inspectionType", "completa")}>Perícia detalhada</Button>
-      </div>
+      {referenceParts === undefined && inspectionTypes}
+      {comparing && <h2 className="font-semibold">Feito pelo técnico</h2>}
       <div className="space-y-px overflow-hidden rounded-xl">
-        <div className="grid grid-cols-2 gap-px" role="group" aria-label="Reparação de todas as peças">
+        {!comparing && <div className="grid grid-cols-2 divide-x divide-border overflow-hidden rounded-t-xl border border-border" role="group" aria-label="Reparação de todas as peças">
           {([["PDR", "PDR"], ["PINTURA", "PTP"]] as const).map(([type, label]) => (
             <Button key={type} type="button" size="sm" aria-pressed={allPartsAre(type)}
-              variant={allPartsAre(type) ? "default" : "secondary"} disabled={!onPartChange} onClick={() => bulk(type)}
+              variant={allPartsAre(type) ? "default" : "secondary"} disabled={!onPartChange || !editingRepairs} onClick={() => bulk(type)}
               className={`h-9 rounded-none ${allPartsAre(type) ? "" : "bg-slate-950 text-white hover:bg-slate-800"}`}>
               <span aria-hidden className="size-3 rounded-sm" style={{ background: serviceRepairSwatch(type) }} />{label}
             </Button>
           ))}
-        </div>
-        <div className="[&>div]:rounded-t-none">
-        {vehicleView === "2d"
-          ? <CarDiagram2D square layout="separated" partOrder={SERVICE_PARTS_ORDER} partLabel={servicePartLabel} partsState={partsState} selectedPartId={selectedPiece} onSelectPart={id => { setSelectedPiece(id); onPartSelect?.(id); }} canEdit={Boolean(onPartSelect)} />
-          : <CarDiagram square servicePalette partsState={partsState} selectedPartId={selectedPiece} onSelectPart={id => { setSelectedPiece(id); onPartSelect?.(id); }} canEdit={Boolean(onPartSelect)} vehicleModel={`${value.brand} ${value.vehicleModel}`} />}
+        </div>}
+        <div className={comparing ? undefined : "[&>div]:rounded-t-none"}>
+        {showReference && !referenceParts
+          ? <p className="p-4 text-sm text-muted-foreground">Não há perícia de referência vinculada a este serviço.</p>
+          : diagram(displayedParts, editingRepairs && Boolean(onPartSelect))}
       </div>
       </div>
     </section>
+    {comparing && referenceParts ? (
+      <section className="min-w-0 space-y-3 rounded-2xl border border-border bg-card p-4" aria-label="Perícia de referência">
+        <h2 className="font-semibold">Perícia</h2>
+        {diagram(referenceParts, false)}
+      </section>
+    ) : !(showReference && !referenceParts) && (
     <section className="relative min-w-0 rounded-2xl border border-border bg-card" aria-labelledby="service-spec-title">
       <div className="flex h-full flex-col p-3 sm:p-4" inert={Boolean(partEditor)}>
         <h2 id="service-spec-title" className="mb-3 font-semibold">Especificações</h2>
@@ -234,7 +286,7 @@ export function ServiceAdminForm({ value, onChange, workshops, technicians, part
           </thead>
           <tbody>
             {SERVICE_PARTS_ORDER.map(id => {
-              const part = partsState[id];
+              const part = displayedParts[id];
               const spec = part?.specification;
               const type = part?.repairType;
               const assessed = part?.assessed !== false;
@@ -251,7 +303,7 @@ export function ServiceAdminForm({ value, onChange, workshops, technicians, part
               };
               return <tr key={id} className="border-b last:border-0 hover:bg-muted/40 [&>td]:px-0.5 [&>td]:py-1.5 [&>td]:text-center">
                 {activeSpecificationColumns.map(column => column === "piece" ? <th key={column} scope="row" className="py-1 text-left font-medium">
-                  {onPartSelect
+                  {editingRepairs && onPartSelect
                     ? <button type="button" className="w-full rounded px-0.5 py-1 text-left hover:underline focus-visible:ring-2 focus-visible:ring-ring"
                         onClick={() => { setSelectedPiece(id); onPartSelect(id); }} title={servicePartLabel(id)}>{shortServicePartLabel(id)}</button>
                     : shortServicePartLabel(id)}
@@ -274,7 +326,7 @@ export function ServiceAdminForm({ value, onChange, workshops, technicians, part
       {partEditor && <div className="absolute inset-0 z-10 overflow-y-auto rounded-2xl border border-primary/40 bg-card p-4 shadow-lg">
         {partEditor}
       </div>}
-    </section>
+    </section>)}
         <ul aria-label="Legenda do veículo" className="flex flex-wrap justify-center gap-x-3 gap-y-2 rounded-xl border border-border bg-card px-3 py-3 text-xs @min-[760px]:col-span-2">
           {VEHICLE_LEGEND.map(({ type, label }) => <li key={type} className="inline-flex items-center gap-1">
             <span aria-hidden className="size-3.5 rounded-sm border border-muted-foreground/50" style={{ background: serviceRepairSwatch(type) }} />{label}
@@ -283,6 +335,7 @@ export function ServiceAdminForm({ value, onChange, workshops, technicians, part
       </div>
     </div>}
 
+    <fieldset disabled={disabled} className="min-w-0 space-y-5">
     <section className="rounded-2xl border border-border bg-card p-5 space-y-4">
       <h2 className="font-semibold flex items-center gap-2"><CircleDollarSign className="h-5 w-5"/>Precificação</h2>
 
@@ -405,6 +458,7 @@ export function ServiceAdminForm({ value, onChange, workshops, technicians, part
       </div>
     </section>
     <section className="rounded-2xl border border-border bg-card p-5"><Label>Observação geral</Label><Input className="mt-2" maxLength={255} value={value.notes} onChange={e => onChange("notes", e.target.value)} placeholder="Uma linha" /></section>
+    </fieldset>
   </div>;
 }
 export function parseDecimalInput(value: string): number {

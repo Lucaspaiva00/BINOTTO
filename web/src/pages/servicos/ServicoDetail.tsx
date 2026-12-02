@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ArrowLeft, Eye, Save, FileText, CheckCircle2, Pencil } from "lucide-react";
@@ -107,6 +107,12 @@ export default function ServicoDetail() {
     return () => { cancelled = true; };
   }, [id, markSaved, openForEdit]);
 
+
+  const referenceRepairs = service?.referenceInspectionRepairs;
+  const referenceParts = useMemo(
+    () => referenceRepairs ? normalizeServiceRepairs(referenceRepairs) : null,
+    [referenceRepairs],
+  );
 
   const lockedByStatus = service ? ["finalizado", "concluido", "recusado", "cancelado"].includes(service.status ?? "") : false;
   const editingEnabled = !lockedByStatus || editingFinalized;
@@ -257,14 +263,12 @@ export default function ServicoDetail() {
         </div>
       </div>
 
-      <fieldset disabled={saving || actionBusy || !editingEnabled} className="min-w-0">
-      <ServiceAdminForm value={form} onChange={change} workshops={workshops} technicians={technicians} partsState={partsState} errors={errors} fixedInvoice
+      <ServiceAdminForm value={form} onChange={change} workshops={workshops} technicians={technicians} partsState={partsState} errors={errors} fixedInvoice key={id} referenceParts={referenceParts} disabled={saving || actionBusy || !editingEnabled}
         onPartSelect={editingEnabled ? (partId => {setSelectedPartId(partId);setEditingPart({...partsState[partId],photos:[...partsState[partId].photos]});}) : undefined}
         onPartChange={editingEnabled ? changePart : undefined} onAccept={editingEnabled ? (() => void adminAction("accept")) : undefined} onRefuse={editingEnabled ? (() => void adminAction("refuse")) : undefined}
         canAccept={editingEnabled && ["aguardando", "em_breve", "aguardando_aprovacao"].includes(form.status)} canRefuse={editingEnabled && ["aguardando", "em_breve", "aguardando_aprovacao"].includes(form.status)} actionBusy={actionBusy} statusOptions={statusOptions} partEditor={selectedPartId && <ServicePartDialog key={selectedPartId} partId={selectedPartId} value={editingPart} onClose={() => {setSelectedPartId(null);setEditingPart(null);}}
         onSave={part => {if(selectedPartId)changePart(selectedPartId,part);setSelectedPartId(null);setEditingPart(null);}}/>}
         />
-      </fieldset>
 
 
       {service.inspections && service.inspections.length > 0 && (
