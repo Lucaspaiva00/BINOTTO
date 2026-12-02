@@ -21,6 +21,7 @@ export default function UserEdit() {
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [tab, setTab] = useState("perfil");
+  const [profileActions, setProfileActions] = useState<HTMLDivElement | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -39,16 +40,33 @@ export default function UserEdit() {
   return <AppLayout title="Usuário" subtitle={displayName}>
     <Button variant="ghost" size="sm" onClick={() => navigate("/usuarios")} className="mb-4"><ArrowLeft className="w-4 h-4 mr-2" />Voltar para usuários</Button>
     <div className="bg-card border border-border rounded-2xl p-4 sm:p-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-border">
-        <div className="flex items-center gap-4"><div className="w-14 h-14 rounded-full bg-[hsl(var(--app-accent))] text-black flex items-center justify-center font-bold text-lg">{displayName.slice(0,2).toUpperCase()}</div><div><h2 className="text-lg font-semibold">{displayName}</h2><div className="flex gap-2 mt-1"><Badge variant={isTech ? "secondary" : "outline"}>{isTech ? "Técnico" : "Oficina"}</Badge>{isActive ? <Badge className="bg-emerald-500/15 text-emerald-500 border-transparent">Ativo</Badge> : <Badge variant="secondary">Suspenso</Badge>}</div></div></div>
-      </div>
-      <Tabs value={tab} onValueChange={setTab} className="mt-6">
-        <TabsList className="flex flex-wrap h-auto">
-          <TabsTrigger value="perfil">Perfil</TabsTrigger>
-          <TabsTrigger value="documentos">Documentos</TabsTrigger>
-          {!isTech && <TabsTrigger value="configuracoes">Configurações</TabsTrigger>}
-        </TabsList>
-        <TabsContent value="perfil" className="mt-6">{isTech ? <TecnicoProfileTab user={user} onUserUpdated={setUser} /> : <OficinaProfileTab user={user} onUserUpdated={setUser} />}</TabsContent>
+      {tab === "perfil" && <div ref={setProfileActions} className="mb-4" />}
+      <Tabs value={tab} onValueChange={setTab}>
+        <div className="space-y-4 rounded-md border border-border p-3 sm:p-4">
+          <div className="flex min-w-0 items-center gap-4">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[hsl(var(--app-accent))] text-lg font-bold text-black">
+              {displayName.slice(0, 2).toUpperCase()}
+            </div>
+            <div className="min-w-0">
+              <h2 className="break-words text-lg font-semibold">{displayName}</h2>
+              <div className="mt-1 flex flex-wrap gap-2">
+                <Badge variant={isTech ? "secondary" : "outline"}>{isTech ? "Técnico" : "Oficina"}</Badge>
+                {isActive
+                  ? <Badge className="border-transparent bg-emerald-500/15 text-emerald-500">Ativo</Badge>
+                  : <Badge variant="secondary">Suspenso</Badge>}
+              </div>
+            </div>
+          </div>
+          <TabsList className="flex flex-wrap h-auto">
+            <TabsTrigger value="perfil">Perfil</TabsTrigger>
+            <TabsTrigger value="documentos">Documentos</TabsTrigger>
+            {!isTech && <TabsTrigger value="configuracoes">Configurações</TabsTrigger>}
+          </TabsList>
+          {tab === "perfil" && (
+            <p className="text-xs text-muted-foreground">Preenchimento do perfil: {user.profileCompletionPercent ?? 0}%</p>
+          )}
+        </div>
+        <TabsContent value="perfil" className="mt-6">{isTech ? <TecnicoProfileTab user={user} onUserUpdated={setUser} topActionsTarget={profileActions} /> : <OficinaProfileTab user={user} onUserUpdated={setUser} topActionsTarget={profileActions} />}</TabsContent>
         <TabsContent value="documentos" className="mt-6">{isTech ? <TecnicoDocumentsTab userId={user.id} /> : <OficinaDocumentsTab userId={user.id} />}</TabsContent>
         {!isTech && <TabsContent value="configuracoes" className="mt-6"><OficinaSettingsTab userId={user.id} /></TabsContent>}
       </Tabs>

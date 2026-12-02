@@ -1,3 +1,5 @@
+import { createPortal } from "react-dom";
+import ProfileSection from "./ProfileSection";
 import { useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -27,9 +29,9 @@ const FIELD_MAP: Record<string, string> = {
   banco_nome: "bankName", banco_iban: "bankIban", banco_swift: "bankSwift", banco_endereco: "bankAddress",
 };
 
-type Props = { user: AppUser; onUserUpdated: (user: AppUser) => void };
+type Props = { user: AppUser; onUserUpdated: (user: AppUser) => void; topActionsTarget: HTMLDivElement | null };
 
-export default function TecnicoProfileTab({ user, onUserUpdated }: Props) {
+export default function TecnicoProfileTab({ user, onUserUpdated, topActionsTarget }: Props) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(user.name ?? "");
   const [nickname, setNickname] = useState(user.nickname ?? "");
@@ -135,58 +137,57 @@ export default function TecnicoProfileTab({ user, onUserUpdated }: Props) {
   }
 
   function actions() {
-    return <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
-      <div className="flex gap-2">{editing ? <><Button key="save" type="submit" disabled={submitting}>{submitting ? "Salvando..." : "Salvar"}</Button><Button key="cancel" type="button" variant="outline" onClick={cancelEditing} disabled={submitting}>Cancelar</Button></> : <Button key="edit" type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setEditing(true); markSaved(); }}>Editar</Button>}</div>
+    return <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex gap-2">{editing ? <><Button key="save" type="submit" form="user-profile-form" disabled={submitting}>{submitting ? "Salvando..." : "Salvar"}</Button><Button key="cancel" type="button" variant="outline" onClick={cancelEditing} disabled={submitting}>Cancelar</Button></> : <Button key="edit" type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setEditing(true); markSaved(); }}>Editar</Button>}</div>
       <UserSuspendAction user={user} onUserUpdated={onUserUpdated} compact />
     </div>;
   }
 
   const fieldClass = "space-y-2";
   return <div className="space-y-6">
-    <form onSubmit={handleSubmit} onChange={markDirty} className="space-y-6">
-      {actions()}
-      <p className="text-xs text-muted-foreground">Preenchimento do perfil: {user.profileCompletionPercent ?? 0}%</p>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <section className="space-y-4">
-          <h3 className="font-semibold text-base border-b border-border pb-2">Dados do técnico</h3>
-          <div className={fieldClass}><Label>Nome</Label><Input disabled={!editing} value={name} onChange={(e) => setName(e.target.value)} />{errors.name && <p className="text-xs text-destructive">{errors.name}</p>}</div>
-          <div className={fieldClass}><Label>Apelido</Label><Input disabled={!editing} value={nickname} onChange={(e) => setNickname(e.target.value)} />{errors.nickname && <p className="text-xs text-destructive">{errors.nickname}</p>}</div>
-          <div className={fieldClass}><Label>Celular</Label><PhoneInput disabled={!editing} label="" value={phone} onChange={setPhone} error={errors.phone} /><Input disabled={!editing} aria-label="Titular do celular" value={phoneOwner} onChange={(e) => setPhoneOwner(e.target.value)} placeholder="Titular do número" /></div>
-          {showSecondPhone ? <div className={fieldClass}><div className="flex justify-between items-center"><Label>Celular adicional</Label>{editing && <Button type="button" size="sm" variant="ghost" onClick={() => { setShowSecondPhone(false); setWhatsapp({ ...whatsapp, numero_telefone: "" }); markDirty(); }}><Trash2 className="w-4 h-4 mr-1" />Remover</Button>}</div><PhoneInput disabled={!editing} label="" value={whatsapp} onChange={setWhatsapp} error={errors.whatsapp} /><Input disabled={!editing} aria-label="Titular do celular adicional" value={whatsappOwner} onChange={(e) => setWhatsappOwner(e.target.value)} placeholder="Titular do número" /></div> : editing && <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => { setShowSecondPhone(true); markDirty(); }}><Plus className="w-4 h-4 mr-1" />Adicionar número</Button>}
-          <div className={fieldClass}><Label>E-mail</Label><Input disabled={!editing} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />{errors.email && <p className="text-xs text-destructive">{errors.email}</p>}</div>
-          <div className={fieldClass}><Label>CPF</Label><Input disabled={!editing} value={documentValue} onChange={(e) => setDocumentValue(e.target.value)} />{errors.document && <p className="text-xs text-destructive">{errors.document}</p>}</div>
-          <div className={fieldClass}><Label>Rua</Label><Input disabled={!editing} value={street} onChange={(e) => setStreet(e.target.value)} /></div>
-          <div className="grid grid-cols-2 gap-3"><div className={fieldClass}><Label>Número</Label><Input disabled={!editing} value={number} onChange={(e) => setNumber(e.target.value)} /></div><div className={fieldClass}><Label>Complemento</Label><Input disabled={!editing} value={complement} onChange={(e) => setComplement(e.target.value)} /></div></div>
-          <div className="grid grid-cols-2 gap-3"><div className={fieldClass}><Label>Cidade</Label><CityInput disabled={!editing} listId={`tecnico-city-${user.id}`} value={city} onChange={(e) => setCity(e.target.value)} placeholder="Cidade" /></div><div className={fieldClass}><Label>Estado</Label><Input disabled={!editing} value={state} onChange={(e) => setState(e.target.value)} /></div></div>
-          <div className="grid grid-cols-2 gap-3"><div className={fieldClass}><Label>CEP</Label><Input disabled={!editing} value={zip} onChange={(e) => setZip(e.target.value)} /></div><div className={fieldClass}><Label>País</Label><Select disabled={!editing} value={countryIso} onValueChange={(value) => { setCountryIso(value); markDirty(); }}><SelectTrigger><SelectValue placeholder="Selecionar" /></SelectTrigger><SelectContent className="max-h-72">{COUNTRIES.map((c) => <SelectItem key={c.code} value={c.code}>{c.code}</SelectItem>)}</SelectContent></Select></div></div>
-          <div className="h-4" aria-hidden="true" />
-          <div className="space-y-3"><div className="flex items-center justify-between"><div><h4 className="font-medium">Idioma</h4><p className="text-xs text-muted-foreground">Idioma e nível de conhecimento.</p></div>{editing && <Button type="button" variant="outline" size="sm" onClick={() => { setLanguages((prev) => [...prev, { idioma: "", nivel: "basico" }]); markDirty(); }}><Plus className="w-4 h-4 mr-1" />Adicionar</Button>}</div>
-            {languages.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum idioma informado.</p> : languages.map((item, index) => <div key={index} className="grid grid-cols-[1fr_150px_40px] gap-2 items-center"><Input disabled={!editing} value={item.idioma} onChange={(e) => setLanguages((prev) => prev.map((lang, i) => i === index ? { ...lang, idioma: e.target.value } : lang))} placeholder="Idioma" /><Select disabled={!editing} value={item.nivel} onValueChange={(nivel) => { setLanguages((prev) => prev.map((lang, i) => i === index ? { ...lang, nivel: nivel as typeof item.nivel } : lang)); markDirty(); }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="basico">Básico</SelectItem><SelectItem value="intermediario">Intermediário</SelectItem><SelectItem value="avancado">Avançado</SelectItem><SelectItem value="fluente">Fluente</SelectItem><SelectItem value="nativo">Nativo</SelectItem></SelectContent></Select>{editing ? <Button type="button" size="icon" variant="ghost" onClick={() => { setLanguages((prev) => prev.filter((_, i) => i !== index)); markDirty(); }}><Trash2 className="w-4 h-4 text-destructive" /></Button> : <span />}</div>)}
-          </div>
-        </section>
+    {topActionsTarget && createPortal(actions(), topActionsTarget)}
+    <form id="user-profile-form" onSubmit={handleSubmit} onChange={markDirty} className="space-y-4">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <div className="grid min-w-0 gap-4">
+          <ProfileSection title="Dados do técnico">
+            <div className={fieldClass}><Label>Nome</Label><Input disabled={!editing} value={name} onChange={(e) => setName(e.target.value)} />{errors.name && <p className="text-xs text-destructive">{errors.name}</p>}</div>
+            <div className={fieldClass}><Label>Apelido</Label><Input disabled={!editing} value={nickname} onChange={(e) => setNickname(e.target.value)} />{errors.nickname && <p className="text-xs text-destructive">{errors.nickname}</p>}</div>
+            <div className={fieldClass}><Label>Celular</Label><PhoneInput disabled={!editing} label="" value={phone} onChange={setPhone} error={errors.phone} /><Input disabled={!editing} aria-label="Titular do celular" value={phoneOwner} onChange={(e) => setPhoneOwner(e.target.value)} placeholder="Titular do número" /></div>
+            {showSecondPhone ? <div className={fieldClass}><div className="flex justify-between items-center"><Label>Celular adicional</Label>{editing && <Button type="button" size="sm" variant="ghost" onClick={() => { setShowSecondPhone(false); setWhatsapp({ ...whatsapp, numero_telefone: "" }); markDirty(); }}><Trash2 className="w-4 h-4 mr-1" />Remover</Button>}</div><PhoneInput disabled={!editing} label="" value={whatsapp} onChange={setWhatsapp} error={errors.whatsapp} /><Input disabled={!editing} aria-label="Titular do celular adicional" value={whatsappOwner} onChange={(e) => setWhatsappOwner(e.target.value)} placeholder="Titular do número" /></div> : editing && <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => { setShowSecondPhone(true); markDirty(); }}><Plus className="w-4 h-4 mr-1" />Adicionar número</Button>}
+            <div className={fieldClass}><Label>E-mail</Label><Input disabled={!editing} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />{errors.email && <p className="text-xs text-destructive">{errors.email}</p>}</div>
+            <div className={fieldClass}><Label>CPF</Label><Input disabled={!editing} value={documentValue} onChange={(e) => setDocumentValue(e.target.value)} />{errors.document && <p className="text-xs text-destructive">{errors.document}</p>}</div>
+            <div className={fieldClass}><Label>Rua</Label><Input disabled={!editing} value={street} onChange={(e) => setStreet(e.target.value)} /></div>
+            <div className="grid grid-cols-2 gap-3"><div className={fieldClass}><Label>Número</Label><Input disabled={!editing} value={number} onChange={(e) => setNumber(e.target.value)} /></div><div className={fieldClass}><Label>Complemento</Label><Input disabled={!editing} value={complement} onChange={(e) => setComplement(e.target.value)} /></div></div>
+            <div className="grid grid-cols-2 gap-3"><div className={fieldClass}><Label>Cidade</Label><CityInput disabled={!editing} listId={`tecnico-city-${user.id}`} value={city} onChange={(e) => setCity(e.target.value)} placeholder="Cidade" /></div><div className={fieldClass}><Label>Estado</Label><Input disabled={!editing} value={state} onChange={(e) => setState(e.target.value)} /></div></div>
+            <div className="grid grid-cols-2 gap-3"><div className={fieldClass}><Label>CEP</Label><Input disabled={!editing} value={zip} onChange={(e) => setZip(e.target.value)} /></div><div className={fieldClass}><Label>País</Label><Select disabled={!editing} value={countryIso} onValueChange={(value) => { setCountryIso(value); markDirty(); }}><SelectTrigger><SelectValue placeholder="Selecionar" /></SelectTrigger><SelectContent className="max-h-72">{COUNTRIES.map((c) => <SelectItem key={c.code} value={c.code}>{c.code}</SelectItem>)}</SelectContent></Select></div></div>
+          </ProfileSection>
+          <ProfileSection title="Idioma">
+            <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-muted-foreground">Idioma e nível de conhecimento.</p>{editing && <Button type="button" variant="outline" size="sm" onClick={() => { setLanguages((prev) => [...prev, { idioma: "", nivel: "basico" }]); markDirty(); }}><Plus className="w-4 h-4 mr-1" />Adicionar</Button>}</div>
+              {languages.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum idioma informado.</p> : languages.map((item, index) => <div key={index} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2"><Input disabled={!editing} value={item.idioma} onChange={(e) => setLanguages((prev) => prev.map((lang, i) => i === index ? { ...lang, idioma: e.target.value } : lang))} placeholder="Idioma" /><Select disabled={!editing} value={item.nivel} onValueChange={(nivel) => { setLanguages((prev) => prev.map((lang, i) => i === index ? { ...lang, nivel: nivel as typeof item.nivel } : lang)); markDirty(); }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="basico">Básico</SelectItem><SelectItem value="intermediario">Intermediário</SelectItem><SelectItem value="avancado">Avançado</SelectItem><SelectItem value="fluente">Fluente</SelectItem><SelectItem value="nativo">Nativo</SelectItem></SelectContent></Select>{editing ? <Button type="button" size="icon" variant="ghost" onClick={() => { setLanguages((prev) => prev.filter((_, i) => i !== index)); markDirty(); }}><Trash2 className="w-4 h-4 text-destructive" /></Button> : <span />}</div>)}
+          </ProfileSection>
+        </div>
 
-        <section className="space-y-4">
-          <h3 className="font-semibold text-base border-b border-border pb-2">Dados da empresa</h3>
-          <div className={fieldClass}><Label>Nome da empresa</Label><Input disabled={!editing} value={tradeName} onChange={(e) => setTradeName(e.target.value)} /></div>
-          <div className={fieldClass}><Label>Razão social</Label><Input disabled={!editing} value={companyName} onChange={(e) => setCompanyName(e.target.value)} /></div>
-          <div className={fieldClass}><Label>CNPJ</Label><Input disabled={!editing} value={companyDocument} onChange={(e) => setCompanyDocument(e.target.value)} /></div>
-          <div className={fieldClass}><Label>Endereço da empresa</Label><Input disabled={!editing || sameCompanyAddress} value={displayedCompanyAddress} onChange={(e) => setCompanyAddress(e.target.value)} />{editing && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={sameCompanyAddress} onChange={(e) => { setSameCompanyAddress(e.target.checked); markDirty(); }} />Usar o mesmo do cadastro</label>}</div>
-          <div className="h-4" aria-hidden="true" />
-          <div className="space-y-4 border-t border-border pt-5"><h4 className="font-semibold">Dados bancários</h4>
+        <div className="grid min-w-0 gap-4">
+          <ProfileSection title="Dados da empresa">
+            <div className={fieldClass}><Label>Nome da empresa</Label><Input disabled={!editing} value={tradeName} onChange={(e) => setTradeName(e.target.value)} /></div>
+            <div className={fieldClass}><Label>Razão social</Label><Input disabled={!editing} value={companyName} onChange={(e) => setCompanyName(e.target.value)} /></div>
+            <div className={fieldClass}><Label>CNPJ</Label><Input disabled={!editing} value={companyDocument} onChange={(e) => setCompanyDocument(e.target.value)} /></div>
+            <div className={fieldClass}><Label>Endereço da empresa</Label><Input disabled={!editing || sameCompanyAddress} value={displayedCompanyAddress} onChange={(e) => setCompanyAddress(e.target.value)} />{editing && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={sameCompanyAddress} onChange={(e) => { setSameCompanyAddress(e.target.checked); markDirty(); }} />Usar o mesmo do cadastro</label>}</div>
+          </ProfileSection>
+          <ProfileSection title="Dados bancários">
             <div className={fieldClass}><Label>Titular da conta</Label><Input disabled={!editing} value={bankName} onChange={(e) => setBankName(e.target.value)} /></div>
             <div className={fieldClass}><Label>IBAN</Label><Input disabled={!editing} value={bankIban} onChange={(e) => setBankIban(e.target.value)} /></div>
             <div className={fieldClass}><Label>SWIFT/BIC</Label><Input disabled={!editing} value={bankSwift} onChange={(e) => setBankSwift(e.target.value)} /></div>
             <div className={fieldClass}><Label>Endereço cadastrado no banco</Label><Input disabled={!editing || sameBankAddress} value={displayedBankAddress} onChange={(e) => setBankAddress(e.target.value)} />{editing && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={sameBankAddress} onChange={(e) => { setSameBankAddress(e.target.checked); markDirty(); }} />Usar mesmo do cadastro empresarial</label>}</div>
-          </div>
-        </section>
+          </ProfileSection>
+        </div>
       </div>
       {actions()}
     </form>
 
-    <section className="space-y-4 border-t border-border pt-6">
-      <h3 className="font-semibold">Alterar senha</h3>
+    <ProfileSection title="Alterar senha">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4"><div className={fieldClass}><Label>Nova senha</Label><Input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" /></div><div className={fieldClass}><Label>Confirmar nova senha</Label><Input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" /></div></div>
       <Button type="button" variant="outline" disabled={passwordSaving} onClick={handlePasswordChange}>{passwordSaving ? "Salvando..." : "Atualizar senha"}</Button>
-    </section>
+    </ProfileSection>
   </div>;
 }

@@ -1,3 +1,5 @@
+import { createPortal } from "react-dom";
+import ProfileSection from "./ProfileSection";
 import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -34,7 +36,7 @@ const FIELD_MAP: Record<string, string> = {
   razao_social: "companyName", documento: "companyDocument",
 };
 
-type Props = { user: AppUser; onUserUpdated: (user: AppUser) => void };
+type Props = { user: AppUser; onUserUpdated: (user: AppUser) => void; topActionsTarget: HTMLDivElement | null };
 type FormValues = {
   tradeName: string; companyName: string; companyDocument: string; responsible: string;
   email: string; secondaryEmail: string; phone: PhoneValue; phoneOwner: string;
@@ -60,7 +62,7 @@ function getInitialValues(user: AppUser): FormValues {
   };
 }
 
-export default function OficinaProfileTab({ user, onUserUpdated }: Props) {
+export default function OficinaProfileTab({ user, onUserUpdated, topActionsTarget }: Props) {
   const [values, setValues] = useState(() => getInitialValues(user));
   const [editing, setEditing] = useState(false);
   const [showSecondPhone, setShowSecondPhone] = useState(Boolean(user.secondaryPhoneNumber));
@@ -156,10 +158,10 @@ export default function OficinaProfileTab({ user, onUserUpdated }: Props) {
   }
 
   function actions(position: "top" | "bottom") {
-    return <div key={`${position}-${editing ? "editing" : "readonly"}`} className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+    return <div key={`${position}-${editing ? "editing" : "readonly"}`} className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex gap-2">
         {editing ? <>
-          <Button key={`save-${position}`} type="submit" disabled={submitting}>{submitting ? "Salvando..." : "Salvar"}</Button>
+          <Button key={`save-${position}`} type="submit" form="user-profile-form" disabled={submitting}>{submitting ? "Salvando..." : "Salvar"}</Button>
           <Button key={`cancel-${position}`} type="button" variant="outline" onClick={cancelEditing} disabled={submitting}>Cancelar</Button>
         </> : <Button key={`edit-${position}`} type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setEditing(true); markSaved(); }}>Editar</Button>}
       </div>
@@ -172,12 +174,10 @@ export default function OficinaProfileTab({ user, onUserUpdated }: Props) {
   const selectPaymentTerm = values.paymentTerm;
 
   return <div className="space-y-6">
-    <form onSubmit={handleSubmit} onChange={markDirty} className="space-y-6">
-      {actions("top")}
-      <p className="text-xs text-muted-foreground">Preenchimento: {user.profileCompletionPercent ?? 0}%</p>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <section className="space-y-4">
-          <h3 className="font-semibold text-base border-b border-border pb-2">Dados da oficina</h3>
+    {topActionsTarget && createPortal(actions("top"), topActionsTarget)}
+    <form id="user-profile-form" onSubmit={handleSubmit} onChange={markDirty} className="space-y-4">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <ProfileSection title="Dados do cliente">
           <div className={fieldClass}><Label>Nome da oficina</Label><Input disabled={disabled} value={values.tradeName} onChange={(e) => update("tradeName", e.target.value)} />{errors.tradeName && <p className="text-xs text-destructive">{errors.tradeName}</p>}</div>
           <div className={fieldClass}><Label>Razão social</Label><Input disabled={disabled} value={values.companyName} onChange={(e) => update("companyName", e.target.value)} />{errors.companyName && <p className="text-xs text-destructive">{errors.companyName}</p>}</div>
           <div className={fieldClass}><Label>Celular da oficina</Label><PhoneInput disabled={disabled} label="" value={values.phone} onChange={(value) => update("phone", value)} error={errors.phone} /><Label>De quem é este telefone?</Label><Input disabled={disabled} value={values.phoneOwner} onChange={(e) => update("phoneOwner", e.target.value)} placeholder="Ex.: Recepção" />{errors.phoneOwner && <p className="text-xs text-destructive">{errors.phoneOwner}</p>}</div>
@@ -188,24 +188,21 @@ export default function OficinaProfileTab({ user, onUserUpdated }: Props) {
           <div className="grid grid-cols-2 gap-3"><div className={fieldClass}><Label>Número</Label><Input disabled={disabled} value={values.number} onChange={(e) => update("number", e.target.value)} /></div><div className={fieldClass}><Label>Complemento</Label><Input disabled={disabled} value={values.complement} onChange={(e) => update("complement", e.target.value)} /></div></div>
           <div className="grid grid-cols-2 gap-3"><div className={fieldClass}><Label>Cidade</Label><CityInput disabled={disabled} listId={`oficina-city-${user.id}`} value={values.city} onChange={(e) => update("city", e.target.value)} placeholder="Cidade" /></div><div className={fieldClass}><Label>Estado</Label><Input disabled={disabled} value={values.state} onChange={(e) => update("state", e.target.value)} /></div></div>
           <div className="grid grid-cols-2 gap-3"><div className={fieldClass}><Label>CEP</Label><Input disabled={disabled} value={values.zip} onChange={(e) => update("zip", e.target.value)} /></div><div className={fieldClass}><Label>País</Label><Select disabled={disabled} value={values.countryIso} onValueChange={(value) => { update("countryIso", value); markDirty(); }}><SelectTrigger><SelectValue placeholder="Selecionar" /></SelectTrigger><SelectContent className="max-h-72">{COUNTRIES.map((country) => <SelectItem key={country.code} value={country.code}>{country.code}</SelectItem>)}</SelectContent></Select></div></div>
-          <div className="h-4" aria-hidden="true" />
           {editing && !showSecondPhone && <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => { setShowSecondPhone(true); markDirty(); }}><Plus className="w-4 h-4 mr-1" />Adicionar número</Button>}
-        </section>
+        </ProfileSection>
 
-        <section className="space-y-4">
-          <h3 className="font-semibold text-base border-b border-border pb-2">Informações</h3>
+        <ProfileSection title="Responsável e prazo de pagamento">
           <div className={fieldClass}><Label>Nome do responsável</Label><Input disabled={disabled} value={values.responsible} onChange={(e) => update("responsible", e.target.value)} />{errors.responsible && <p className="text-xs text-destructive">{errors.responsible}</p>}</div>
           {showSecondPhone ? <div className={fieldClass}><Label>Celular do responsável</Label><PhoneInput disabled={disabled} label="" value={values.whatsapp} onChange={(value) => update("whatsapp", value)} error={errors.whatsapp} /><Label>De quem é este telefone?</Label><Input disabled={disabled} value={values.whatsappOwner} onChange={(e) => update("whatsappOwner", e.target.value)} placeholder="Ex.: Responsável" />{errors.whatsappOwner && <p className="text-xs text-destructive">{errors.whatsappOwner}</p>}{editing && <Button type="button" variant="ghost" size="sm" className="w-fit px-0" onClick={() => { setShowSecondPhone(false); update("whatsapp", { ...values.whatsapp, numero_telefone: "" }); markDirty(); }}>Remover celular adicional</Button>}</div> : <div className={fieldClass}><Label>Celular do responsável</Label><p className="text-sm text-muted-foreground py-2">Nenhum celular adicional informado.</p></div>}
           <div className={fieldClass}><Label>Prazo de pagamento</Label><Select disabled={disabled} value={selectPaymentTerm} onValueChange={(value) => { update("paymentTerm", value as PaymentTerms); markDirty(); }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{PAYMENT_TERMS_OPTIONS.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent></Select>{selectPaymentTerm === "personalizado" && <Input disabled={disabled} className="mt-2" placeholder="Descreva o prazo de pagamento" value={values.customPaymentTerm} onChange={(e) => update("customPaymentTerm", e.target.value)} />}{errors.paymentTerm && <p className="text-xs text-destructive">{errors.paymentTerm}</p>}</div>
-        </section>
+        </ProfileSection>
       </div>
       {actions("bottom")}
     </form>
 
-    <section className="space-y-4 border-t border-border pt-6">
-      <h3 className="font-semibold">Alterar senha</h3>
+    <ProfileSection title="Alterar senha">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4"><div className={fieldClass}><Label>Nova senha</Label><Input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" /></div><div className={fieldClass}><Label>Confirmar nova senha</Label><Input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" /></div></div>
       <Button type="button" variant="outline" disabled={passwordSaving} onClick={handlePasswordChange}>{passwordSaving ? "Salvando..." : "Atualizar senha"}</Button>
-    </section>
+    </ProfileSection>
   </div>;
 }
