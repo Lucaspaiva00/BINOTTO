@@ -69,19 +69,21 @@ export function initialServiceForm(): ServiceAdminFormState {
 interface Props {
   value: ServiceAdminFormState;
   onChange: <K extends keyof ServiceAdminFormState>(field: K, value: ServiceAdminFormState[K]) => void;
-  workshops: UserSelectionItem[];
-  technicians: UserSelectionItem[];
+  workshops: Pick<UserSelectionItem, "id" | "name">[];
+  technicians: Pick<UserSelectionItem, "id" | "name">[];
   partsState: Record<string, PartInspection>;
   referenceParts?: Record<string, PartInspection> | null;
   disabled?: boolean;
   partEditor?: ReactNode;
+  onPartInspect?: (id: string) => void;
+  inspectionPricing?: ReactNode;
   onPartSelect?: (id: string) => void;
   onPartChange?: (id: string, next: PartInspection) => void;
   onAccept?: () => void;
   onRefuse?: () => void;
   fixedInvoice?: boolean;
   showRepairEditor?: boolean;
-  inspector?: { name: string; onChange: (name: string) => void; options: { id: number; nome: string }[]; onSelect: (name: string) => void; onCreate: () => void; creating?: boolean };
+  inspector?: { name: string; onChange: (name: string) => void; options: { id: number; nome: string }[]; onSelect: (name: string) => void; onCreate: () => void; creating?: boolean; canCreate?: boolean };
   canAccept?: boolean;
   canRefuse?: boolean;
   actionBusy?: boolean;
@@ -89,7 +91,7 @@ interface Props {
   errors?: Record<string, string>;
 }
 export function ServiceAdminForm({ value, onChange, workshops, technicians, partsState, partEditor, onPartSelect, onPartChange,
-  onAccept, onRefuse, fixedInvoice = false, showRepairEditor = true, canAccept = false, canRefuse = false, actionBusy = false, statusOptions, errors = {}, inspector, referenceParts, disabled = false,
+  onAccept, onRefuse, fixedInvoice = false, showRepairEditor = true, canAccept = false, canRefuse = false, actionBusy = false, statusOptions, errors = {}, inspector, referenceParts, disabled = false, onPartInspect, inspectionPricing,
 }: Props) {
   const [recognizing, setRecognizing] = useState<VehiclePhotoField | null>(null);
   const [inspectorFocused, setInspectorFocused] = useState(false);
@@ -114,16 +116,16 @@ export function ServiceAdminForm({ value, onChange, workshops, technicians, part
     } finally { setRecognizing(null); }
   }
   function cameraField(field: VehiclePhotoField, key: "plate" | "chassis" | "brand" | "vehicleModel", label: string) {
-    return <div className="space-y-2" key={key}><Label>{label}</Label><div className="flex gap-2">
-      <Input value={value[key]} onChange={e => onChange(key, ["plate", "chassis"].includes(key) ? normalizeVehicleReference(e.target.value) : e.target.value)} placeholder={label} aria-invalid={Boolean(errors[key])} />
-      <label className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-md border hover:bg-accent" aria-label={`Fotografar ${label}`}>
+    return <div className="space-y-2" key={key}><Label htmlFor={`vehicle-${key}`}>{label}</Label><div className="flex gap-2">
+      <Input id={`vehicle-${key}`} value={value[key]} onChange={e => onChange(key, ["plate", "chassis"].includes(key) ? normalizeVehicleReference(e.target.value) : e.target.value)} placeholder={label} aria-invalid={Boolean(errors[key])} />
+      {!onPartInspect && <label className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-md border hover:bg-accent" aria-label={`Fotografar ${label}`}>
         {recognizing === field ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
         <input className="hidden" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" disabled={Boolean(recognizing)} onChange={e => {
           const file = e.target.files?.[0];
           if (file) { if (file.size > 8 * 1024 * 1024) toast.error("Foto maior que 8 MB."); else void recognize(field, file); }
           e.target.value = "";
         }}/>
-      </label>
+      </label>}
     </div>{errors[key] && <p role="alert" className="text-xs text-destructive">{errors[key]}</p>}</div>;
   }
   function allPartsAre(type: "PDR" | "PINTURA") {
@@ -162,7 +164,7 @@ export function ServiceAdminForm({ value, onChange, workshops, technicians, part
     const onSelectPart = (id: string) => {
       if (!editable) return;
       setSelectedPiece(id);
-      onPartSelect?.(id);
+      (onPartInspect ?? onPartSelect)?.(id);
     };
     const options = { partsState: parts, selectedPartId: editable ? selectedPiece : null, onSelectPart, canEdit: editable };
     return vehicleView === "2d"
@@ -184,20 +186,21 @@ export function ServiceAdminForm({ value, onChange, workshops, technicians, part
     <fieldset disabled={disabled} className="min-w-0 space-y-5">
     <section className="rounded-2xl border border-border bg-card p-4 space-y-3">
       <h2 className="font-semibold flex items-center gap-2"><ClipboardList className="h-5 w-5" />{inspector ? "Solicitante e Perito" : "Solicitante e Técnico"}</h2>
-      <div className={inspector ? "grid gap-3 sm:grid-cols-3" : "grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(8rem,10rem)_minmax(0,1fr)_minmax(7rem,0.75fr)_auto]"}>
-        <div className="min-w-0 space-y-2"><Label>Oficina</Label><SearchableSelect className="[&>button>span:first-child]:truncate" value={value.workshopId} onChange={v => onChange("workshopId", v)} placeholder="Selecione a oficina" options={workshops.map(w => ({ value: String(w.id), label: w.name }))}/>{errors.workshopId && <p className="text-xs text-destructive">{errors.workshopId}</p>}</div>
+      <div className={inspector ? "grid gap-3 sm:grid-cols-2 lg:grid-cols-4" : "grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(8rem,10rem)_minmax(0,1fr)_minmax(7rem,0.75fr)_auto]"}>
+        <div className="min-w-0 space-y-2"><Label>Oficina</Label><SearchableSelect className="[&>button>span:first-child]:truncate" value={value.workshopId} onChange={v => onChange("workshopId", v)} ariaLabel="Oficina" placeholder="Selecione a oficina" options={workshops.map(w => ({ value: String(w.id), label: w.name }))}/>{errors.workshopId && <p className="text-xs text-destructive">{errors.workshopId}</p>}</div>
         <div className="min-w-0 space-y-2"><Label htmlFor="service-date">Data</Label><DateInput id="service-date" required value={value.serviceDate} onChange={e => onChange("serviceDate", e.target.value)} />{errors.serviceDate && <p className="text-xs text-destructive">{errors.serviceDate}</p>}</div>
+        <div className="min-w-0 space-y-2"><Label>Técnico</Label><SearchableSelect className="[&>button>span:first-child]:truncate" value={value.technicianId || (value.manualTechnicianName ? "manual" : "")} onChange={v => onChange("technicianId", v)} ariaLabel="Técnico" placeholder="Sem técnico" options={[{ value: "", label: "Sem técnico" }, ...(value.manualTechnicianName ? [{ value: "manual", label: value.manualTechnicianName, disabled: true }] : []), ...technicians.map(t => ({ value: String(t.id), label: t.name }))]} /></div>
         {inspector ? <div className="min-w-0 space-y-2">
           <Label htmlFor="inspection-name">Perito</Label>
-          <div className="relative">
+          <div className="relative" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setInspectorFocused(false); }}>
             <Input id="inspection-name" autoComplete="off" value={inspector.name} placeholder="Digite para pesquisar um perito" required
-              onFocus={() => setInspectorFocused(true)} onBlur={() => window.setTimeout(() => setInspectorFocused(false), 120)}
-              onChange={event => { onChange("technicianId", ""); inspector.onChange(event.target.value); }} />
+              disabled={inspector.creating} onFocus={() => setInspectorFocused(true)} onKeyDown={event => { if (event.key === "Escape") setInspectorFocused(false); }}
+              onChange={event => { setInspectorFocused(true); inspector.onChange(event.target.value); }} />
             {inspectorFocused && inspector.name.trim() && <div className="absolute z-50 mt-1 max-h-56 w-full overflow-y-auto rounded-md border border-border bg-popover p-1 shadow-lg">
               {inspector.options.map(option => <button type="button" key={option.id} onMouseDown={event => event.preventDefault()}
                 onClick={() => { inspector.onSelect(option.nome); setInspectorFocused(false); }}
                 className="block w-full rounded px-2 py-2 text-left text-sm hover:bg-accent">{option.nome}</button>)}
-              {inspector.name.trim().length >= 2 && !inspector.options.some(option => option.nome.trim().toLocaleLowerCase() === inspector.name.trim().toLocaleLowerCase()) &&
+              {inspector.canCreate &&
                 <button type="button" disabled={inspector.creating} onMouseDown={event => event.preventDefault()}
                   onClick={() => { inspector.onCreate(); setInspectorFocused(false); }}
                   className="block w-full rounded px-2 py-2 text-left text-sm font-medium text-primary hover:bg-accent">
@@ -208,7 +211,7 @@ export function ServiceAdminForm({ value, onChange, workshops, technicians, part
           </div>
           {errors.inspector && <p className="text-xs text-destructive">{errors.inspector}</p>}
         </div> : <>
-        <div className="min-w-0 space-y-2"><Label>Técnico</Label><SearchableSelect className="[&>button>span:first-child]:truncate" value={value.technicianId || (value.manualTechnicianName ? "manual" : "")} onChange={v => onChange("technicianId", v)} placeholder="Sem técnico" options={[{ value: "", label: "Sem técnico" }, ...(value.manualTechnicianName ? [{ value: "manual", label: value.manualTechnicianName, disabled: true }] : []), ...technicians.map(t => ({ value: String(t.id), label: t.name }))]} /></div>
+
         <div className="min-w-0 space-y-2">
           <Label htmlFor="service-status">Status</Label>
           <Select disabled={!statusOptions} value={value.status} onValueChange={v => onChange("status", v as ServiceStatus)}>
@@ -224,19 +227,19 @@ export function ServiceAdminForm({ value, onChange, workshops, technicians, part
       </div>
     </section>
 
+    </fieldset>
     <section className="rounded-2xl border border-border bg-card p-4 space-y-3">
       <h2 className="font-semibold flex items-center gap-2"><CarFront className="h-5 w-5"/>Carro</h2>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <fieldset disabled={disabled} className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {cameraField("placa", "plate", "Placa")}{cameraField("chassi", "chassis", "Chassi")}
         {cameraField("marca", "brand", "Marca")}{cameraField("modelo", "vehicleModel", "Modelo")}
-      </div>
+      </fieldset>
 
       <h3 className="font-medium">Fotos do veículo</h3><div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {VEHICLE_PHOTOS.slice(0, 4).map(({ key, label }) => <VehiclePhotoCard key={key} label={label} photo={value.vehiclePhotos[key]} onChange={photo => photoChange(key, photo)}/>) }
+        {VEHICLE_PHOTOS.slice(0, 4).map(({ key, label }) => <VehiclePhotoCard key={key} label={label} photo={value.vehiclePhotos[key]} onChange={disabled ? undefined : photo => photoChange(key, photo)}/>) }
       </div>
     </section>
 
-    </fieldset>
     {showRepairEditor && <div className="@container space-y-4">
       {referenceParts !== undefined && inspectionTypes}
       {referenceParts !== undefined && <div className="grid grid-cols-2 divide-x divide-border overflow-hidden rounded-lg border border-border bg-card" role="group" aria-label="Origem dos reparos">
@@ -264,7 +267,7 @@ export function ServiceAdminForm({ value, onChange, workshops, technicians, part
         <div className={comparing ? undefined : "[&>div]:rounded-t-none"}>
         {showReference && !referenceParts
           ? <p className="p-4 text-sm text-muted-foreground">Não há perícia de referência vinculada a este serviço.</p>
-          : diagram(displayedParts, editingRepairs && Boolean(onPartSelect))}
+          : diagram(displayedParts, Boolean(onPartInspect) || (editingRepairs && Boolean(onPartSelect)))}
       </div>
       </div>
     </section>
@@ -303,9 +306,9 @@ export function ServiceAdminForm({ value, onChange, workshops, technicians, part
               };
               return <tr key={id} className="border-b last:border-0 hover:bg-muted/40 [&>td]:px-0.5 [&>td]:py-1.5 [&>td]:text-center">
                 {activeSpecificationColumns.map(column => column === "piece" ? <th key={column} scope="row" className="py-1 text-left font-medium">
-                  {editingRepairs && onPartSelect
+                  {(onPartInspect || (editingRepairs && onPartSelect))
                     ? <button type="button" className="w-full rounded px-0.5 py-1 text-left hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-                        onClick={() => { setSelectedPiece(id); onPartSelect(id); }} title={servicePartLabel(id)}>{shortServicePartLabel(id)}</button>
+                        onClick={() => { setSelectedPiece(id); (onPartInspect ?? onPartSelect)?.(id); }} title={servicePartLabel(id)}>{shortServicePartLabel(id)}</button>
                     : shortServicePartLabel(id)}
                 </th> : ["glue", "aluminum", "paint"].includes(column) ? <td key={column}>
                   <span className="relative inline-flex size-3.5 items-center justify-center rounded-full border border-muted-foreground/60 align-middle">
@@ -335,7 +338,7 @@ export function ServiceAdminForm({ value, onChange, workshops, technicians, part
       </div>
     </div>}
 
-    <fieldset disabled={disabled} className="min-w-0 space-y-5">
+    {inspectionPricing ?? <fieldset disabled={disabled} className="min-w-0 space-y-5">
     <section className="rounded-2xl border border-border bg-card p-5 space-y-4">
       <h2 className="font-semibold flex items-center gap-2"><CircleDollarSign className="h-5 w-5"/>Precificação</h2>
 
@@ -458,7 +461,7 @@ export function ServiceAdminForm({ value, onChange, workshops, technicians, part
       </div>
     </section>
     <section className="rounded-2xl border border-border bg-card p-5"><Label>Observação geral</Label><Input className="mt-2" maxLength={255} value={value.notes} onChange={e => onChange("notes", e.target.value)} placeholder="Uma linha" /></section>
-    </fieldset>
+    </fieldset>}
   </div>;
 }
 export function parseDecimalInput(value: string): number {

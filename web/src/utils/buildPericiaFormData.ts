@@ -42,6 +42,8 @@ export function buildPericiaFormData(payload: CreatePericiaPayload): FormData {
     return {
       peca: partId,
       tipoReparo: part.repairType,
+      avaliada: part.assessed,
+      especificacoes: part.specification,
       quantidadeAmassados: part.dentCount,
       quantidadeImpactosMaior25: part.impactsOver25,
       quantidadeImpactosMenor25: part.impactsUnder25,

@@ -12,6 +12,8 @@ export function normalizeReparos(repairs: PericiaRepair[] = []): Record<string, 
 
       acc[id] = {
         repairType,
+        assessed: found?.assessed ?? Boolean(found),
+        specification: found?.specification ?? undefined,
         dentCount: found?.dentCount ?? 0,
         impactsOver25: found?.impactsOver25 ?? 0,
         impactsUnder25: found?.impactsUnder25 ?? 0,

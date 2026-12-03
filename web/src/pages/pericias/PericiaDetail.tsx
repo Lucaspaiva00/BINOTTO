@@ -6,21 +6,16 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { CarDiagram } from "@/components/pericia/CarDiagram";
-import { CarDiagram2D } from "@/components/pericia/CarDiagram2D";
 import { PartDetailDialog } from "@/components/pericia/PartDetailDialog";
 import { PhotoGallery } from "@/components/pericia/PhotoGallery";
-import { RepairSummary } from "@/components/pericia/RepairSummary";
 import { COMPLETE_PHOTO_SLOTS, TECH_PHOTO_SLOTS, VEHICLE_CAMERA_PHOTO_SLOTS } from "@/constants/carParts";
-import { REPAIR_TYPE_COLOR, REPAIR_TYPE_LABEL } from "@/constants/repairTypes";
 import { periciaService } from "@/services/periciaService";
 import { formatCurrency } from "@/utils/currency";
-import { formatDateTime } from "@/utils/date";
 import { getApiErrorMessage } from "@/utils/getApiErrorMessage";
 import { normalizeReparos } from "@/utils/normalizeReparos";
 import { PERICIA_STATUS_CLASS, PERICIA_STATUS_LABEL } from "@/utils/periciaStatus";
 import type { Pericia } from "@/types/pericia";
-import type { RepairType } from "@/types/carParts";
+import { initialServiceForm, ServiceAdminForm } from "../servicos/ServiceAdminForm";
 
 function displayValue(pericia: Pericia): number | null {
   return pericia.inspectionValue ?? pericia.suggestedPrice ?? null;
@@ -36,7 +31,6 @@ export default function PericiaDetail() {
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [selectedPartId, setSelectedPartId] = useState<string | null>(null);
   const [partDialogOpen, setPartDialogOpen] = useState(false);
-  const [vehicleView, setVehicleView] = useState<"2d" | "3d">("2d");
   const [startingRepairs, setStartingRepairs] = useState(false);
 
   useEffect(() => {
@@ -141,78 +135,65 @@ export default function PericiaDetail() {
         </div>
       </div>
 
-      <section className="mb-5 space-y-3">
-        <h2 className="font-semibold text-lg">Dados do veículo e da perícia</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        <SummaryCard label="Número da perícia" value={pericia.publicNumber || `#${pericia.id}`} />
-        <SummaryCard label="Oficina" value={pericia.workshop} />
-        <SummaryCard label={pericia.inspectorName ? "Perito" : "Técnico (perícia antiga)"} value={pericia.inspectorName ?? pericia.technician} />
-        <SummaryCard label="Placa" value={pericia.licensePlate} />
-        <SummaryCard label="Chassi" value={pericia.chassis} />
-        <SummaryCard label="Marca" value={pericia.brand ?? "—"} />
-        <SummaryCard label="Modelo" value={pericia.vehicleModel ?? pericia.model} />
-        <SummaryCard label="Tipo de perícia" value={pericia.tipo === "simples" ? "Básica" : pericia.tipo === "completa" ? "Convencional" : "—"} />
-        <SummaryCard label="Data" value={formatDateTime(pericia.createdAt)} />
-        <SummaryCard label="Prazo" value={pericia.deadline ? new Date(`${pericia.deadline}T12:00:00`).toLocaleDateString("pt-BR") : "—"} />
-        </div>
-      </section>
-      <section className="mb-5 space-y-3">
-        <h2 className="font-semibold text-lg">Valores e execução</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        <SummaryCard label="Valor do veículo" value={formatCurrency(value)} />
-        <SummaryCard label="Desmontagem" value={formatCurrency(pericia.disassemblyValue ?? null)} />
-        <SummaryCard label="Total" value={formatCurrency(pericia.totalValue ?? value)} />
-        <SummaryCard label="Valor sugerido pelo técnico" value={pericia.technicianSuggestedValue != null ? formatCurrency(pericia.technicianSuggestedValue) : "—"} />
-        {pericia.appliedCoefficient != null && <SummaryCard label="Coeficiente aplicado" value={`€ ${pericia.appliedCoefficient.toFixed(2)} por amassado`} />}
-        <SummaryCard
-          label="Serviço vinculado"
-          value={pericia.serviceId ? (
-            <Link to={`/servicos/${pericia.serviceId}`} className="inline-flex items-center gap-1 text-[hsl(var(--app-accent))] hover:underline">
-              #{pericia.serviceId}<ExternalLink className="w-3 h-3" />
-            </Link>
-          ) : "—"}
-        />
-        </div>
-      </section>
-      <div className="space-y-4">
+      <ServiceAdminForm
+        key={pericia.id}
+        disabled
+        value={{
+          ...initialServiceForm(),
+          workshopId: String(pericia.workshopId ?? -1),
+          technicianId: pericia.technicianId ? String(pericia.technicianId) : "",
+          manualTechnicianName: !pericia.technicianId ? pericia.technician ?? "" : "",
+          serviceDate: pericia.createdAt.slice(0, 10),
+          plate: pericia.licensePlate ?? "",
+          chassis: pericia.chassis ?? "",
+          brand: pericia.brand ?? "",
+          vehicleModel: pericia.vehicleModel ?? pericia.model ?? "",
+          inspectionType: pericia.tipo ?? "simples",
+          vehiclePhotos: {
+            frente_motorista: pericia.photos?.diagonalFrontDriver ?? null,
+            traseira_carona: pericia.photos?.diagonalRearPassenger ?? null,
+            placa: pericia.photos?.vehicle_plate ?? null,
+            chassi: pericia.photos?.vehicle_chassis ?? null,
+            marca: pericia.photos?.vehicle_brand ?? null,
+            modelo: pericia.photos?.vehicle_model ?? null,
+          },
+        }}
+        workshops={pericia.workshop ? [{ id: pericia.workshopId ?? -1, name: pericia.workshop }] : []}
+        technicians={pericia.technicianId && pericia.technician ? [{ id: pericia.technicianId, name: pericia.technician }] : []}
+        onChange={() => undefined}
+        inspector={{ name: pericia.inspectorName ?? "", options: [], onChange: () => undefined, onSelect: () => undefined, onCreate: () => undefined }}
+        partsState={partsState}
+        onPartInspect={partId => { setSelectedPartId(partId); setPartDialogOpen(true); }}
+        inspectionPricing={<section className="space-y-3 rounded-2xl border border-border bg-card p-4">
+          <h2 className="font-semibold">Precificação</h2>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <SummaryCard label="Valor do veículo" value={formatCurrency(value)} />
+            <SummaryCard label="Desmontagem" value={formatCurrency(pericia.disassemblyValue ?? null)} />
+            <SummaryCard label="Total" value={formatCurrency(pericia.totalValue ?? value)} />
+            <SummaryCard label="Valor sugerido pelo técnico" value={pericia.technicianSuggestedValue != null ? formatCurrency(pericia.technicianSuggestedValue) : "—"} />
+            {pericia.appliedCoefficient != null && <SummaryCard label="Coeficiente aplicado" value={`€ ${pericia.appliedCoefficient.toFixed(2)} por amassado`} />}
+            <SummaryCard
+              label="Serviço vinculado"
+              value={pericia.serviceId ? (
+                <Link to={`/servicos/${pericia.serviceId}`} className="inline-flex items-center gap-1 text-[hsl(var(--app-accent))] hover:underline">
+                  #{pericia.serviceId}<ExternalLink className="w-3 h-3" />
+                </Link>
+              ) : "—"}
+            />
+          </div>
+          {pericia.deadline && <p className="text-sm text-muted-foreground">Prazo {new Date(`${pericia.deadline}T12:00:00`).toLocaleDateString("pt-BR")}</p>}
+          {pericia.notes && <p className="text-sm">Observação geral. {pericia.notes}</p>}
+        </section>}
+      />
+      <div className="mt-5 space-y-4">
         <PhotoGallery title="Fotos técnicas" slots={TECH_PHOTO_SLOTS} photos={pericia.photos} />
         <PhotoGallery title="Identificação do veículo (T2)" slots={VEHICLE_CAMERA_PHOTO_SLOTS} photos={pericia.photos} />
         {pericia.priceVisibility && <div className="rounded-2xl border border-border bg-card p-4 text-sm"><h3 className="font-semibold mb-2">Exibição dos valores ao técnico</h3><div className="flex flex-wrap gap-3">{Object.entries(pericia.priceVisibility).map(([key,shown]) => <span key={key} className={`rounded-md border px-2 py-1 ${shown ? "text-emerald-600" : "text-muted-foreground"}`}>{({carro:"Veículo",desmontagem:"Desmontagem",total:"Total",sugerido:"Sugerido"} as Record<string,string>)[key] ?? key}: {shown ? "visível" : "oculto"}</span>)}</div></div>}
         {hasCompletePhotos && <PhotoGallery title="Fotos adicionais" slots={COMPLETE_PHOTO_SLOTS} photos={pericia.completePhotos} />}
 
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
-          <section className="bg-card border border-border rounded-2xl p-4 min-w-0">
-            <h3 className="text-sm font-semibold mb-1">Peças do veículo</h3>
-            <p className="text-xs text-muted-foreground mb-3">Disponível desde a criação da perícia, antes de iniciar as reparações. Clique em uma peça para consultar sua avaliação.</p>
-            <div className="flex gap-2 mb-3">
-              <Button size="sm" variant={vehicleView === "2d" ? "default" : "outline"} onClick={() => setVehicleView("2d")}>Veículo 2D</Button>
-              <Button size="sm" variant={vehicleView === "3d" ? "default" : "outline"} onClick={() => setVehicleView("3d")}>Veículo 3D</Button>
-            </div>
-            {vehicleView === "2d" ? (
-              <CarDiagram2D partsState={partsState} selectedPartId={selectedPartId} onSelectPart={(partId) => { setSelectedPartId(partId); setPartDialogOpen(true); }} />
-            ) : (
-              <CarDiagram partsState={partsState} selectedPartId={selectedPartId} onSelectPart={(partId) => { setSelectedPartId(partId); setPartDialogOpen(true); }} vehicleModel={pericia.model} />
-            )}
-            <div className="flex flex-wrap gap-3 mt-4">
-              {(Object.keys(REPAIR_TYPE_LABEL) as RepairType[]).map((type) => (
-                <div key={type} className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <span className="w-3 h-3 rounded-sm shrink-0" style={{ backgroundColor: REPAIR_TYPE_COLOR[type] }} aria-hidden />
-                  {REPAIR_TYPE_LABEL[type]}
-                </div>
-              ))}
-            </div>
-          </section>
-          <section className="bg-card border border-border rounded-2xl p-4 min-w-0">
-            <h3 className="text-sm font-semibold mb-1">Informações das peças</h3>
-            <p className="text-xs text-muted-foreground mb-3">Avaliações registradas nesta perícia, independentemente do início das reparações.</p>
-            <RepairSummary partsState={partsState} />
-            {pericia.serviceId ? (
-              <Button className="mt-4" variant="outline" onClick={() => navigate(`/servicos/${pericia.serviceId}`)}>Abrir formulário de reparações</Button>
-            ) : (
-              <p className="mt-4 text-xs text-muted-foreground">A consulta das peças está disponível agora. O lançamento de reparações no serviço é liberado após iniciar as reparações.</p>
-            )}
-          </section>
-        </div>
+        {pericia.serviceId && (
+          <Button variant="outline" onClick={() => navigate(`/servicos/${pericia.serviceId}`)}>Abrir formulário de reparações</Button>
+        )}
       </div>
 
       <PartDetailDialog

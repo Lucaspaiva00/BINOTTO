@@ -11,7 +11,7 @@ const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 export function VehiclePhotoCard({ label, photo, onChange }: {
   label: string;
   photo: File | string | null;
-  onChange: (photo: File | null) => void;
+  onChange?: (photo: File | null) => void;
 }) {
   const [preview, setPreview] = useState("");
   const [open, setOpen] = useState(false);
@@ -33,7 +33,7 @@ export function VehiclePhotoCard({ label, photo, onChange }: {
 
   function remove() {
     setOpen(false);
-    onChange(null);
+    onChange?.(null);
     requestAnimationFrame(() => uploadButton.current?.focus());
   }
 
@@ -68,14 +68,14 @@ export function VehiclePhotoCard({ label, photo, onChange }: {
                 <img src={preview} alt={label} className="h-full w-full object-cover" />
               </button>
             </DialogTrigger>
-            <Button type="button" className="absolute right-2 top-2" variant="secondary" size="icon" aria-label={`Remover foto de ${label}`} onClick={remove}><Trash2 /></Button>
+            {onChange && <Button type="button" className="absolute right-2 top-2" variant="secondary" size="icon" aria-label={`Remover foto de ${label}`} onClick={remove}><Trash2 /></Button>}
             <DialogPortal>
               <DialogOverlay />
               <Content aria-describedby={undefined} className="fixed inset-0 z-50 grid grid-rows-[auto_minmax(0,1fr)] gap-2 bg-black p-3 text-white sm:p-5">
                 <div className="flex items-center justify-between gap-2">
                   <DialogTitle>{label}</DialogTitle>
                   <div className="flex gap-2">
-                    <Button type="button" variant="secondary" size="icon" aria-label="Remover foto" onClick={remove}><Trash2 /></Button>
+                    {onChange && <Button type="button" variant="secondary" size="icon" aria-label="Remover foto" onClick={remove}><Trash2 /></Button>}
                     <Button type="button" variant="secondary" size="icon" aria-label="Baixar foto" disabled={downloading} onClick={() => void download()}><Download /></Button>
                     <DialogClose asChild><Button type="button" variant="secondary" size="icon" aria-label="Fechar foto"><X /></Button></DialogClose>
                   </div>
@@ -84,11 +84,11 @@ export function VehiclePhotoCard({ label, photo, onChange }: {
               </Content>
             </DialogPortal>
           </Dialog>
-        ) : (
+        ) : onChange ? (
           <Button ref={uploadButton} type="button" variant="outline" size="sm" aria-label={`Carregar foto de ${label}`} onClick={() => fileInput.current?.click()}>
             Carregar
           </Button>
-        )}
+        ) : <span className="text-xs text-muted-foreground">Sem foto</span>}
         <input ref={fileInput} hidden type="file" accept={PHOTO_TYPES.join(",")} onChange={event => {
           const file = event.target.files?.[0];
           event.target.value = "";
@@ -97,7 +97,7 @@ export function VehiclePhotoCard({ label, photo, onChange }: {
             toast.error("Escolha uma foto JPG, PNG ou WebP de até 8 MB.");
             return;
           }
-          onChange(file);
+          onChange?.(file);
         }} />
       </div>
       <p className="px-2 py-1.5 text-xs font-medium">{label}</p>

@@ -45,6 +45,7 @@ class PericiaStorageService
     {
         return array_map(function ($repair) {
             return [
+                ...array_intersect_key($repair, array_flip(['avaliada', 'especificacoes'])),
                 'peca' => $repair['peca'] ?? null,
                 'tipoReparo' => $repair['tipoReparo'] ?? 'SEM_DANO',
                 'quantidadeAmassados' => $repair['quantidadeAmassados'] ?? 0,

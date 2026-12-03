@@ -10,11 +10,12 @@ type Props = {
   onChange: (value: string) => void;
   options: SearchableOption[];
   placeholder?: string;
+  ariaLabel?: string;
   disabled?: boolean;
   className?: string;
 };
 
-export function SearchableSelect({ value, onChange, options, placeholder = "Selecionar", disabled, className }: Props) {
+export function SearchableSelect({ value, onChange, options, placeholder = "Selecionar", ariaLabel, disabled, className }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [selectedLabel, setSelectedLabel] = useState("");
@@ -89,6 +90,7 @@ export function SearchableSelect({ value, onChange, options, placeholder = "Sele
       <button
         type="button"
         ref={trigger}
+        aria-label={ariaLabel}
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
         disabled={disabled}

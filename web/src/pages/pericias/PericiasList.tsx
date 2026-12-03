@@ -95,7 +95,7 @@ export default function PericiasList() {
   }
 
   const textFilter = (label: string, key: string) => filter(label, [key], <Input aria-label={label} name={key} defaultValue={filters[key]} />);
-  const headers = {
+  const headers: Record<keyof typeof PERICIA_COLUMNS, ReactNode> = {
     date: filter("Data", ["data_inicial", "data_final"], <>
       <DateInput name="data_inicial" aria-label="Data inicial" defaultValue={filters.data_inicial} />
       <DateInput name="data_final" aria-label="Data final" defaultValue={filters.data_final} />
@@ -113,9 +113,9 @@ export default function PericiasList() {
     </>),
     notes: textFilter("Observação", "observacao"),
     model: textFilter("Modelo", "modelo"),
-    value: filter("Valor", ["valor_min", "valor_max"], <>
-      <Input type="number" min="0" step="0.01" name="valor_min" aria-label="Valor mínimo" defaultValue={filters.valor_min} />
-      <Input type="number" min="0" step="0.01" name="valor_max" aria-label="Valor máximo" defaultValue={filters.valor_max} />
+    value: filter(PERICIA_COLUMNS.value, ["valor_min", "valor_max"], <>
+      <Input type="number" min="0" step="0.01" name="valor_min" aria-label="Preço mínimo" defaultValue={filters.valor_min} />
+      <Input type="number" min="0" step="0.01" name="valor_max" aria-label="Preço máximo" defaultValue={filters.valor_max} />
     </>),
   };
 
@@ -129,7 +129,7 @@ export default function PericiasList() {
         <Table className="min-w-[1000px]">
           <TableHeader>
             <TableRow>
-              {columns.map(id => <TableHead key={id} className="min-w-24">{headers[id]}</TableHead>)}
+              {columns.map(id => <TableHead key={id} className={id === "value" || id === "disassembly" ? "min-w-24 text-right" : "min-w-24"}>{headers[id]}</TableHead>)}
               <TableHead className="text-right">Menu</TableHead>
             </TableRow>
           </TableHeader>
@@ -140,7 +140,7 @@ export default function PericiasList() {
               <TableRow><TableCell colSpan={columns.length + 1} className="text-center py-10 text-muted-foreground"><ScanSearch className="w-8 h-8 mx-auto mb-2 opacity-60" />Nenhuma perícia encontrada.</TableCell></TableRow>
             ) : pericias.map((p) => (
               <TableRow key={p.id} onClick={() => navigate(`/pericias/${p.id}`)} className="cursor-pointer hover:bg-accent/50">
-                {columns.map(id => <TableCell key={id} className={`min-w-24 ${id === "value" || id === "disassembly" ? "text-right tabular-nums" : ""}`}><span className="block max-w-48 truncate">{{
+                {columns.map(id => <TableCell key={id} className={`min-w-24 ${id === "value" || id === "disassembly" ? "text-right tabular-nums" : ""}`}><span className={id === "value" || id === "disassembly" ? "ml-auto block whitespace-nowrap" : "block max-w-48 truncate"}>{{
                   date: formatDateTime(p.createdAt),
                   workshop: p.workshop || "—",
                   inspector: p.inspectorName || p.technician || "—",

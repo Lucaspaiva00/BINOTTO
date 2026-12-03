@@ -1,9 +1,13 @@
+import type { ServicePartSpecification } from "./carParts";
+
 export type PericiaStatus = "aberta" | "em_execucao" | "concluida" | "cancelada";
 
 export type PericiaTipo = "simples" | "completa";
 
 export interface PericiaRepair {
   part: string | null;
+  assessed?: boolean;
+  specification?: ServicePartSpecification | null;
   repairType: string;
   dentCount: number;
   impactsOver25: number;

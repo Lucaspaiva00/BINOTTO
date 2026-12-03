@@ -138,6 +138,20 @@ class PericiaController extends Controller
 
         try {
             $repairsJson = json_decode($request->input('reparos_necessarios', '[]'), true) ?? [];
+            validator(['reparos' => $repairsJson], [
+                'reparos' => ['array'],
+                'reparos.*' => ['array'],
+                'reparos.*.avaliada' => ['sometimes', 'boolean'],
+                'reparos.*.especificacoes' => ['sometimes', 'array:amassadosMenor25,amassados25a50,amassadosMaior50,cola,aluminio,percentual,ut,total'],
+                'reparos.*.especificacoes.amassadosMenor25' => ['nullable', 'integer', 'min:0', 'max:9999'],
+                'reparos.*.especificacoes.amassados25a50' => ['nullable', 'integer', 'min:0', 'max:9999'],
+                'reparos.*.especificacoes.amassadosMaior50' => ['nullable', 'integer', 'min:0', 'max:9999'],
+                'reparos.*.especificacoes.cola' => ['boolean'],
+                'reparos.*.especificacoes.aluminio' => ['boolean'],
+                'reparos.*.especificacoes.percentual' => ['nullable', 'numeric', 'min:0', 'max:100'],
+                'reparos.*.especificacoes.ut' => ['nullable', 'integer', 'min:0', 'max:99'],
+                'reparos.*.especificacoes.total' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+            ])->validate();
             $repairs = $this->periciaStorageService->normalizeRepairs($repairsJson);
             $isComplete = $data['tipo'] === 'completa';
             $coeficiente = (float) (DB::table('configuracoes_pericia')->value('coeficiente_eur') ?? 0);

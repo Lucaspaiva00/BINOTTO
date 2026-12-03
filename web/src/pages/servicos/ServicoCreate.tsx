@@ -24,6 +24,7 @@ export default function ServicoCreate({ inspection = false }: { inspection?: boo
   const action = inspection ? "Criar perícia" : "Criar serviço";
   const [inspectorName, setInspectorName] = useState("");
   const [inspectorOptions, setInspectorOptions] = useState<{ id: number; nome: string }[]>([]);
+  const [searchedInspector, setSearchedInspector] = useState<string | null>(null);
   const [inspectorCreating, setInspectorCreating] = useState(false);
   const [draft, setForm] = useState<ServiceAdminFormState>(initialServiceForm);
   const [manualRepairPrice, setManualRepairPrice] = useState(false);
@@ -54,10 +55,10 @@ export default function ServicoCreate({ inspection = false }: { inspection?: boo
 
   useEffect(() => {
     const term = inspectorName.trim();
-    if (!inspection || term.length < 2) { setInspectorOptions([]); return; }
+    if (!inspection || term.length < 2) return;
     let cancelled = false;
     const timeout = window.setTimeout(() => {
-      userService.listInspectors(term).then(results => { if (!cancelled) setInspectorOptions(results); })
+      userService.listInspectors(term).then(results => { if (!cancelled) { setInspectorOptions(results); setSearchedInspector(term); } })
         .catch(error => { if (!cancelled) toast.error(getApiErrorMessage(error)); });
     }, 250);
     return () => { cancelled = true; window.clearTimeout(timeout); };
@@ -192,9 +193,10 @@ export default function ServicoCreate({ inspection = false }: { inspection?: boo
       <ServiceAdminForm value={form} onChange={change} workshops={workshops} technicians={technicians} partsState={partsState} errors={errors}
         inspector={inspection ? {
           name: inspectorName,
-          options: inspectorOptions,
+          options: searchedInspector === inspectorName.trim() ? inspectorOptions : [],
+          canCreate: searchedInspector === inspectorName.trim() && inspectorOptions.length === 0,
           creating: inspectorCreating,
-          onChange: name => { setInspectorName(name); markDirty(); },
+          onChange: name => { setSearchedInspector(null); setInspectorName(name); markDirty(); },
           onSelect: name => { setInspectorName(name); markDirty(); },
           onCreate: () => { void createInspector(); },
         } : undefined}

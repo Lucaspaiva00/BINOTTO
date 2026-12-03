@@ -93,6 +93,8 @@ class PericiaResource extends JsonResource
                 ->all();
 
             return [
+                'assessed' => $repair['avaliada'] ?? true,
+                'specification' => $repair['especificacoes'] ?? null,
                 'part' => $repair['peca'] ?? null,
                 'repairType' => $repair['tipoReparo'] ?? $repair['tipo_reparo'] ?? 'SEM_DANO',
                 'dentCount' => (int) ($repair['quantidadeAmassados'] ?? 0),
