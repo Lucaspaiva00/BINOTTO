@@ -21,7 +21,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/contexts/AuthContext";
 import { colors } from "@/theme/colors";
 import AppHeader from "@/components/common/AppHeader";
-import { formatDate, formatDateKey, formatHour } from "@/utils/date";
+import { formatDateKey, formatHour } from "@/utils/date";
 import { formatMoneyOrDash } from "@/utils/currency";
 import { ErrorAlert } from "@/components/common/ErrorAlert";
 import { useTranslation } from "react-i18next";
@@ -38,9 +38,8 @@ import {
   SearchDateRangeInput,
 } from "@/components/common/SearchDateRangeInput";
 import Svg, { Path, Circle } from "react-native-svg";
-import { Calendar, Car, Search, Wrench } from "lucide-react-native";
+import { Calendar, Car, Search } from "lucide-react-native";
 import { colorStatus } from "@/services/ColorStatusService";
-import ListCard from "@/components/common/ListCard";
 import ConfirmModal from "@/components/common/ConfirmModal";
 import ServiceCardTechnician from "@/components/common/ServiceCardTechnician";
 
@@ -795,45 +794,32 @@ export default function TechnicianDashboardScreen() {
                 </Text>
               ) : null
             }
-            renderItem={({ item: service }) => (
-              <ListCard
-                onPress={() => {
-                  navigation.navigate("CompleteCar", {
-                    serviceId: Number(service.id),
-                  });
-                }}
-                leftContent={<Wrench size={18} color={colors.primary} />}
-                title={formatDate(service.data_inicio)}
-                subtitle={service.placa || ""}
-                rightContent={
-                  <Text style={styles.historyPrice}>
+            renderItem={({ item: service }) => {
+              const vehicle = service.primeiro_veiculo;
+              const model = vehicle?.modelo?.trim() || vehicle?.marca_modelo?.trim() || service.modelo?.trim() || "—";
+              const plate = vehicle?.placa?.trim() || service.placa?.trim() || "—";
+              const date = (service.data_inicio || service.data_servico || service.created_at)?.match(/^(\d{4})-(\d{2})-(\d{2})/);
+              const shortDate = date ? `${date[3]}/${date[2]}/${date[1].slice(-2)}` : "—";
+
+              return (
+                <TouchableOpacity
+                  style={styles.historyCard}
+                  activeOpacity={0.85}
+                  accessibilityRole="button"
+                  onPress={() => navigation.navigate("CompleteCar", { serviceId: Number(service.id) })}
+                >
+                  <View style={styles.historyDateGroup}>
+                    <Calendar size={14} color={colors.textMuted} />
+                    <Text style={styles.historyDate}>{shortDate}</Text>
+                  </View>
+                  <Text style={styles.historyModel} numberOfLines={1}>{model}</Text>
+                  <Text style={styles.historyPlate} numberOfLines={1}>{plate}</Text>
+                  <Text style={styles.historyPrice} numberOfLines={1}>
                     {formatMoneyOrDash(service.valor_total, service.moeda, locale)}
                   </Text>
-                }
-                body={
-                  <View style={styles.historyBody}>
-                    <View style={styles.historyLeft}>
-                      <View style={{ flexDirection: "row" }}>
-                        <Calendar size={16} color={colors.textMuted} />
-                        <Text style={styles.historyDate}>
-                          {formatDate(service.data_inicio)}
-                        </Text>
-                      </View>
-                    </View>
-                    <Text style={styles.historyPlate}>
-                      {service.placa || ""}
-                    </Text>
-                    <Text style={styles.historyPrice}>
-                      {formatMoneyOrDash(
-                        service.valor_total,
-                        service.moeda,
-                        locale,
-                      )}
-                    </Text>
-                  </View>
-                }
-              />
-            )}
+                </TouchableOpacity>
+              );
+            }}
           />
         )}
       </View>
@@ -1052,41 +1038,48 @@ const styles = StyleSheet.create({
   },
 
   historyCard: {
-    backgroundColor: colors.backgroundSurface,
-    marginHorizontal: 20,
-    borderRadius: 14,
-    padding: 16,
-    marginBottom: 12,
+    backgroundColor: "#141414",
+    marginHorizontal: 15,
+    borderRadius: 16,
+    padding: 12,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: colors.borderMutedCard,
     flexDirection: "row",
     alignItems: "center",
+    gap: 8,
   },
 
-  historyBody: {
+  historyDateGroup: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    width: "100%",
-  },
-
-  historyLeft: {
-    justifyContent: "space-between",
-    alignItems: "center",
+    gap: 4,
   },
 
   historyDate: {
-    color: "#999",
-    marginLeft: 10,
+    color: colors.textMuted,
+    fontSize: 12,
+  },
+
+  historyModel: {
+    flex: 1.2,
+    minWidth: 0,
+    color: colors.white,
+    fontSize: 12,
   },
 
   historyPlate: {
     flex: 1,
-    textAlign: "center",
+    minWidth: 0,
     color: colors.white,
     fontWeight: "600",
+    fontSize: 12,
   },
 
   historyPrice: {
     color: colors.white,
     fontWeight: "700",
+    fontSize: 12,
+    textAlign: "right",
   },
 });
