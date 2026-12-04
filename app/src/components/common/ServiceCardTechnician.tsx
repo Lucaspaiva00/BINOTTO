@@ -48,6 +48,10 @@ export default function ServiceCardTechnician({
   const isAvailable = isServiceAvailableForTechnician(service, technicianId);
   const city = [service.oficina?.cidade, service.cidade, service.endereco?.cidade, service.localidade?.cidade, service.municipio, service.tecnico_label]
     .find(value => typeof value === "string" && value.trim())?.trim();
+  const vehicle = service.primeiro_veiculo;
+  const model = vehicle?.marca_modelo?.trim() || [vehicle?.marca, vehicle?.modelo].filter(Boolean).join(" ") || service.modelo?.trim();
+  const plate = vehicle?.placa?.trim() || service.placa?.trim() || vehicle?.chassi?.trim();
+  const vehicleLabel = [model, plate].filter(Boolean).join(" / ") || "—";
   const serviceDate = service.data_servico || service.data_inicio;
 
   return (
@@ -57,14 +61,14 @@ export default function ServiceCardTechnician({
       onPress={() => onPress(Number(service.id))}
     >
       <View style={styles.content}>
-        <View style={styles.headerRow}>
+        <View style={[styles.headerRow, inExecution && styles.executionHeader]}>
           <View style={styles.titleArea}>
             <View style={styles.leftContent}>
-              <Wrench size={18} color={colors.primary} />
+              {inExecution ? <Car size={18} color={colors.primary} /> : <Wrench size={18} color={colors.primary} />}
             </View>
 
             <Text style={styles.titleText} numberOfLines={1}>
-              {city || t("accountEntry.unknownCity")}
+              {inExecution ? vehicleLabel : city || t("accountEntry.unknownCity")}
             </Text>
           </View>
 
@@ -91,16 +95,6 @@ export default function ServiceCardTechnician({
             </View>
           </View>
         </View>
-
-        {inExecution && (
-          <View style={styles.contextRow}>
-            <Car size={16} color="#aaa" strokeWidth={2} />
-            <Text style={[styles.contextText, { flexShrink: 1 }]} numberOfLines={1}>
-              {[service.primeiro_veiculo?.modelo || service.primeiro_veiculo?.marca_modelo || service.modelo || "—",
-                service.primeiro_veiculo?.placa || "—"].join(" / ")}
-            </Text>
-          </View>
-        )}
 
         {(!inExecution && !isComingSoon) && (
           <View style={styles.metaRow}>
@@ -240,20 +234,11 @@ const styles = StyleSheet.create({
     fontSize: 15,
     flexShrink: 1,
   },
-  contextText: {
-    color: colors.textMuted,
-    fontSize: 12,
+  executionHeader: {
+    alignItems: "center",
   },
   rightContent: {
     flexShrink: 0,
-  },
-  contextRow: {
-    marginTop: 8,
-    marginLeft: 32,
-    flexDirection: "row",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: 8,
   },
   metaRow: {
     marginTop: 24,
