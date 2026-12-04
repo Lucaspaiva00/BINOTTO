@@ -10,6 +10,7 @@ import {
   NativeSyntheticEvent,
   NativeScrollEvent,
 } from "react-native";
+import { VehiclePhotoGuide, type VehiclePhotoGuideType } from "./VehiclePhotoGuide";
 import { GLOBAL } from "@/constants/global";
 import { colors } from "@/theme/colors";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
@@ -30,6 +31,7 @@ export interface CarouselImage {
   uri?: string;
   localUri?: string;
   placeholderSource?: any;
+  framingGuide?: VehiclePhotoGuideType;
   label?: string;
   isPlaceholder?: boolean;
   onEdit?: () => void;
@@ -156,28 +158,21 @@ const CarouselCardItem = memo(
         >
           {item.isPlaceholder || !source ? (
             <View style={styles.placeholderContainer}>
-              {item.placeholderSource ? (
-                <>
-                  <Image
-                    source={item.placeholderSource}
-                    style={[
-                      styles.placeholderImage,
-                      { borderRadius: 8, opacity: 0.6 },
-                    ]}
-                    resizeMode="cover"
-                  />
-                  {item.label && (
-                    <View style={styles.labelOverlay}>
-                      <Text style={styles.labelText}>{item.label}</Text>
-                    </View>
-                  )}
-                </>
-              ) : (
-                <MaterialCommunityIcons
-                  name="camera-plus"
-                  size={40}
-                  color={colors.textMuted}
+              {item.framingGuide ? (
+                <VehiclePhotoGuide type={item.framingGuide} />
+              ) : item.placeholderSource ? (
+                <Image
+                  source={item.placeholderSource}
+                  style={[styles.placeholderImage, { borderRadius: 8, opacity: 0.6 }]}
+                  resizeMode="cover"
                 />
+              ) : (
+                <MaterialCommunityIcons name="camera-plus" size={40} color={colors.textMuted} />
+              )}
+              {item.label && (item.framingGuide || item.placeholderSource) && (
+                <View style={styles.labelOverlay}>
+                  <Text style={styles.labelText}>{item.label}</Text>
+                </View>
               )}
             </View>
           ) : (

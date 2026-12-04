@@ -50,22 +50,6 @@ import PermissionController from "@/controllers/permission.controller";
 import { optimizeImage } from "@/utils/images";
 import { normalizePhotos } from "@/utils/photos";
 
-const diagonalDianteira = require("@/assets/diagonal_dianteira.jpg");
-const diagonalTraseira = require("@/assets/diagonal_traseira.jpg");
-const fotoChassi = require("@/assets/foto_chassi.jpg");
-const fotoPlaca = require("@/assets/foto_placa.jpg");
-const ordemServico = require("@/assets/ordem_servico.jpg");
-
-const defaultImages: Record<PhotoType, any> = {
-  diagonalFrontDriver: diagonalDianteira,
-  diagonalRearPassenger: diagonalTraseira,
-  plateOrChassis: fotoPlaca,
-  chassis: fotoChassi,
-  workOrder: ordemServico,
-  document: fotoChassi,
-  km: fotoChassi,
-};
-
 const PHOTO_TYPES_INSPECTION = ["document", "km", "chassis"] as const;
 const PHOTO_TYPES = [
   "diagonalFrontDriver", 
@@ -729,7 +713,7 @@ export default function TechnicianServiceAcceptScreen() {
                     id: type,
                     label,
                     isPlaceholder: true,
-                    placeholderSource: defaultImages[type],
+                    framingGuide: type,
                     onEdit: () => handleTakePhoto(type),
                   };
                 }
@@ -870,7 +854,7 @@ export default function TechnicianServiceAcceptScreen() {
                       id: type,
                       label,
                       isPlaceholder: true,
-                      placeholderSource: defaultImages[type],
+                      framingGuide: type,
                       onEdit: () => handleTakePhoto(type, true),
                     };
                   }

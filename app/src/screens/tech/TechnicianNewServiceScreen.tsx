@@ -51,22 +51,6 @@ import { formatDate, formatHour } from "@/utils/date";
 import PermissionController from "@/controllers/permission.controller";
 import { optimizeImage } from "@/utils/images";
 
-const diagonalDianteira = require("@/assets/diagonal_dianteira.jpg");
-const diagonalTraseira = require("@/assets/diagonal_traseira.jpg");
-const fotoChassi = require("@/assets/foto_chassi.jpg");
-const fotoPlaca = require("@/assets/foto_placa.jpg");
-const ordemServico = require("@/assets/ordem_servico.jpg");
-
-const defaultImages: Record<PhotoType, any> = {
-  diagonalFrontDriver: diagonalDianteira,
-  diagonalRearPassenger: diagonalTraseira,
-  plateOrChassis: fotoPlaca,
-  chassis: fotoChassi,
-  workOrder: ordemServico,
-  document: fotoChassi,
-  km: fotoChassi,
-};
-
 const PHOTO_TYPES_INSPECTION = ["document", "km", "chassis"] as const;
 const PHOTO_TYPES_TECHNICIAN = [
   "diagonalFrontDriver", 
@@ -692,6 +676,37 @@ export default function TechnicianNewServiceScreen() {
 
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
           <View style={styles.section}>
+            <InfiniteImageCarousel
+              advanceAfterCapture
+              images={PHOTO_TYPES_TECHNICIAN.map((type) => {
+                const photo = technicianPhotos[type];
+                const label = PHOTO_TECHNICIAN_LABELS[type];
+
+                if (photo) {
+                  return {
+                    id: type,
+                    label,
+                    isPlaceholder: false,
+                    uri: photo.type === "new" ? undefined : photo.uri,
+                    localUri: photo.type === "new" ? photo.asset.uri : undefined,
+                    onPress: () => handleOpenImage(photo),
+                    onDelete: canEdit ? () => removePhoto(type) : undefined,
+                    onEdit: canEdit ? () => handleTakePhoto(type) : undefined,
+                  };
+                } else {
+                  return {
+                    id: type,
+                    label,
+                    isPlaceholder: true,
+                    framingGuide: type,
+                    onEdit: canEdit ? () => handleTakePhoto(type) : undefined,
+                  };
+                }
+              })}
+            />
+          </View>
+
+          <View style={styles.section}>
             <Select
               label={t("technicianNewServiceScreen.workshopLabel")}
               placeholder={t(
@@ -762,39 +777,6 @@ export default function TechnicianNewServiceScreen() {
               </View>
             </View>
           )}
-
-          <View style={styles.section}>
-          <View style={styles.section}>
-            <InfiniteImageCarousel
-              advanceAfterCapture
-              images={PHOTO_TYPES_TECHNICIAN.map((type) => {
-                const photo = technicianPhotos[type];
-                const label = PHOTO_TECHNICIAN_LABELS[type];
-
-                if (photo) {
-                  return {
-                    id: type,
-                    label,
-                    isPlaceholder: false,
-                    uri: photo.type === "new" ? undefined : photo.uri,
-                    localUri: photo.type === "new" ? photo.asset.uri : undefined,
-                    onPress: () => handleOpenImage(photo),
-                    onDelete: canEdit ? () => removePhoto(type) : undefined,
-                    onEdit: canEdit ? () => handleTakePhoto(type) : undefined,
-                  };
-                } else {
-                  return {
-                    id: type,
-                    label,
-                    isPlaceholder: true,
-                    placeholderSource: defaultImages[type],
-                    onEdit: canEdit ? () => handleTakePhoto(type) : undefined,
-                  };
-                }
-              })}
-            />
-          </View>
-          </View>
 
           <View style={styles.surfaceSection}>
             <View style={styles.switchRow}>
@@ -1007,7 +989,7 @@ export default function TechnicianNewServiceScreen() {
                       id: type,
                       label,
                       isPlaceholder: true,
-                      placeholderSource: defaultImages[type],
+                      framingGuide: type,
                       onEdit: canEdit ? () => handleTakePhoto(type, true) : undefined,
                     };
                   }

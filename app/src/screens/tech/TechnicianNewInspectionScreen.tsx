@@ -55,22 +55,6 @@ import PermissionController from "@/controllers/permission.controller";
 import { optimizeImage } from "@/utils/images";
 import TechnicianManagementService from "@/services/TechnicianManagementService";
 
-const diagonalDianteira = require("@/assets/diagonal_dianteira.jpg");
-const diagonalTraseira = require("@/assets/diagonal_traseira.jpg");
-const fotoChassi = require("@/assets/foto_chassi.jpg");
-const fotoPlaca = require("@/assets/foto_placa.jpg");
-const ordemServico = require("@/assets/ordem_servico.jpg");
-
-const defaultImages: Record<PhotoType, any> = {
-  diagonalFrontDriver: diagonalDianteira,
-  diagonalRearPassenger: diagonalTraseira,
-  plateOrChassis: fotoPlaca,
-  chassis: fotoChassi,
-  workOrder: ordemServico,
-  document: fotoChassi,
-  km: fotoChassi,
-};
-
 const PHOTO_TYPES_INSPECTION = ["document", "km", "chassis"] as const;
 const PHOTO_TYPES = [
   "diagonalFrontDriver", 
@@ -530,22 +514,6 @@ export default function TechnicianNewInspectionScreen() {
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
           {/* FORM */}
           <View style={styles.section}>
-            <Select
-              label={t("technicianNewServiceScreen.workshopLabel")}
-              placeholder={t(
-                "technicianNewServiceScreen.workshopSelectPlaceholder",
-              )}
-              colorText={colors.white}
-              value={selectedWorkshopId ?? null}
-              options={workshopOptions}
-              onChange={(value) => {
-                setSelectedWorkshopId(value);
-              }}
-              style={styles.input}
-            />
-          </View>
-
-          <View style={styles.section}>
             <InfiniteImageCarousel
               advanceAfterCapture
               images={PHOTO_TYPES.map((type) => {
@@ -568,11 +536,27 @@ export default function TechnicianNewInspectionScreen() {
                     id: type,
                     label,
                     isPlaceholder: true,
-                    placeholderSource: defaultImages[type],
+                    framingGuide: type,
                     onEdit: () => handleTakePhoto(type),
                   };
                 }
               })}
+            />
+          </View>
+
+          <View style={styles.section}>
+            <Select
+              label={t("technicianNewServiceScreen.workshopLabel")}
+              placeholder={t(
+                "technicianNewServiceScreen.workshopSelectPlaceholder",
+              )}
+              colorText={colors.white}
+              value={selectedWorkshopId ?? null}
+              options={workshopOptions}
+              onChange={(value) => {
+                setSelectedWorkshopId(value);
+              }}
+              style={styles.input}
             />
           </View>
 
@@ -708,7 +692,7 @@ export default function TechnicianNewInspectionScreen() {
                       id: type,
                       label,
                       isPlaceholder: true,
-                      placeholderSource: defaultImages[type],
+                      framingGuide: type,
                       onEdit: () => handleTakePhoto(type, true),
                     };
                   }
