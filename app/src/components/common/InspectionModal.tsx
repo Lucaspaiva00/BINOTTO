@@ -3,6 +3,8 @@ import {
   View,
   Text,
   Modal,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   StyleSheet,
   ScrollView,
@@ -179,10 +181,11 @@ export default function InspectionModal({
       animationType="fade"
       onRequestClose={onClose}
     >
-      <View style={styles.overlay}>
+      <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <View style={styles.modal}>
           <ScrollView
-            showsVerticalScrollIndicator={false}
+            style={styles.repairFields}
+            keyboardShouldPersistTaps="handled"
             contentContainerStyle={styles.content}
           >
             <View style={styles.header}>
@@ -259,22 +262,13 @@ export default function InspectionModal({
                 {([["amassadosMenor25", "<25 mm"], ["amassados25a50", "25–50 mm"], ["amassadosMaior50", ">50 mm"]] as const).map(([key, label]) =>
                   <View key={key} style={styles.dentField}>
                     <Text style={styles.label}>{label}</Text>
-                    <Input keyboardType="number-pad" maxLength={4} value={spec[key]?.toString() ?? ""}
+                    <Input style={styles.compactInput} keyboardType="number-pad" maxLength={4} value={spec[key]?.toString() ?? ""}
                       onChangeText={text => {
                         const digits = text.replace(/[^0-9]/g, "");
                         updateSpecification({ [key]: digits ? Number(digits) : null });
                       }} />
                   </View>)}
               </View>
-              <Text style={styles.label}>{t("inspectionSummary.total")}</Text>
-              <Input keyboardType="decimal-pad" editable={repairType !== "TROCA"}
-                value={repairType === "TROCA" ? t("inspectionSummary.newPart") : totalInput}
-                onChangeText={text => {
-                  if (!/^\d{0,8}([.,]\d{0,2})?$/.test(text)) return;
-                  setTotalInput(text);
-                  const value = Number(text.replace(",", "."));
-                  updateSpecification({ total: text && Number.isFinite(value) ? value : null });
-                }} />
             </View>}
             {inspectionComplete && !specifications && (
               <View style={styles.dentsContainer}>
@@ -320,103 +314,37 @@ export default function InspectionModal({
                   </View>
                 </View>
 
-                {/* <View style={styles.dentsRow}>
-                  <View style={styles.dentField}>
-                    <Text style={styles.label}>
-                      {t("inspectionModal.quantityDents")}
-                    </Text>
-                    <Input
-                      keyboardType="numeric"
-                      value={String(local.quantidadeAmassados)}
-                      onChangeText={(value) =>
-                        setLocal((prev) => ({
-                          ...prev,
-                          quantidadeAmassados: Number(value) || 0,
-                        }))
-                      }
-                      style={[
-                        styles.inputStyle,
-                        { minHeight: 44, fontSize: 14 },
-                      ]}
-                    />
-                  </View>
-
-                  <View style={styles.dentField}>
-                    <View>
-                      <Text style={styles.label}>
-                        {t("inspectionModal.sizeDents")}
-                      </Text>
-
-                      <View style={styles.sizeSelector}>
-                        {(["P", "M", "G"] as const).map((size) => {
-                          const selected = local.tamanhoAmassado === size;
-
-                          return (
-                            <Pressable
-                              key={size}
-                              onPress={() =>
-                                setLocal((prev) => ({
-                                  ...prev,
-                                  tamanhoAmassado: size,
-                                }))
-                              }
-                              style={[
-                                styles.sizeButton,
-                                selected && styles.sizeButtonSelected,
-                              ]}
-                            >
-                              <Text
-                                style={[
-                                  styles.sizeButtonText,
-                                  selected && styles.sizeButtonTextSelected,
-                                ]}
-                              >
-                                {size}
-                              </Text>
-                            </Pressable>
-                          );
-                        })}
-                      </View>
-                    </View>
-                  </View>
-                </View> */}
-
-              {/*
-                <View style={styles.dentField}>
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      gap: 2,
-                      alignItems: "center",
-                    }}
-                  >
-                    <Text style={styles.label}>
-                      {t("inspectionModal.coefficient")}
-                    </Text>
-                    <Text style={[styles.label, { fontSize: 10 }]}>
-                      ({t("inspectionModal.coefficientDescription")})
-                    </Text>
-                  </View>
-
-                  <Input
-                    keyboardType="numeric"
-                    value={String(local.coeficiente)}
-                    onChangeText={(value) =>
-                      setLocal((prev) => ({
-                        ...prev,
-                        coeficiente: Number(value) || 0,
-                      }))
-                    }
-                    style={[styles.inputStyle, { minHeight: 44, fontSize: 14 }]}
-                  />
-                </View>
-              */}
               </View>
             )}
 
+          </ScrollView>
+          <View style={styles.details}>
+            {specifications && <View>
+              <Text style={styles.label}>{t("inspectionModal.totalToPay")}</Text>
+              <Input style={styles.compactInput} keyboardType="decimal-pad" editable={repairType !== "TROCA"}
+                value={repairType === "TROCA" ? t("inspectionSummary.newPart") : totalInput}
+                onChangeText={text => {
+                  if (!/^\d{0,8}([.,]\d{0,2})?$/.test(text)) return;
+                  setTotalInput(text);
+                  const value = Number(text.replace(",", "."));
+                  updateSpecification({ total: text && Number.isFinite(value) ? value : null });
+                }} />
+            </View>}
+            <View style={styles.actions}>
+              <TouchableOpacity style={styles.cancelButton} onPress={onClose}>
+                <Text style={styles.cancelButtonText}>
+                  {t("inspectionModal.cancel")}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity style={styles.saveButton} onPress={handleSave}>
+                <Text style={styles.saveButtonText}>
+                  {t("inspectionModal.save")}
+                </Text>
+              </TouchableOpacity>
+            </View>
             <Input
               label={t("inspectionModal.notes")}
-              multiline
               value={local.observacoes}
               onChangeText={(text) =>
                 setLocal((prev) => ({
@@ -424,7 +352,7 @@ export default function InspectionModal({
                   observacoes: text,
                 }))
               }
-              style={styles.inputStyle}
+              style={[styles.inputStyle, styles.compactInput]}
             />
 
             <View>
@@ -505,7 +433,7 @@ export default function InspectionModal({
                             />
 
                             <Text style={styles.photoCounter}>
-                              {index + 1}/2
+                              {index + 1}/{photoLimit}
                             </Text>
                           </>
                         )}
@@ -514,23 +442,9 @@ export default function InspectionModal({
                   })}
               </View>
             </View>
-
-            <View style={styles.actions}>
-              <TouchableOpacity style={styles.cancelButton} onPress={onClose}>
-                <Text style={styles.cancelButtonText}>
-                  {t("inspectionModal.cancel")}
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity style={styles.saveButton} onPress={handleSave}>
-                <Text style={styles.saveButtonText}>
-                  {t("inspectionModal.save")}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </ScrollView>
+          </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
 
       <ImageViewerModal
         visible={viewerVisible}
@@ -550,7 +464,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0,0,0,0.75)",
     justifyContent: "center",
     alignItems: "center",
-    padding: 20,
+    padding: 12,
   },
 
   modal: {
@@ -558,14 +472,31 @@ const styles = StyleSheet.create({
     maxWidth: 520,
     maxHeight: "90%",
     backgroundColor: colors.card,
-    borderRadius: 24,
+    borderRadius: 18,
+    padding: 12,
     borderWidth: 1,
     borderColor: colors.border,
   },
 
+  repairFields: {
+    flexGrow: 0,
+    flexShrink: 1,
+  },
+
   content: {
-    padding: 20,
-    gap: 20,
+    gap: 8,
+  },
+
+  details: {
+    flexShrink: 0,
+    gap: 8,
+    paddingTop: 8,
+  },
+
+  compactInput: {
+    minHeight: 36,
+    paddingHorizontal: 10,
+    fontSize: 14,
   },
 
   header: {
@@ -576,7 +507,7 @@ const styles = StyleSheet.create({
 
   title: {
     color: colors.text,
-    fontSize: 20,
+    fontSize: 17,
     fontWeight: "700",
   },
 
@@ -593,21 +524,21 @@ const styles = StyleSheet.create({
   sectionTitle: {
     color: colors.text,
     fontWeight: "600",
-    marginBottom: 12,
+    marginBottom: 4,
   },
 
   repairGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 10,
+    gap: 6,
   },
 
   repairChip: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
     borderRadius: 14,
     borderWidth: 1,
     borderColor: colors.border,
@@ -641,15 +572,14 @@ const styles = StyleSheet.create({
 
   grid: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 12,
+    gap: 6,
+    marginTop: 4,
   },
 
   photoBox: {
-    width: "31%",
-    height: "31%",
-    aspectRatio: 1,
-    borderRadius: 18,
+    flex: 1,
+    height: 54,
+    borderRadius: 10,
     borderWidth: 2,
     borderStyle: "dashed",
     borderColor: colors.border,
@@ -663,18 +593,6 @@ const styles = StyleSheet.create({
   photo: {
     width: "100%",
     height: "100%",
-  },
-
-  photosHint: {
-    marginBottom: 8,
-    fontSize: 12,
-    color: colors.textMuted,
-  },
-
-  addPhotoIcon: {
-    fontSize: 28,
-    color: colors.textMuted,
-    fontWeight: "600",
   },
 
   photoCounter: {
@@ -702,27 +620,9 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
 
-  addPhotoButton: {
-    width: 90,
-    height: 90,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderStyle: "dashed",
-    backgroundColor: colors.backgroundSurface,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  addPhotoText: {
-    color: colors.textMuted,
-    fontWeight: "600",
-  },
-
   actions: {
     flexDirection: "row",
-    gap: 12,
-    marginTop: 8,
+    gap: 8,
   },
 
   cancelButton: {
@@ -730,7 +630,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 16,
-    paddingVertical: 14,
+    paddingVertical: 9,
     alignItems: "center",
   },
 
@@ -743,7 +643,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.primary,
     borderRadius: 16,
-    paddingVertical: 14,
+    paddingVertical: 9,
     alignItems: "center",
   },
 
@@ -762,34 +662,7 @@ const styles = StyleSheet.create({
     fontWeight: "500",
     color: colors.textMuted,
     fontSize: 12,
-    marginBottom: 8,
+    marginBottom: 3,
   },
 
-  sizeSelector: {
-    flexDirection: "row",
-    gap: 4,
-  },
-
-  sizeButton: {
-    flex: 1,
-    height: 44,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: colors.border,
-    backgroundColor: colors.backgroundBase,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  sizeButtonSelected: {
-    borderColor: colors.white,
-  },
-
-  sizeButtonText: {
-    color: colors.white,
-    fontWeight: "600",
-    fontSize: 16,
-  },
-
-  sizeButtonTextSelected: {},
 });

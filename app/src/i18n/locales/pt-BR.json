@@ -43,6 +43,7 @@
     "finishServiceSubtitle": "Confirma que deseja finalizar este serviço?",
     "inspection": "Perícia",
     "complete": "Completa",
+    "insurance": "Assicurativa",
     "basic": "Básica",
     "errorSocialLogin": "Erro ao realizar login social.",
     "errorSocialRegister": "Erro ao criar conta social",
@@ -129,6 +130,7 @@
     "ALUMINIO_PINTURA": "Alumínio Pintura"
   },
   "inspectionModal": {
+    "totalToPay": "Total a pagar",
     "title": "Detalhes da peça",
     "repairType": "Tipo de reparo",
     "quantityDents": "Quantidade de amassados",
@@ -621,7 +623,7 @@
     "photos": "Fotos",
     "photosPericia": "Fotos da Perícia",
     "initialInspectionPhotos": "Fotos da Vistoria Inicial",
-    "completeInspectionPhotos": "Fotos da Perícia Completa",
+    "completeInspectionPhotos": "Fotos da Perícia Assicurativa",
     "confirmCancelTitle": "Cancelar serviço?",
     "confirmCancelSubtitle": "Deseja cancelar este serviço? Esta ação não poderá ser desfeita.",
     "cancelService": "Cancelar Serviço",
@@ -880,8 +882,8 @@
     "brandLabel": "Marca",
     "modelLabel": "Marca/Modelo",
     "vehicleModelLabel": "Modelo",
-    "fullInspectionLabel": "Perícia completa",
-    "fullInspectionDescription": "Modo perícia completa: registre danos, fotos detalhadas, valor e salve a perícia.",
+    "fullInspectionLabel": "Perícia Assicurativa",
+    "fullInspectionDescription": "Modo perícia assicurativa: registre danos, fotos detalhadas, valor e salve a perícia.",
     "basicInspectionDescription": "Modo básico: envie as fotos básicas, marque o carro e inicie o serviço.",
     "inspectionPhotosLabel": "Fotos da perícia",
     "inspectionPhotosDescription": "2 fotos por peça marcada no carro 360",
@@ -939,7 +941,7 @@
     "workshopPhotos": "Fotos da oficina",
     "technicianPhotos": "Fotos do técnico",
     "viewInspection": "Ver perícia",
-    "inspectionRequired": "Perícia Completa",
+    "inspectionRequired": "Perícia Assicurativa",
     "noInspection": "Perícia Simples",
     "acceptService": "Aceitar",
     "accepting": "Aceitando...",
@@ -1083,7 +1085,7 @@
     "button": "Entendi"
   },
   "technicianInspectionSavedScreen": {
-    "title": "Perícia completa",
+    "title": "Perícia Assicurativa",
     "titleInspectionSaved": "Perícia salva com sucesso",
     "subtitle": "O que deseja fazer agora?",
     "viewInspectionPdfButton": "Visualizar Perícia/PDF",

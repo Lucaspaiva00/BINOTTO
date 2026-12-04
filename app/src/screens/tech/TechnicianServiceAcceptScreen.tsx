@@ -761,7 +761,7 @@ export default function TechnicianServiceAcceptScreen() {
                   {t("common.inspection")}
                 </Text>
                 <Text style={{ color: colors.white, fontSize: 16 }}>
-                  {t("common.complete")}
+                  {t("common.insurance")}
                 </Text>
               </View>
             </View>

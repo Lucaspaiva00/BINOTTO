@@ -539,7 +539,7 @@ export default function WorkshopNewInspectionScreen() {
               />
               <View style={{ flexDirection: "column", alignItems: "center" }}>
                 <Text style={{ color: colors.white, fontSize: 16 }}>{t("common.inspection")}</Text>
-                <Text style={{ color: colors.white, fontSize: 16 }}>{t("common.complete")}</Text>
+                <Text style={{ color: colors.white, fontSize: 16 }}>{t("common.insurance")}</Text>
               </View>
             </View>
           </View>

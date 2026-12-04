@@ -42,6 +42,7 @@
     "finishServiceSubtitle": "Confermi di voler terminare questo servizio?",
     "inspection": "Ispezione",
     "complete": "Completa",
+    "insurance": "Assicurativa",
     "basic": "Base",
     "errorSocialLogin": "Errore durante l'accesso con account social.",
     "errorSocialRegister": "Errore durante la creazione dell'account social.",
@@ -128,6 +129,7 @@
     "ALUMINIO_PINTURA": "Alluminio Verniciatura"
   },
   "inspectionModal": {
+    "totalToPay": "Totale da pagare",
     "title": "Dettagli del componente",
     "repairType": "Tipo di riparazione",
     "quantityDents": "Numero di ammaccature",
@@ -613,7 +615,7 @@
     "photos": "Foto",
     "photosPericia": "Foto della Perizia",
     "initialInspectionPhotos": "Foto dell'ispezione iniziale",
-    "completeInspectionPhotos": "Foto della perizia completa",
+    "completeInspectionPhotos": "Foto della perizia assicurativa",
     "confirmCancelTitle": "Annullare il servizio?",
     "confirmCancelSubtitle": "Desideri annullare questo servizio? Questa azione non può essere annullata.",
     "cancelService": "Annulla Servizio",
@@ -879,8 +881,8 @@
     "brandLabel": "Marca",
     "modelLabel": "Marca/Modello",
     "vehicleModelLabel": "Modello",
-    "fullInspectionLabel": "Perizia completa",
-    "fullInspectionDescription": "Modalità perizia completa: registra i danni, scatta foto dettagliate, inserisci il valore e salva la perizia.",
+    "fullInspectionLabel": "Perizia assicurativa",
+    "fullInspectionDescription": "Modalità perizia assicurativa: registra i danni, scatta foto dettagliate, inserisci il valore e salva la perizia.",
     "basicInspectionDescription": "Modalità base: carica le foto essenziali, contrassegna il veicolo e avvia il servizio.",
     "inspectionPhotosLabel": "Foto della perizia",
     "inspectionPhotosDescription": "2 foto per ogni parte selezionata nel veicolo 360",
@@ -937,7 +939,7 @@
     "workshopPhotos": "Foto dell'officina",
     "technicianPhotos": "Foto del tecnico",
     "viewInspection": "Visualizza ispezione",
-    "inspectionRequired": "Perizia completa",
+    "inspectionRequired": "Perizia assicurativa",
     "noInspection": "Perizia semplice",
     "acceptService": "Accetta",
     "accepting": "Accettazione in corso...",
@@ -1081,7 +1083,7 @@
     "button": "Ho capito"
   },
   "technicianInspectionSavedScreen": {
-    "title": "Perizia completa",
+    "title": "Perizia assicurativa",
     "titleInspectionSaved": "Perizia salvata con successo",
     "subtitle": "Cosa desideri fare ora?",
     "viewInspectionPdfButton": "Visualizza Perizia/PDF",
