@@ -538,6 +538,8 @@ class TecnicoServicoController extends Controller
             'servico_id' => ['nullable', 'exists:servicos,id'],
             ...\App\Support\ReferenciaVeiculo::regras(),
             'marca_modelo' => ['required', 'string', 'max:255'],
+            'marca' => ['nullable', 'string', 'max:100'],
+            'modelo' => ['nullable', 'string', 'max:120'],
             'tipo' => ['required', 'string', 'in:simples,completa'],
             'preco_sugerido' => ['nullable', 'numeric', 'min:0'],
             'valor_pericia' => ['nullable', 'numeric', 'min:0'],
@@ -593,6 +595,7 @@ class TecnicoServicoController extends Controller
                 'placa' => $data['placa'] ?? null,
                 'chassi' => $data['chassi'] ?? null,
                 'marca_modelo' => $data['marca_modelo'],
+                ...array_intersect_key($data, array_flip(['marca', 'modelo'])),
             ]);
 
             $pericia = $servico->periciaAbertaVinculada;
@@ -675,6 +678,7 @@ class TecnicoServicoController extends Controller
                     'placa' => $data['placa'] ?? null,
                     'chassi' => $data['chassi'] ?? null,
                     'marca_modelo' => $data['marca_modelo'],
+                    ...array_intersect_key($data, array_flip(['marca', 'modelo'])),
                     'tipo' => $data['tipo'],
                     'status' => PericiaStatusEnum::EM_EXECUCAO->value,
                     'preco_sugerido' => $data['preco_sugerido'] ?? null,
@@ -691,6 +695,7 @@ class TecnicoServicoController extends Controller
                     'placa' => $data['placa'] ?? null,
                     'chassi' => $data['chassi'] ?? null,
                     'marca_modelo' => $data['marca_modelo'],
+                    ...array_intersect_key($data, array_flip(['marca', 'modelo'])),
                     'tipo' => $data['tipo'],
                     'status' => PericiaStatusEnum::EM_EXECUCAO->value,
                     'moeda' => 'EUR',
@@ -753,6 +758,7 @@ class TecnicoServicoController extends Controller
                     'placa' => $data['placa'] ?? null,
                     'chassi' => $data['chassi'] ?? null,
                     'marca_modelo' => $data['marca_modelo'],
+                    ...array_intersect_key($data, array_flip(['marca', 'modelo'])),
                     'tipo_pericia' => $data['tipo'],
                     'preco_sugerido' => $data['preco_sugerido'] ?? null,
                     'valor_pericia' => $data['valor_pericia'] ?? null,
@@ -888,6 +894,8 @@ class TecnicoServicoController extends Controller
                 'placa' => $pericia->placa,
                 'chassi' => $pericia->chassi,
                 'marca_modelo' => $pericia->marca_modelo,
+                'marca' => $pericia->marca,
+                'modelo' => $pericia->modelo,
             ]);
 
             $pericia->update([

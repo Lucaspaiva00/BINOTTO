@@ -100,7 +100,8 @@ export default function TechnicianNewInspectionScreen() {
   const [inspectionData, setInspectionData] = useState<any>({
     placa: "",
     chassi: "",
-    marcaModelo: "",
+    marca: "",
+    modelo: "",
     inserirValor: true,
     moeda: "EUR",
     precoTotal: "0",
@@ -275,7 +276,11 @@ export default function TechnicianNewInspectionScreen() {
     formData.append("oficina_id", String(selectedWorkshopId));
     formData.append("placa", inspectionData.placa?.trim() ?? "");
     formData.append("chassi", inspectionData.chassi?.trim() ?? "");
-    formData.append("marca_modelo", inspectionData.marcaModelo?.trim() ?? "");
+    const marca = inspectionData.marca.trim();
+    const modelo = inspectionData.modelo.trim();
+    formData.append("marca", marca);
+    formData.append("modelo", modelo);
+    formData.append("marca_modelo", [marca, modelo].filter(Boolean).join(" "));
     formData.append("tipo", periciaCompleta ? "completa" : "simples");
 
     if (!periciaCompleta && inspectionData.inserirValor) {
@@ -346,7 +351,8 @@ export default function TechnicianNewInspectionScreen() {
     setInspectionData({
       placa: "",
       chassi: "",
-      marcaModelo: "",
+      marca: "",
+      modelo: "",
       periciaCompleta: false,
       inserirValor: true,
       precoSugerido: "0",
@@ -388,7 +394,7 @@ export default function TechnicianNewInspectionScreen() {
       if (
         (reference !== "chassi" && !inspectionData.placa.trim()) ||
         (reference !== "placa" && !inspectionData.chassi.trim()) ||
-        !inspectionData.marcaModelo.trim()
+        (!inspectionData.marca.trim() && !inspectionData.modelo.trim())
       ) {
         setError(t(`vehicleReference.${reference}`));
         return;
@@ -425,7 +431,7 @@ export default function TechnicianNewInspectionScreen() {
       if (
         (reference !== "chassi" && !inspectionData.placa.trim()) ||
         (reference !== "placa" && !inspectionData.chassi.trim()) ||
-        !inspectionData.marcaModelo.trim()
+        (!inspectionData.marca.trim() && !inspectionData.modelo.trim())
       ) {
         setError(t(`vehicleReference.${reference}`));
         return;
@@ -644,13 +650,26 @@ export default function TechnicianNewInspectionScreen() {
               </View>
             </View>
             <Input
-              label={t("technicianNewServiceScreen.modelLabel")}
-              placeholder="Volkswagen Gol"
-              value={inspectionData.marcaModelo}
+              label={t("technicianNewServiceScreen.brandLabel")}
+              placeholder="Volkswagen"
+              value={inspectionData.marca}
               onChangeText={(text) =>
                 setInspectionData((prev: any) => ({
                   ...prev,
-                  marcaModelo: text,
+                  marca: text,
+                }))
+              }
+              colorText={colors.white}
+              style={styles.input}
+            />
+            <Input
+              label={t("technicianNewServiceScreen.vehicleModelLabel")}
+              placeholder="Gol"
+              value={inspectionData.modelo}
+              onChangeText={(text) =>
+                setInspectionData((prev: any) => ({
+                  ...prev,
+                  modelo: text,
                 }))
               }
               colorText={colors.white}

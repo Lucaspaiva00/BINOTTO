@@ -95,7 +95,8 @@ export default function TechnicianServiceAcceptScreen() {
   const [inspectionData, setInspectionData] = useState<any>({
     placa: "",
     chassi: "",
-    marcaModelo: "",
+    marca: "",
+    modelo: "",
     periciaCompleta: false,
     inserirValor: false,
     precoSugerido: "0",
@@ -286,7 +287,8 @@ export default function TechnicianServiceAcceptScreen() {
     setInspectionData({
       placa: "",
       chassi: "",
-      marcaModelo: "",
+      marca: "",
+      modelo: "",
       periciaCompleta: false,
       inserirValor: false,
       precoSugerido: "0",
@@ -354,7 +356,11 @@ export default function TechnicianServiceAcceptScreen() {
     formData.append("servico_id", String(service?.id));
     formData.append("placa", inspectionData.placa?.trim() ?? "");
     formData.append("chassi", inspectionData.chassi?.trim() ?? "");
-    formData.append("marca_modelo", inspectionData.marcaModelo?.trim() ?? "");
+    const marca = inspectionData.marca.trim();
+    const modelo = inspectionData.modelo.trim();
+    formData.append("marca", marca);
+    formData.append("modelo", modelo);
+    formData.append("marca_modelo", [marca, modelo].filter(Boolean).join(" "));
     formData.append("tipo", periciaCompleta ? "completa" : "simples");
 
     if (!periciaCompleta && inspectionData.inserirValor) {
@@ -452,7 +458,8 @@ export default function TechnicianServiceAcceptScreen() {
           ...prev,
           placa: periciaAbertaVinculada.placa ?? prev.placa,
           chassi: periciaAbertaVinculada.chassi ?? prev.chassi,
-          marcaModelo: periciaAbertaVinculada.marca_modelo ?? prev.marcaModelo,
+          marca: periciaAbertaVinculada.marca ?? "",
+          modelo: periciaAbertaVinculada.modelo ?? (!periciaAbertaVinculada.marca ? periciaAbertaVinculada.marca_modelo ?? "" : ""),
           periciaCompleta: periciaAbertaVinculada.tipo === 'completa',
           inserirValor: hasPrice,
           precoSugerido: String(Number(periciaAbertaVinculada.preco_sugerido) * 100 || "0"),
@@ -478,7 +485,7 @@ export default function TechnicianServiceAcceptScreen() {
       if (
         !inspectionData.placa.trim() ||
         !inspectionData.chassi.trim() ||
-        !inspectionData.marcaModelo.trim()
+        (!inspectionData.marca.trim() && !inspectionData.modelo.trim())
       ) {
         setError(t("technicianNewServiceScreen.missingVehicleInfoError"));
         return;
@@ -513,7 +520,7 @@ export default function TechnicianServiceAcceptScreen() {
       if (
         !inspectionData.placa.trim() ||
         !inspectionData.chassi.trim() ||
-        !inspectionData.marcaModelo.trim()
+        (!inspectionData.marca.trim() && !inspectionData.modelo.trim())
       ) {
         setError(t("technicianNewServiceScreen.missingVehicleInfoError"));
         return;
@@ -805,13 +812,26 @@ export default function TechnicianServiceAcceptScreen() {
             </View>
 
             <Input
-              label={t("technicianNewServiceScreen.modelLabel")}
-              placeholder="Volkswagen Gol"
-              value={inspectionData.marcaModelo}
+              label={t("technicianNewServiceScreen.brandLabel")}
+              placeholder="Volkswagen"
+              value={inspectionData.marca}
               onChangeText={(text) =>
                 setInspectionData((prev: any) => ({
                   ...prev,
-                  marcaModelo: text,
+                  marca: text,
+                }))
+              }
+              colorText={colors.white}
+              style={{ minHeight: 44, fontSize: 14 }}
+            />
+            <Input
+              label={t("technicianNewServiceScreen.vehicleModelLabel")}
+              placeholder="Gol"
+              value={inspectionData.modelo}
+              onChangeText={(text) =>
+                setInspectionData((prev: any) => ({
+                  ...prev,
+                  modelo: text,
                 }))
               }
               colorText={colors.white}

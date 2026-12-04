@@ -101,7 +101,8 @@ export default function TechnicianNewServiceScreen() {
   const [inspectionData, setInspectionData] = useState<any>({
     placa: "",
     chassi: "",
-    marcaModelo: "",
+    marca: "",
+    modelo: "",
     periciaCompleta: false,
     inserirValor: false,
     precoSugerido: "0",
@@ -281,7 +282,8 @@ export default function TechnicianNewServiceScreen() {
     setInspectionData({
       placa: "",
       chassi: "",
-      marcaModelo: "",
+      marca: "",
+      modelo: "",
       periciaCompleta: false,
       inserirValor: false,
       precoSugerido: "0",
@@ -333,7 +335,8 @@ export default function TechnicianNewServiceScreen() {
       ...prev,
       placa: inspection.placa ?? prev.placa,
       chassi: inspection.chassi ?? prev.chassi,
-      marcaModelo: inspection.marca_modelo ?? prev.marcaModelo,
+      marca: inspection.marca ?? "",
+      modelo: inspection.modelo ?? (!inspection.marca ? inspection.marca_modelo ?? "" : ""),
       periciaCompleta: inspection.tipo === "completa",
       inserirValor: hasPrice,
       precoSugerido: String(Number(inspection.preco_sugerido) * 100 || "0"),
@@ -356,7 +359,8 @@ export default function TechnicianNewServiceScreen() {
     setInspectionData({
       placa: "",
       chassi: "",
-      marcaModelo: "",
+      marca: "",
+      modelo: "",
       periciaCompleta: false,
       inserirValor: false,
       precoSugerido: "0",
@@ -438,7 +442,11 @@ export default function TechnicianNewServiceScreen() {
     formData.append("oficina_id", String(selectedWorkshop?.id));
     formData.append("placa", inspectionData.placa?.trim() ?? "");
     formData.append("chassi", inspectionData.chassi?.trim() ?? "");
-    formData.append("marca_modelo", inspectionData.marcaModelo?.trim() ?? "");
+    const marca = inspectionData.marca.trim();
+    const modelo = inspectionData.modelo.trim();
+    formData.append("marca", marca);
+    formData.append("modelo", modelo);
+    formData.append("marca_modelo", [marca, modelo].filter(Boolean).join(" "));
     formData.append("tipo", periciaCompleta ? "completa" : "simples");
 
     if (!periciaCompleta && inspectionData.inserirValor) {
@@ -510,7 +518,7 @@ export default function TechnicianNewServiceScreen() {
       return false;
     }
 
-    if (!inspectionData.marcaModelo.trim()) {
+    if ((!inspectionData.marca.trim() && !inspectionData.modelo.trim())) {
       setError(t("technicianNewServiceScreen.missingVehicleInfoError"));
       return false;
     }
@@ -863,13 +871,27 @@ export default function TechnicianNewServiceScreen() {
             </View>
 
             <Input
-              label={t("technicianNewServiceScreen.modelLabel")}
-              placeholder="Volkswagen Gol"
-              value={inspectionData.marcaModelo}
+              label={t("technicianNewServiceScreen.brandLabel")}
+              placeholder="Volkswagen"
+              value={inspectionData.marca}
               onChangeText={(text) =>
                 setInspectionData((prev: any) => ({
                   ...prev,
-                  marcaModelo: text,
+                  marca: text,
+                }))
+              }
+              colorText={colors.white}
+              style={{ minHeight: 44, fontSize: 14 }}
+              editable={canEdit}
+            />
+            <Input
+              label={t("technicianNewServiceScreen.vehicleModelLabel")}
+              placeholder="Gol"
+              value={inspectionData.modelo}
+              onChangeText={(text) =>
+                setInspectionData((prev: any) => ({
+                  ...prev,
+                  modelo: text,
                 }))
               }
               colorText={colors.white}
