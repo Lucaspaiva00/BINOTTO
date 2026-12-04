@@ -162,12 +162,13 @@ export default function InspectionModal({
     });
 
     const counts = [spec.amassadosMenor25, spec.amassados25a50, spec.amassadosMaior50];
+    const assessedPart = { ...local, avaliada: true };
     onSave(specifications && counts.some(count => count != null) ? {
-      ...local,
+      ...assessedPart,
       quantidadeAmassados: counts.reduce<number>((total, count) => total + (count ?? 0), 0),
       quantidadeImpactosMenor25: spec.amassadosMenor25 ?? 0,
       quantidadeImpactosMaior25: (spec.amassados25a50 ?? 0) + (spec.amassadosMaior50 ?? 0),
-    } : local);
+    } : assessedPart);
     onClose();
   };
 

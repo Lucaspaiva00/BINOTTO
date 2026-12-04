@@ -38,6 +38,15 @@ export const CAR_PART_LAYOUTS: CarPartLayout[] = [
   { id: "teto", x: 90, y: 76, w: 120, h: 212, radius: { tl: 20, tr: 20, bl: 14, br: 14 } },
 ];
 
+export function toggleAllPartRepairs(parts: Record<string, PartInspection>, type: RepairType): Record<string, PartInspection> {
+  const clear = Object.values(parts).every(part => part.tipoReparo === type && part.avaliada !== false);
+
+  return Object.fromEntries(Object.entries(parts).map(([id, part]) => [
+    id,
+    { ...part, tipoReparo: clear ? "SEM_DANO" : type, avaliada: !clear },
+  ]));
+}
+
 // Estado inicial padrão das peças
 export const createInitialPartsState = (): Record<string, PartInspection> => {
   return CAR_PART_IDS.reduce((acc, id) => {

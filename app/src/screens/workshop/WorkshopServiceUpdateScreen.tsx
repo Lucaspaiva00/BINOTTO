@@ -33,7 +33,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import dayjs from "dayjs";
 import { CustomSwitch } from "@/components/common/CustomSwitch";
 import PermissionController from "@/controllers/permission.controller";
-import { createInitialPartsState, normalizeReparos, CAR_PARTS } from "@/utils/carParts";
+import { toggleAllPartRepairs, createInitialPartsState, normalizeReparos, CAR_PARTS } from "@/utils/carParts";
 import { optimizeImage } from "@/utils/images";
 import CarDiagram from "@/components/common/CarDiagram";
 import LegendDot from "@/components/common/LegendDot";
@@ -133,19 +133,7 @@ export default function WorkshopServiceUpdateScreen() {
   };
 
   const toggleApplyToAllParts = (tipo: RepairType) => {
-    setPartsState((prev) => {
-      const updated = { ...prev };
-      const allSelected = Object.values(updated).every(
-        (part) => part.tipoReparo === tipo
-      );
-      Object.entries(updated).forEach(([id, part]) => {
-        updated[id] = {
-          ...part,
-          tipoReparo: allSelected ? "SEM_DANO" : tipo,
-        };
-      });
-      return updated;
-    });
+    setPartsState(previous => toggleAllPartRepairs(previous, tipo));
   };
 
   const openPartModal = (id: string) => {

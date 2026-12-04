@@ -33,6 +33,7 @@ import AppHeader from "@/components/common/AppHeader";
 import InspectionSummary from "@/components/common/InspectionSummary";
 import CarDiagram from "@/components/common/CarDiagram";
 import {
+  toggleAllPartRepairs,
   CAR_PARTS,
   createInitialPartsState,
   normalizeReparos,
@@ -263,19 +264,7 @@ export default function TechnicianNewInspectionScreen() {
   };
 
   const toggleApplyToAllParts = (tipo: RepairType) => {
-    setPartsState((prev) => {
-      const updated = { ...prev };
-      const allSelected = Object.values(updated).every(
-        (part) => part.tipoReparo === tipo,
-      );
-      Object.entries(updated).forEach(([id, part]) => {
-        updated[id] = {
-          ...part,
-          tipoReparo: allSelected ? "SEM_DANO" : tipo,
-        };
-      });
-      return updated;
-    });
+    setPartsState(previous => toggleAllPartRepairs(previous, tipo));
   };
 
   const buildFormData = () => {
