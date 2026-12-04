@@ -713,6 +713,7 @@ export default function TechnicianServiceAcceptScreen() {
 
           <View style={styles.section}>
             <InfiniteImageCarousel
+              advanceAfterCapture
               images={PHOTO_TYPES.map((type) => {
                 const photo = photos[type];
                 const label = PHOTO_LABEL[type];
@@ -840,6 +841,7 @@ export default function TechnicianServiceAcceptScreen() {
               </View>
 
               <InfiniteImageCarousel
+                advanceAfterCapture
                 images={PHOTO_TYPES_INSPECTION.map((type) => {
                   const photo = photosPericiaCompleta[type];
                   const label = PHOTO_INSPECTION_LABELS[type];

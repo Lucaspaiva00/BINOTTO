@@ -42,6 +42,7 @@ interface InfiniteImageCarouselProps {
   onImagePress?: (uri: string) => void;
   title?: string;
   showIndicators?: boolean;
+  advanceAfterCapture?: boolean;
 }
 
 // -------------------------------------------------------------
@@ -226,13 +227,16 @@ const CarouselCardItem = memo(
 // -------------------------------------------------------------
 // 2. COMPONENTE PRINCIPAL DO CARROSSEL (VERSÃO CORRIGIDA)
 // -------------------------------------------------------------
-export default function InfiniteImageCarousel({
+export default function InfiniteImageCarousel(props: InfiniteImageCarouselProps) {
+  return props.images.length > 0 ? <ImageCarousel {...props} /> : null;
+}
+
+function ImageCarousel({
   images,
   onImagePress,
   title,
+  advanceAfterCapture = false,
 }: InfiniteImageCarouselProps) {
-
-  if (!images || images.length === 0) return null;
 
   const normalizedImages: CarouselImage[] = images.map((img) => {
     if (typeof img === "string") {
@@ -261,6 +265,8 @@ export default function InfiniteImageCarousel({
     initialIndex = 0;
   }
 
+  const [listWidth, setListWidth] = useState(SCREEN_WIDTH);
+  const previousImages = useRef(normalizedImages);
   const [activeIndex, setActiveIndex] = useState(initialIndex);
   const flatListRef = useRef<any>(null);
   const scrollX = useRef(new Animated.Value(initialIndex * SNAP_INTERVAL))
@@ -277,6 +283,28 @@ export default function InfiniteImageCarousel({
     // Atualiza o scrollX para o valor correto
     scrollX.setValue(initialIndex * SNAP_INTERVAL);
   }, [initialIndex, scrollX]);
+
+  useEffect(() => {
+    const previous = previousImages.current;
+    previousImages.current = normalizedImages;
+    if (!advanceAfterCapture) return;
+
+    const capturedIndex = normalizedImages.findIndex((image, index) =>
+      image.id && image.localUri && !image.isPlaceholder &&
+      previous[index]?.id === image.id && previous[index]?.localUri !== image.localUri
+    );
+    if (capturedIndex < 0) return;
+
+    const nextIndex = [...normalizedImages.slice(capturedIndex + 1), ...normalizedImages.slice(0, capturedIndex)]
+      .findIndex(image => image.isPlaceholder);
+    if (nextIndex < 0) return;
+
+    const target = initialIndex + ((capturedIndex + 1 + nextIndex) % imageCount);
+    const offset = target * SNAP_INTERVAL;
+    flatListRef.current?.scrollToOffset({ offset, animated: false });
+    scrollX.setValue(offset);
+    setActiveIndex(target);
+  }, [advanceAfterCapture, imageCount, initialIndex, normalizedImages, scrollX]);
 
   const onScroll = Animated.event(
     [{ nativeEvent: { contentOffset: { x: scrollX } } }],
@@ -332,6 +360,7 @@ export default function InfiniteImageCarousel({
 
   // Ajusta o padding horizontal para centralizar quando há poucos itens
   const getContentPadding = () => {
+    if (advanceAfterCapture) return Math.max(0, (listWidth - SNAP_INTERVAL) / 2);
     if (virtualData.length === 1) {
       return (SCREEN_WIDTH - ITEM_SIZE) / 2;
     }
@@ -344,6 +373,7 @@ export default function InfiniteImageCarousel({
 
       <Animated.FlatList
         ref={flatListRef}
+        onLayout={advanceAfterCapture ? event => setListWidth(event.nativeEvent.layout.width) : undefined}
         data={virtualData}
         keyExtractor={keyExtractor}
         horizontal

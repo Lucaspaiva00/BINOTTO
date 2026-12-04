@@ -769,6 +769,7 @@ export default function TechnicianNewServiceScreen() {
           <View style={styles.section}>
           <View style={styles.section}>
             <InfiniteImageCarousel
+              advanceAfterCapture
               images={PHOTO_TYPES_TECHNICIAN.map((type) => {
                 const photo = technicianPhotos[type];
                 const label = PHOTO_TECHNICIAN_LABELS[type];
@@ -974,6 +975,7 @@ export default function TechnicianNewServiceScreen() {
               </View>
 
               <InfiniteImageCarousel
+                advanceAfterCapture
                 images={PHOTO_TYPES_INSPECTION.map((type) => {
                   const photo = inspectionPhotos[type];
                   const label = PHOTO_INSPECTION_LABELS[type];
