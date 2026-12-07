@@ -3,7 +3,7 @@
     "name": "Binotto",
     "owner": "binotto-team",
     "slug": "binotto",
-    "version": "2.8",
+    "version": "2.9",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "icon": "./src/assets/icon.png",
@@ -25,7 +25,7 @@
         "NSUserNotificationsUsageDescription": "Permita notificações para receber atualizações importantes sobre o status das suas solicitações de serviços."
       },
       "appleTeamId": "H8Y8NDU7D5",
-      "buildNumber": "29"
+      "buildNumber": "31"
     },
     "android": {
       "package": "com.binotto.mobile",
@@ -37,7 +37,7 @@
         "android.permission.RECORD_AUDIO"
       ],
       "googleServicesFile": "./google-services.json",
-      "versionCode": 27
+      "versionCode": 28
     },
     "extra": {
       "eas": {
