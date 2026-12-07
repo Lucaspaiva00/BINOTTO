@@ -165,7 +165,9 @@
     "signIn": "Entrar",
     "privacyPolicy": "Política de Privacidade",
     "fillAllFields": "Preencha todos os campos para entrar.",
-    "loginFailed": "Não foi possível realizar login."
+    "loginFailed": "Não foi possível realizar login.",
+    "workshopAccountRequired": "Entre com uma conta de Oficina.",
+    "workshopLinkMissing": "Esta conta ainda não está vinculada a uma oficina. Entre em contato com o suporte."
   },
   "completeRegistrationScreen": {
     "headerTitle": "Finalize sua conta",
@@ -310,6 +312,7 @@
     "phone": "Telefone",
     "pending": "Pendentes",
     "history": "Concluídos",
+    "servicesLoadFailed": "Não foi possível carregar os serviços. Puxe a lista para baixo para tentar novamente.",
     "noPendingServices": "Nenhum serviço pendente",
     "confirm": "Confirmar",
     "searchPlate": "Buscar placa...",

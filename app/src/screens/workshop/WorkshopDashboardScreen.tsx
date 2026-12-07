@@ -56,6 +56,8 @@ export default function WorkshopDashboardScreen() {
 
   // utils
   const [tab, setTab] = useState<"pending" | "history">("pending");
+  const [pendingLoadFailed, setPendingLoadFailed] = useState(false);
+  const [historyLoadFailed, setHistoryLoadFailed] = useState(false);
   const [loadingPending, setLoadingPending] = useState<boolean>(false);
   const [loadingHistory, setLoadingHistory] = useState<boolean>(false);
   const [creatingService, setCreatingService] = useState(false);
@@ -76,12 +78,6 @@ export default function WorkshopDashboardScreen() {
   // contatos do suporte
   const phoneSuporte = "+39 348 421 7201";
   const whatsappSuporte = "393484217201";
-
-    useEffect(() => {
-    loadPendentes(1, false);
-  }, []);
-
-  
 
   const handleConfirmModal = () => {
     // Never advance before the API has returned and persisted a valid request.
@@ -163,6 +159,7 @@ export default function WorkshopDashboardScreen() {
 
       const res = await WorkshopManagementService.getPendingServices(page);
       const newData = res.data.data;
+      setPendingLoadFailed(false);
 
       setPendingLastPage(res.data.last_page);
       setPendingPage(page);
@@ -172,8 +169,8 @@ export default function WorkshopDashboardScreen() {
       } else {
         setPendingServices(newData);
       }
-    } catch (err) {
-      console.log("Erro pendentes", err);
+    } catch {
+      setPendingLoadFailed(true);
     } finally {
       setLoadingPending(false);
       setLoadingMorePending(false);
@@ -200,6 +197,7 @@ export default function WorkshopDashboardScreen() {
 
       const res = await WorkshopManagementService.getServiceHistory(page,params);
       const newData = res.data.data;
+      setHistoryLoadFailed(false);
 
       setHistoryLastPage(res.data.last_page);
       setHistoryPage(page);
@@ -209,8 +207,8 @@ export default function WorkshopDashboardScreen() {
       } else {
         setHistoryServices(newData);
       }
-    } catch (err) {
-      console.log("Erro ao carregar histórico", err);
+    } catch {
+      setHistoryLoadFailed(true);
     } finally {
       setLoadingHistory(false);
       setLoadingMoreHistory(false);
@@ -320,6 +318,12 @@ export default function WorkshopDashboardScreen() {
 
         {error && <ErrorAlert message={error} onClose={() => setError(null)} />}
 
+        {(tab === "pending" ? pendingLoadFailed : historyLoadFailed) && (
+          <Text accessibilityRole="alert" style={styles.listLoadError}>
+            {t("workshopDashboardScreen.servicesLoadFailed")}
+          </Text>
+        )}
+
         {/* BOTÃO PRINCIPAL*/}
         <TouchableOpacity
           style={styles.requestTechnicianButton}
@@ -401,7 +405,7 @@ export default function WorkshopDashboardScreen() {
               ) : null
             }
             ListEmptyComponent={
-              !loadingPending ? (
+              !loadingPending && !pendingLoadFailed ? (
                 <Text
                   style={{
                     color: colors.textMuted,
@@ -617,7 +621,7 @@ export default function WorkshopDashboardScreen() {
               ) : null
             }
             ListEmptyComponent={
-              !loadingHistory ? (
+              !loadingHistory && !historyLoadFailed ? (
                 <Text
                   style={{
                     color: colors.textMuted,
@@ -721,6 +725,7 @@ export default function WorkshopDashboardScreen() {
 }
 
 const styles = StyleSheet.create({
+  listLoadError: { color: "#fca5a5", marginBottom: 8 },
   // Container
   container: {
     flex: 1,

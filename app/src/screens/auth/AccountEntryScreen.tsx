@@ -36,7 +36,7 @@ export function ProfileAccessScreen({ navigation, route }: AccessProps): JSX.Ele
     <SafeAreaView style={styles.safe}>
       <ScrollView contentContainerStyle={styles.container}>
         <Text style={styles.title}>{t(technician ? "accountEntry.technician" : "accountEntry.workshop")}</Text>
-        <TouchableOpacity accessibilityRole="button" style={styles.primary} onPress={() => navigation.navigate("Login")}>
+        <TouchableOpacity accessibilityRole="button" style={styles.primary} onPress={() => navigation.navigate("Login", { profile: route.params.profile })}>
           <Text style={styles.primaryText}>{t("accountEntry.login")}</Text>
         </TouchableOpacity>
         <TouchableOpacity accessibilityRole="button" style={styles.option} onPress={() => {
