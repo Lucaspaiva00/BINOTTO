@@ -26,7 +26,7 @@ import type { UserSelectionItem } from "@/types/user";
 
 const PER_PAGE = 20;
 const DELETABLE_STATUSES: ServiceStatus[] = ["aguardando", "aceito", "cancelado"];
-const LIST_STATUSES: ServiceStatus[] = ["aguardando", "aceito", "em_execucao", "finalizado", "cancelado"];
+const LIST_STATUSES: ServiceStatus[] = ["aguardando", "aceito", "em_execucao", "finalizado", "concluido", "cancelado"];
 
 function ServiceActions({ service, open, deleting, onOpenChange, onEdit, onDelete }: {
   service: Service;
@@ -142,8 +142,11 @@ export default function ServicosList() {
   useEffect(() => {
     let cancelled = false;
 
-    async function loadServices() {
-      setLoading(true);
+    let inFlight = false;
+    async function loadServices(background = false) {
+      if (inFlight || (background && document.hidden)) return;
+      inFlight = true;
+      if (!background) setLoading(true);
 
       try {
         const response = await serviceService.list({
@@ -162,19 +165,25 @@ export default function ServicosList() {
         setTotal(response.meta.total);
         setBilledTotals(response.billedTotals ?? null);
       } catch (error) {
-        if (!cancelled) {
+        if (!cancelled && !background) {
           setBilledTotals(null);
           toast.error(getApiErrorMessage(error));
         }
       } finally {
-        if (!cancelled) setLoading(false);
+        inFlight = false;
+        if (!cancelled && !background) setLoading(false);
       }
     }
 
-    loadServices();
+    void loadServices();
+    const refresh = () => void loadServices(true);
+    const timer = window.setInterval(refresh, 10000);
+    window.addEventListener("focus", refresh);
 
     return () => {
       cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
     };
   }, [page, filters, reloadToken]);
 

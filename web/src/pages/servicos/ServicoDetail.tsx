@@ -108,6 +108,31 @@ export default function ServicoDetail() {
   }, [id, markSaved, openForEdit]);
 
 
+  useEffect(() => {
+    if (service?.status !== "finalizado" || editingFinalized || actionBusy || saving) return;
+    let cancelled = false;
+    const refresh = async () => {
+      if (document.hidden) return;
+      try {
+        const fresh = await serviceService.show(id);
+        if (!cancelled && fresh.status === "concluido") {
+          setService(fresh);
+          setForm(formFromService(fresh));
+          setPartsState(normalizeServiceRepairs(fresh.vehicleRepairs));
+        }
+      } catch {
+        // O próximo ciclo tenta novamente sem interromper a visualização.
+      }
+    };
+    const timer = window.setInterval(() => void refresh(), 10000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [id, service?.status, editingFinalized, actionBusy, saving]);
+
   const referenceRepairs = service?.referenceInspectionRepairs;
   const referenceParts = useMemo(
     () => referenceRepairs ? normalizeServiceRepairs(referenceRepairs) : null,
@@ -234,6 +259,27 @@ export default function ServicoDetail() {
     }
   }
 
+  const confirmationLog = service?.status === "concluido"
+    ? service.logs?.find(log => log.type === "SERVICO_CONCLUIDO")
+    : undefined;
+  const confirmedBy = confirmationLog?.payload?.confirmado_por ?? confirmationLog?.workshop;
+
+  async function confirmService() {
+    if (actionBusy || service?.status !== "finalizado") return;
+    setActionBusy(true);
+    try {
+      const fresh = await serviceService.confirm(id);
+      setService(fresh);
+      setForm(formFromService(fresh));
+      setPartsState(normalizeServiceRepairs(fresh.vehicleRepairs));
+      toast.success("Serviço confirmado.");
+    } catch (error) {
+      toast.error(getApiErrorMessage(error));
+    } finally {
+      setActionBusy(false);
+    }
+  }
+
   if (loading) return <AppLayout title="Serviço"><div className="flex justify-center py-16"><Spinner className="w-8 h-8" /></div></AppLayout>;
   if (notFound || !service || !form) return <AppLayout title="Serviço" subtitle="Não encontrado"><Button variant="outline" onClick={() => navigate("/servicos")}><ArrowLeft className="w-4 h-4 mr-1" />Voltar</Button></AppLayout>;
 
@@ -296,6 +342,16 @@ export default function ServicoDetail() {
         {!lockedByStatus && form.status === "aceito" && <Button disabled={saving || actionBusy} onClick={() => void transition("em_execucao")}>Iniciar serviço</Button>}
         {!lockedByStatus && <Button variant="destructive" disabled={saving || actionBusy} onClick={() => void transition("cancelado")}>Cancelar serviço</Button>}
       </div>}
+      {service.status === "finalizado" && !editingFinalized && (
+        <div className="mt-6 flex justify-end border-t pt-4">
+          <Button disabled={actionBusy || saving} onClick={() => void confirmService()}>
+            <CheckCircle2 className="mr-2 h-4 w-4" />{actionBusy ? "Confirmando..." : "Confirmar"}
+          </Button>
+        </div>
+      )}
+      {typeof confirmedBy === "string" && confirmedBy && (
+        <p className="mt-4 text-sm font-medium">Confirmado por {confirmedBy}</p>
+      )}
       <div className="mt-4 flex justify-end"><Button variant="outline" onClick={pdfPending}><FileText className="mr-2 size-4" />Gerar PDF</Button></div>
     </AppLayout>
   );

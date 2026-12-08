@@ -7,7 +7,7 @@ export const SERVICE_STATUS_LABEL: Record<ServiceStatus, string> = {
   em_execucao: "Em execução",
   em_breve: "Em breve",
   retrabalho: "Retrabalho",
-  concluido: "Concluído",
+  concluido: "Confirmado",
   finalizado: "Finalizado",
   cancelado: "Cancelado",
   recusado: "Recusado",

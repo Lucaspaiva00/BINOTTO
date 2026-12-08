@@ -6,6 +6,7 @@ use App\Enums\PericiaStatusEnum;
 use App\Enums\ServicoLogTipoEnum;
 use App\Enums\ServicoStatusEnum;
 use App\Http\Controllers\Controller;
+use App\Http\Services\ConfirmarServicoService;
 use App\Http\Services\CriarServicoService;
 use App\Http\Services\PushNotificationService;
 use App\Models\DispositivoUsuario;
@@ -516,70 +517,20 @@ class OficinaServicoController extends Controller
     }
 
 
-    public function confirm(int $id, Request $request)
+    public function confirm(int $id, Request $request, ConfirmarServicoService $confirmacao)
     {
-        try {
-            $user = auth()->user();
+        $dados = $request->validate([
+            'avaliacao' => 'required|integer|min:1|max:5',
+            'valor_final' => 'nullable|numeric|min:0',
+        ]);
 
-            $oficina = $user->oficina;
+        $servico = $confirmacao->confirmar($id, $request->user(), $dados);
 
-            $request->validate([
-                'avaliacao' => 'required|integer|min:1|max:5',
-            ]);
-
-            $servico = Servico::with(['tecnico', 'veiculos'])->where('id', $id)
-                ->where('oficina_id', $oficina?->id)
-                ->first();
-
-            if (!$servico) {
-                return response()->json([
-                    'success' => false,
-                    'message' => __('main.service_not_found'),
-                ], 404);
-            }
-
-            if ($servico->status !== ServicoStatusEnum::FINALIZADO) {
-                return response()->json([
-                    'success' => false,
-                    'message' => __('main.service_not_finished'),
-                ], 404);
-            }
-
-            $servico->update([
-                'status' => ServicoStatusEnum::CONCLUIDO,
-                'avaliacao' => $request->avaliacao,
-                'valor_total' => $request->valor_final,
-            ]);
-
-            ServicoLog::create([
-                'servico_id' => $servico->id,
-                'oficina_id' => $oficina?->id,
-                'tipo' => ServicoLogTipoEnum::SERVICO_CONCLUIDO,
-                'descricao' => 'Oficina confirmou a conclusão do serviço',
-                'payload' => [
-                    'avaliacao' => $request->avaliacao,
-                    'valor_final' => $request->valor_final,
-                ],
-            ]);
-
-            return response()->json([
-                'success' => true,
-                'message' => __('main.service_completed_success'),
-                'data' => $servico->fresh(['tecnico', 'primeiroVeiculo']),
-            ]);
-        } catch (Exception $e) {
-            Log::error('Erro ao concluir o serviço', [
-                'message' => $e->getMessage(),
-                'file' => $e->getFile(),
-                'line' => $e->getLine(),
-            ]);
-
-            return response()->json([
-                'success' => false,
-                'message' => __('main.service_complete_error'),
-                'error' => $e->getMessage(),
-            ], 500);
-        }
+        return response()->json([
+            'success' => true,
+            'message' => __('main.service_completed_success'),
+            'data' => $servico->load(['tecnico', 'primeiroVeiculo']),
+        ]);
     }
 
     public function reject(int $id, Request $request)

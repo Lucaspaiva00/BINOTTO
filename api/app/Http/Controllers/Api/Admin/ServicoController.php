@@ -7,6 +7,7 @@ use App\Enums\ServicoStatusEnum;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\Admin\StoreServicoRequest;
 use App\Http\Resources\Api\Admin\ServicoResource;
+use App\Http\Services\ConfirmarServicoService;
 use App\Http\Services\CriarServicoService;
 use App\Models\Oficina;
 use App\Models\Pericia;
@@ -121,6 +122,13 @@ class ServicoController extends Controller
         return ServicoResource::collection($servicos)->additional([
             'billedTotals' => (object) array_map(fn (int $cents) => $cents / 100, $billedTotals),
         ]);
+    }
+
+    public function confirm(int $id, Request $request, ConfirmarServicoService $confirmacao)
+    {
+        $confirmacao->confirmar($id, $request->user());
+
+        return $this->show($id);
     }
 
     public function show(int $id)

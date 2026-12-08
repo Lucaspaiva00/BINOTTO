@@ -122,6 +122,11 @@ export const serviceService = {
     return data.data;
   },
 
+  async confirm(id: number | string): Promise<Service> {
+    const { data } = await api.patch<{ data: Service }>(`${BASE_URL}/${id}/confirmar`);
+    return data.data;
+  },
+
   async refuse(id: number | string): Promise<Service> {
     const { data } = await api.patch<{ data: Service }>(`${BASE_URL}/${id}/recusar`);
     return data.data;
