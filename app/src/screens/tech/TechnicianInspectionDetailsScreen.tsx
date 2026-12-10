@@ -1,3 +1,4 @@
+import { VehicleRecordSummary } from "@/components/common/VehicleRecordSummary";
 import { SetStateAction, useCallback, useEffect, useState } from "react";
 import {
   View,
@@ -24,7 +25,6 @@ import { useTranslation } from "react-i18next";
 import { useLanguage } from "@/contexts/LanguageContext";
 import AppHeader from "@/components/common/AppHeader";
 import EmptyState from "@/components/common/EmptyState";
-import { formatDate } from "@/utils/date";
 import { formatMoneyOrDash } from "@/utils/currency";
 import LegendDot from "@/components/common/LegendDot";
 import { REPAIR_COLORS } from "@/theme/repairColors";
@@ -291,98 +291,10 @@ const displayOrder: RepairType[] = [
       {error && <ErrorAlert message={error} onClose={() => setError(null)} />}
 
       <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.summaryCard}>
-          <View style={styles.summaryCardHeader}>
-            <Text style={styles.summaryCardWorkshop}>
-              {inspection?.oficina?.nome_fantasia ?? "--"}
-            </Text>
-            <View
-              style={[
-                styles.statusBadge,
-                {
-                  backgroundColor: `${statusColor}20`,
-                  borderColor: `${statusColor}60`,
-                  borderWidth: 1,
-                },
-              ]}
-            >
-              <Text style={[styles.statusBadgeText, { color: statusColor }]}>
-                {statusLabel}
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.summaryCardBody}>
-            <View style={styles.summaryCardInfo}>
-              <View style={styles.summaryCardPlateRow}>
-                <Text style={styles.summaryCardPlate}>
-                  {inspection?.placa ?? "--"}
-                </Text>
-              </View>
-              <Text style={styles.summaryCardModel}>
-                {getVehicleName(inspection, inspection)}
-              </Text>
-              {!!inspection?.numero_publico && (
-                <Text style={styles.summaryCardDate}>
-                  {inspection.numero_publico}
-                </Text>
-              )}
-            </View>
-
-            <View style={styles.summaryCardPriceContainer}>
-              <View style={styles.summaryCardDateRow}>
-                <Text style={styles.summaryCardDate}>
-                  {formatDate(inspection.created_at)}
-                </Text>
-              </View>
-              <Text style={styles.summaryCardInspectionPrice}>
-                  {formatMoneyOrDash(
-                    inspection?.valor_pericia ?? inspection?.preco_sugerido,
-                  inspection?.moeda,
-                  locale,
-                )}
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        <View style={styles.card}>
-          <Text style={styles.detailTitle}>
-            {t("technicianNewServiceScreen.modelLabel")}
-          </Text>
-          <View
-            style={{ justifyContent: "space-between", flexDirection: "row" }}
-          >
-            <View style={styles.detailItem}>
-              <Text style={styles.detailLabel}>
-                {t("technicianNewServiceScreen.plateLabel")}
-              </Text>
-              <Text style={styles.detailValue}>
-                {inspection?.placa ?? "--"}
-              </Text>
-            </View>
-            {inspection?.chassi && (
-              <View style={styles.detailItem}>
-                <Text style={styles.detailLabel}>Chassi</Text>
-                <Text style={styles.detailValue}>{inspection.chassi}</Text>
-              </View>
-            )}
-          </View>
-          <View style={styles.detailItem}>
-            <Text style={styles.detailLabel}>
-              {t("technicianNewServiceScreen.modelLabel")}
-            </Text>
-            <Text style={styles.detailValue}>
-              {getVehicleName(inspection, inspection)}
-            </Text>
-          </View>
-          {!!inspection?.prazo && (
-            <View style={styles.detailItem}>
-              <Text style={styles.detailLabel}>Prazo</Text>
-              <Text style={styles.detailValue}>{formatDate(inspection.prazo)}</Text>
-            </View>
-          )}
-        </View>
+        <VehicleRecordSummary client={inspection.oficina?.nome_fantasia}
+          model={getVehicleName(inspection, inspection)} plate={inspection.placa}
+          date={inspection.created_at} amount={inspection.valor_pericia ?? inspection.preco_sugerido}
+          currency={inspection.moeda} status={{ label: statusLabel, color: statusColor }} />
 
         {/* {photosBase && photosBase.length > 0 && (
           <View style={styles.photosSection}>

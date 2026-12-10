@@ -335,7 +335,7 @@ export default function TechnicianDashboardScreen() {
       setServicesPage(page);
 
       if (append) {
-        setServices((prev) => [...prev, ...newData]);
+        setServices((prev) => Array.from(new Map([...prev, ...newData].map(item => [String(item.id), item])).values()));
       } else {
         setServices(newData);
       }

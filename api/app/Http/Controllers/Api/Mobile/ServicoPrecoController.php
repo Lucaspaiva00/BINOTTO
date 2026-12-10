@@ -103,14 +103,17 @@ final class ServicoPrecoController extends Controller
             $servico->precos_detalhados = $config;
             // A sugestão não é preço contratado e não altera os campos financeiros legados.
             if (! $isSuggestion) {
-                $servico->valor_total = $calculados['carro']['oficina'];
+                $workshopPrice = $config['oficina_carro'] ?? null;
+                $carPrice = $calculados['carro']['oficina']
+                    ?? (($workshopPrice['tipo'] ?? null) === 'valor' ? $workshopPrice['valor'] : null);
+                $servico->valor_total = $carPrice;
                 $servico->preco_tecnico = $calculados['carro']['tecnico'];
                 $servico->percentual_tecnico = ($config['tecnico_carro']['tipo'] ?? null) === 'porcentagem'
                     ? $config['tecnico_carro']['valor'] : null;
             }
             $servico->save();
-            if (! $isSuggestion && $calculados['carro']['oficina'] !== null && $servico->primeiroVeiculo) {
-                $servico->primeiroVeiculo->update(['preco_total' => $calculados['carro']['oficina']]);
+            if (! $isSuggestion && $carPrice !== null && $servico->primeiroVeiculo) {
+                $servico->primeiroVeiculo->update(['preco_total' => $carPrice]);
             }
             ServicoLog::create([
                 'servico_id' => $servico->id,

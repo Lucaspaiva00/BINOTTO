@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   View,
   Alert,
@@ -16,7 +16,6 @@ import {
 import {
   useFocusEffect,
   useNavigation,
-  useRoute,
 } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -73,8 +72,6 @@ export default function TechnicianNewInspectionScreen() {
   const navigation = useNavigation<any>();
   const { locale } = useLanguage();
   const { t } = useTranslation();
-  const route = useRoute<any>();
-  const startMode = route.params?.mode === "start";
 
   // states
   const [workshops, setWorkshops] = useState<any>(null);
@@ -88,7 +85,7 @@ export default function TechnicianNewInspectionScreen() {
     modelo: "",
     inserirValor: true,
     moeda: "EUR",
-    precoTotal: "0",
+    precoSugerido: "0",
     valorPericia: "0",
   });
   const [partsState, setPartsState] = useState(() => createInitialPartsState());
@@ -119,6 +116,7 @@ export default function TechnicianNewInspectionScreen() {
   const [editingPartId, setEditingPartId] = useState<string | null>(null);
   const [viewerVisible, setViewerVisible] = useState(false);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const submittingRef = useRef(false);
   const isSubmitting = loadingStartCar || loadingCreateInspection;
 
   // constants
@@ -366,6 +364,9 @@ export default function TechnicianNewInspectionScreen() {
 
   // requests
   const handleStartCar = async () => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setLoadingStartCar(true);
     try {
       setError(null);
 
@@ -383,8 +384,6 @@ export default function TechnicianNewInspectionScreen() {
         setError(t(`vehicleReference.${reference}`));
         return;
       }
-
-      setLoadingStartCar(true);
 
       const payload = buildFormData();
       await TechnicianManagementService.startCar(payload);
@@ -398,11 +397,15 @@ export default function TechnicianNewInspectionScreen() {
 
       setError(message);
     } finally {
+      submittingRef.current = false;
       setLoadingStartCar(false);
     }
   };
 
   const handleCreateInspection = async (generatePdf = false) => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setLoadingCreateInspection(true);
     try {
       setError(null);
 
@@ -420,8 +423,6 @@ export default function TechnicianNewInspectionScreen() {
         setError(t(`vehicleReference.${reference}`));
         return;
       }
-
-      setLoadingCreateInspection(true);
 
       const periciaCompleta = inspectionData.periciaCompleta;
 
@@ -457,6 +458,7 @@ export default function TechnicianNewInspectionScreen() {
 
       setError(message);
     } finally {
+      submittingRef.current = false;
       setLoadingCreateInspection(false);
     }
   };
@@ -633,32 +635,20 @@ export default function TechnicianNewInspectionScreen() {
                 />
               </View>
             </View>
-            <Input
-              label={t("technicianNewServiceScreen.brandLabel")}
-              placeholder="Volkswagen"
-              value={inspectionData.marca}
-              onChangeText={(text) =>
-                setInspectionData((prev: any) => ({
-                  ...prev,
-                  marca: text,
-                }))
-              }
-              colorText={colors.white}
-              style={styles.input}
-            />
-            <Input
-              label={t("technicianNewServiceScreen.vehicleModelLabel")}
-              placeholder="Gol"
-              value={inspectionData.modelo}
-              onChangeText={(text) =>
-                setInspectionData((prev: any) => ({
-                  ...prev,
-                  modelo: text,
-                }))
-              }
-              colorText={colors.white}
-              style={styles.input}
-            />
+            <View style={{ flexDirection: "row", gap: 10 }}>
+              <View style={{ flex: 1 }}>
+                <Input label={t("technicianNewServiceScreen.brandLabel")}
+                  placeholder="Volkswagen" value={inspectionData.marca} colorText={colors.white}
+                  onChangeText={marca => setInspectionData((prev: any) => ({ ...prev, marca }))}
+                  style={styles.input} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Input label={t("technicianNewServiceScreen.vehicleModelLabel")}
+                  placeholder="Gol" value={inspectionData.modelo} colorText={colors.white}
+                  onChangeText={modelo => setInspectionData((prev: any) => ({ ...prev, modelo }))}
+                  style={styles.input} />
+              </View>
+            </View>
           </View>
 
           {/* FOTOS DA PERÍCIA COMPLETA */}
@@ -765,13 +755,13 @@ export default function TechnicianNewInspectionScreen() {
           </View>
 
           <View style={styles.submitActions}>
-            {!startMode && <TouchableOpacity
+            <TouchableOpacity
               style={styles.saveInspectionButton}
               onPress={() => void handleCreateInspection()}
               disabled={isSubmitting}
             >
               <Text style={styles.saveInspectionButtonText}>{t("inspectionActions.save")}</Text>
-            </TouchableOpacity>}
+            </TouchableOpacity>
             <TouchableOpacity style={styles.saveInspectionButton} onPress={handleStartCar} disabled={isSubmitting}>
               <Text style={styles.saveInspectionButtonText}>{t("inspectionActions.start")}</Text>
             </TouchableOpacity>

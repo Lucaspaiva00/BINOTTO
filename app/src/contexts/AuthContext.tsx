@@ -1,4 +1,5 @@
 import { Dispatch, SetStateAction, useContext, useEffect, createContext, useState } from "react";
+import i18n from "@/i18n";
 import AuthService from "../services/AuthService";
 import SecureStorageService from "../services/SecureStorageService";
 import { setUnauthorizedHandler } from "@/services/Api";
@@ -10,13 +11,25 @@ import { SocialLoginRequest, SocialLoginResponse } from "@/types/social";
 type TAuthContextData = {
 	authData?: User | null;
 	setAuthData?: Dispatch<SetStateAction<any | null>>;
-	signIn: (login: string, senha: string, idioma: string) => Promise<AuthResponse>;
-	signInSocial: (payload: SocialLoginRequest) => Promise<SocialLoginResponse>;
+	signIn: (login: string, senha: string, idioma: string, workshopLogin?: boolean) => Promise<AuthResponse>;
+	signInSocial: (payload: SocialLoginRequest, workshopLogin?: boolean) => Promise<SocialLoginResponse>;
 	authenticatedWithoutSignIn: (data: any) => void;
 	signOut: () => Promise<void>;
 	authToken: string | null;
 	loading: boolean;
 };
+
+function validateWorkshopLogin(user: User, workshopLogin: boolean) {
+	if (!workshopLogin) return;
+	if (user.profile !== "OFICINA") {
+		throw new WorkshopLoginError(i18n.t("loginScreen.workshopAccountRequired"));
+	}
+	if (user.profileId == null) {
+		throw new WorkshopLoginError(i18n.t("loginScreen.workshopLinkMissing"));
+	}
+}
+
+export class WorkshopLoginError extends Error {}
 
 type TProps = {
 	children: React.ReactNode;
@@ -49,7 +62,7 @@ export const AuthProvider: React.FC<TProps> = ({ children }) => {
 		}
 	}
 
-	async function signIn(login: string, senha: string, idioma: string) : Promise<AuthResponse>{
+	async function signIn(login: string, senha: string, idioma: string, workshopLogin = false) : Promise<AuthResponse>{
 		try {
 			const pushToken = await getPushToken();
 
@@ -60,6 +73,7 @@ export const AuthProvider: React.FC<TProps> = ({ children }) => {
 			}
 
 			if (data.status === "AUTHENTICATED") {
+				validateWorkshopLogin(data.user, workshopLogin);
 				await SecureStorageService.setToken(data.access_token);
 				await SecureStorageService.setUser(data.user);
 
@@ -73,7 +87,7 @@ export const AuthProvider: React.FC<TProps> = ({ children }) => {
 		}
 	}
 
-	async function signInSocial(payload: SocialLoginRequest) : Promise<SocialLoginResponse>{
+	async function signInSocial(payload: SocialLoginRequest, workshopLogin = false) : Promise<SocialLoginResponse>{
 		try {
 			const data = await AuthService.signInSocial(payload);
 
@@ -82,6 +96,7 @@ export const AuthProvider: React.FC<TProps> = ({ children }) => {
 			}
 
 			if (data.status === "AUTHENTICATED") {
+				validateWorkshopLogin(data.user, workshopLogin);
 				await SecureStorageService.setToken(data.access_token);
 				await SecureStorageService.setUser(data.user);
 

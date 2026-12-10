@@ -16,7 +16,7 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import { ScreenContainer } from "@/components/common/ScreenContainer";
 import { PrimaryButton } from "@/components/common/PrimaryButton";
-import { AuthContext, useAuth } from "@/contexts/AuthContext";
+import { WorkshopLoginError, useAuth } from "@/contexts/AuthContext";
 import { PublicStackParamList } from "@/routes/types";
 import { colors } from "@/theme/colors";
 import { GLOBAL } from "@/constants/global";
@@ -140,14 +140,14 @@ export function LoginScreen({ navigation, route }: Props): JSX.Element {
           return;
       }
 
-      const response = await signInSocial(payload);
+      const response = await signInSocial(payload, profile === "workshop");
 
       if (response.status === "PRE_REGISTRATION_SOCIAL") {
         navigation.navigate("CompleteRegistrationSocial", response.user);
         return;
       }
     } catch (error) {
-      setError(t('common.errorSocialLogin'));
+      setError(error instanceof WorkshopLoginError ? error.message : t('common.errorSocialLogin'));
     }
   };
 
@@ -158,9 +158,10 @@ export function LoginScreen({ navigation, route }: Props): JSX.Element {
     }
 
     try {
+      setError(null);
       setIsSubmitting(true);
 
-      const response = await signIn(login.trim(), password, locale);
+      const response = await signIn(login.trim(), password, locale, profile === "workshop");
 
       // Pre Cadastro
       if (response.status === "PRE_REGISTRATION") {
@@ -173,7 +174,7 @@ export function LoginScreen({ navigation, route }: Props): JSX.Element {
       }
     } catch (error) {
       const response = (error as { response?: { data?: { error?: string; message?: string } } }).response;
-      setError(response?.data?.error || response?.data?.message || t("loginScreen.loginFailed"));
+      setError(response?.data?.error || response?.data?.message || (error instanceof WorkshopLoginError ? error.message : t("loginScreen.loginFailed")));
     } finally {
       setIsSubmitting(false);
     }

@@ -1,3 +1,4 @@
+import { VehicleRecordSummary } from "@/components/common/VehicleRecordSummary";
 import { Input } from "@/components/common/Input";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -24,7 +25,6 @@ import * as ImagePicker from "expo-image-picker";
 import InfiniteImageCarousel from "@/components/common/InfiniteImageCarousel";
 import { ErrorAlert } from "@/components/common/ErrorAlert";
 import { useTranslation } from "react-i18next";
-import { useLanguage } from "@/contexts/LanguageContext";
 import AppHeader from "@/components/common/AppHeader";
 import CarDiagram from "@/components/common/CarDiagram";
 import EmptyState from "@/components/common/EmptyState";
@@ -38,18 +38,13 @@ import {
 import { PartInspection, RepairType } from "@/types/carParts";
 import { REPAIR_COLORS } from "@/theme/repairColors";
 import InspectionModal from "@/components/common/InspectionModal";
-import { formatMoneyOrDash } from "@/utils/currency";
 import { getStatusLabelKey } from "@/utils/status";
-import { formatDate } from "@/utils/date";
 import ImageViewerModal from "@/components/common/ImageViewerModal";
 import { GLOBAL } from "@/constants/global";
 import { InspectionLegend } from "@/components/common/InspectionLegend";
 import { colorStatus } from "@/services/ColorStatusService";
 import {
-  Calendar,
   Camera,
-  Car,
-  Euro,
   MessageSquare,
 } from "lucide-react-native";
 import InspectionModalVisualizer from "@/components/common/InspectionModalVisualizer";
@@ -65,7 +60,6 @@ const storage = GLOBAL.storage;
 
 export default function TechnicianServiceExecutionScreen() {
   const navigation = useNavigation<any>();
-  const { locale } = useLanguage();
   const { t } = useTranslation();
   const route = useRoute<any>();
   const serviceId = route.params?.serviceId;
@@ -354,78 +348,12 @@ export default function TechnicianServiceExecutionScreen() {
         {error && <ErrorAlert message={error} onClose={() => setError(null)} />}
 
         <ScrollView contentContainerStyle={styles.content}>
-          <View style={styles.serviceCard}>
-            <View style={styles.serviceCardRow}>
-              <View>
-                <Text numberOfLines={1} style={styles.workshopNameText}>
-                  {service?.oficina?.nome_fantasia ?? "-"}
-                </Text>
-              </View>
-
-              <View
-                style={[
-                  styles.badge,
-                  {
-                    borderLeftWidth: 0.3,
-                    borderRightWidth: 0.3,
-                    borderTopWidth: 0.3,
-                    borderBottomWidth: 0.3,
-                    backgroundColor: `${colorStatus(service.status, true)}20`,
-                    borderColor:
-                      colorStatus(service.status, true) ?? colors.primary,
-                  },
-                ]}
-              >
-                <Text
-                  style={{
-                    ...styles.badgeText,
-                    color: colorStatus(service.status, true),
-                  }}
-                >
-                  {t(getStatusLabelKey(service.status, true))}
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.serviceCardRow}>
-              <View style={styles.vehiclePlateRow}>
-                <Car size={16} color={colors.primary} />
-
-                <Text style={styles.vehiclePlateText}>
-                  {service?.primeiro_veiculo?.placa ?? service?.placa ?? "--"}
-                </Text>
-              </View>
-
-              <View style={styles.priceRow}>
-                <Euro size={16} color={colors.primary} />
-                <Text style={styles.servicePriceText}>
-                  {formatMoneyOrDash(
-                    service?.valor_total,
-                    service?.moeda,
-                    locale,
-                  )}
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.serviceCardRow}>
-              <View>
-                <Text style={styles.vehicleModelRow}>
-                  {getVehicleName(service?.primeiro_veiculo, service)}
-                </Text>
-              </View>
-
-              <View style={styles.dateRow}>
-                <Calendar size={12} color={colors.primary} />
-
-                <Text style={styles.serviceDateText}>
-                  {service?.data_inicio
-                    ? formatDate(service.data_inicio)
-                    : " --"}
-                </Text>
-              </View>
-            </View>
-          </View>
+          <VehicleRecordSummary client={service.oficina?.nome_fantasia}
+            model={getVehicleName(service.primeiro_veiculo, service)}
+            plate={service.primeiro_veiculo?.placa ?? service.placa}
+            date={service.data_servico ?? service.data_inicio ?? service.created_at}
+            amount={service.valor_total} currency={service.moeda}
+            status={{ label: t(getStatusLabelKey(service.status, true)), color: colorStatus(service.status, true) ?? colors.primary }} />
 
           <ServicePriceSection
             serviceId={Number(service.id)}

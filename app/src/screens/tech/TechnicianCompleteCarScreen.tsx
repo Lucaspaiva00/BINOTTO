@@ -1,3 +1,5 @@
+import { getVehicleName } from "@/utils/vehicle";
+import { VehicleRecordSummary } from "@/components/common/VehicleRecordSummary";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   View,
@@ -22,7 +24,6 @@ import { ErrorAlert } from "@/components/common/ErrorAlert";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import InfiniteImageCarousel from "@/components/common/InfiniteImageCarousel";
 import { useTranslation } from "react-i18next";
-import { useLanguage } from "@/contexts/LanguageContext";
 import AppHeader from "@/components/common/AppHeader";
 import CarDiagram from "@/components/common/CarDiagram";
 import EmptyState from "@/components/common/EmptyState";
@@ -33,13 +34,11 @@ import {
   normalizeReparos,
 } from "@/utils/carParts";
 import { REPAIR_COLORS } from "@/theme/repairColors";
-import { formatMoneyOrDash } from "@/utils/currency";
-import { formatDate } from "@/utils/date";
 import ImageViewerModal from "@/components/common/ImageViewerModal";
 import { GLOBAL } from "@/constants/global";
 import LegendDot from "@/components/common/LegendDot";
 import SecureStorageService from "../../services/SecureStorageService";
-import { Calendar, Car, Euro, FileDown } from "lucide-react-native";
+import { FileDown } from "lucide-react-native";
 import InspectionModalVisualizer from "@/components/common/InspectionModalVisualizer";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
@@ -57,7 +56,6 @@ const hasRelevantData = (repair: any): boolean => {
 
 export default function TechnicianCompleteCarScreen() {
   const navigation = useNavigation<any>();
-  const { locale } = useLanguage();
   const { t } = useTranslation();
   const route = useRoute<any>();
   const serviceId = route.params?.serviceId;
@@ -264,54 +262,11 @@ export default function TechnicianCompleteCarScreen() {
         {error && <ErrorAlert message={error} onClose={() => setError(null)} />}
 
         <ScrollView contentContainerStyle={styles.content}>
-          <View style={styles.serviceCard}>
-            <View style={styles.serviceCardRow}>
-              <View>
-                <Text numberOfLines={1} style={styles.workshopNameText}>
-                  {service?.oficina?.nome_fantasia ?? "-"}
-                </Text>
-              </View>
-
-              <View style={styles.dateRow}>
-                <Calendar size={12} color={colors.primary} />
-                <Text style={styles.serviceDateText}>
-                  {service?.data_inicio
-                    ? formatDate(service.data_inicio)
-                    : " --"}
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.serviceCardRow}>
-              <View style={styles.vehiclePlateRow}>
-                <Car size={16} color={colors.primary} />
-                <Text style={styles.vehiclePlateText}>
-                  {service?.primeiro_veiculo?.placa ?? service?.placa ?? "--"}
-                </Text>
-              </View>
-
-              <View style={styles.priceRow}>
-                <Euro size={16} color={colors.primary} />
-                <Text style={styles.servicePriceText}>
-                  {formatMoneyOrDash(
-                    service?.valor_total,
-                    service?.moeda,
-                    locale,
-                  )}
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.serviceCardRow}>
-              <View>
-                <Text style={styles.vehicleModelRow}>
-                  {service?.primeiro_veiculo?.marca_modelo ??
-                    service?.modelo ??
-                    "--"}
-                </Text>
-              </View>
-            </View>
-          </View>
+          <VehicleRecordSummary client={service.oficina?.nome_fantasia}
+            model={getVehicleName(service.primeiro_veiculo, service)}
+            plate={service.primeiro_veiculo?.placa ?? service.placa}
+            date={service.data_servico ?? service.data_inicio ?? service.created_at}
+            amount={service.valor_total} currency={service.moeda} />
 
           { service.pericia?.id && (
             <View style={styles.serviceCard}>

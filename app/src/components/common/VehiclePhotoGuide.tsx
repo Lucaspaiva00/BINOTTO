@@ -14,10 +14,10 @@ export type VehiclePhotoGuideType = keyof typeof framingGuides;
 
 export function VehiclePhotoGuide({ type }: { type: VehiclePhotoGuideType }) {
   return (
-    <Svg width="90%" height="78%" viewBox="0 0 200 145" accessible={false}>
-      <G fill="none" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
-        <Path d="M14 35V16H34 M166 16H186V35 M14 110V130H34 M166 130H186V110" stroke="#64748b" />
-        <Path d={framingGuides[type]} stroke="#e2e8f0" />
+    <Svg width="98%" height="84%" viewBox="0 0 200 145" accessible={false}>
+      <G fill="none" strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round">
+        <Path d="M14 35V16H34 M166 16H186V35 M14 110V130H34 M166 130H186V110" stroke="#94a3b8" />
+        <Path d={framingGuides[type]} stroke="#ffffff" />
         {type === "plateOrChassis" && (
           <Rect x={77} y={74} width={46} height={19} rx={3} stroke="#facc15" />
         )}

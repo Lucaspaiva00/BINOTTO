@@ -164,7 +164,9 @@
     "signIn": "Se connecter",
     "privacyPolicy": "Politique de confidentialité",
     "fillAllFields": "Remplissez tous les champs pour vous connecter.",
-    "loginFailed": "Impossible de se connecter."
+    "loginFailed": "Impossible de se connecter.",
+    "workshopAccountRequired": "Connectez-vous avec un compte atelier.",
+    "workshopLinkMissing": "Ce compte doit être associé à un atelier. Contactez le support."
   },
   "completeRegistrationScreen": {
     "headerTitle": "Finalisez votre compte",
@@ -309,6 +311,7 @@
     "phone": "Téléphone",
     "pending": "En attente",
     "history": "Complété",
+    "servicesLoadFailed": "Impossible de charger les services. Tirez la liste vers le bas pour réessayer.",
     "noPendingServices": "Aucun service en attente",
     "confirm": "Confirmer",
     "searchPlate": "Rechercher une plaque...",

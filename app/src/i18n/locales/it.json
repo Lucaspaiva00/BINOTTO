@@ -164,7 +164,9 @@
     "signIn": "Accedi",
     "privacyPolicy": "Informativa sulla privacy",
     "fillAllFields": "Compila tutti i campi per accedere.",
-    "loginFailed": "Impossibile effettuare l'accesso."
+    "loginFailed": "Impossibile effettuare l'accesso.",
+    "workshopAccountRequired": "Accedi con un account officina.",
+    "workshopLinkMissing": "Questo account deve essere associato a un’officina. Contatta l’assistenza."
   },
   "completeRegistrationScreen": {
     "headerTitle": "Completa il tuo account",
@@ -309,6 +311,7 @@
     "phone": "Telefono",
     "pending": "In sospeso",
     "history": "Completato",
+    "servicesLoadFailed": "Impossibile caricare i servizi. Scorri verso il basso per riprovare.",
     "noPendingServices": "Nessun servizio in sospeso",
     "confirm": "Conferma",
     "searchPlate": "Cerca targa...",

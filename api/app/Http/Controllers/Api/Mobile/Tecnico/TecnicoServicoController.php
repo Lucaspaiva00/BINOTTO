@@ -14,6 +14,7 @@ use App\Models\Servico;
 use App\Models\ServicoLog;
 use App\Models\ServicoRecusado;
 use App\Models\ServicoVeiculo;
+use App\Models\Tecnico;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Exception;
@@ -72,6 +73,7 @@ class TecnicoServicoController extends Controller
                 END
             ")
             ->orderByDesc('data_inicio')
+            ->orderByDesc('id')
             ->paginate(10);
 
         return response()->json([
@@ -531,6 +533,57 @@ class TecnicoServicoController extends Controller
     }
 
     /* Inicia o carro com perícia */
+    private function activeServiceForVehicle(int $technicianId, int $workshopId, ?string $plate, ?string $chassis): ?Servico
+    {
+        $normalize = fn (?string $value) => strtoupper(str_replace([' ', '-'], '', trim($value ?? '')));
+        $plate = $normalize($plate);
+        $chassis = $normalize($chassis);
+        if ($plate === '' && $chassis === '') {
+            return null;
+        }
+
+        return Servico::where('tecnico_id', $technicianId)
+            ->where('oficina_id', $workshopId)
+            ->where('status', ServicoStatusEnum::EM_EXECUCAO->value)
+            ->whereHas('veiculos', function ($vehicle) use ($plate, $chassis) {
+                $vehicle->where(function ($reference) use ($plate, $chassis) {
+                    if ($plate !== '') {
+                        $reference->whereRaw("UPPER(REPLACE(REPLACE(placa, ' ', ''), '-', '')) = ?", [$plate]);
+                    }
+                    if ($chassis !== '') {
+                        $reference->orWhereRaw("UPPER(REPLACE(REPLACE(chassi, ' ', ''), '-', '')) = ?", [$chassis]);
+                    }
+                });
+            })
+            ->orderBy('id')
+            ->first();
+    }
+
+    private function startedResponse(Servico $servico, int $status = 200)
+    {
+        return response()->json([
+            'success' => true,
+            'message' => __('main.service_start_success'),
+            'data' => $servico->loadMissing(['oficina', 'tecnico']),
+        ], $status);
+    }
+
+    private function setInitialWorkshopPrice(Servico $servico, mixed $amount): void
+    {
+        if ($amount === null || isset($servico->precos_detalhados['oficina_carro'])) {
+            return;
+        }
+        $price = (float) $amount;
+        $config = $servico->precos_detalhados ?? [];
+        $config['oficina_carro'] = [
+            'tipo' => 'valor',
+            'valor' => $price,
+            'visivel_app' => true,
+            'habilitado_preenchimento_app' => true,
+        ];
+        $servico->update(['valor_total' => $price, 'precos_detalhados' => $config]);
+    }
+
     public function startCar(Request $request)
     {
         $data = $request->validate([
@@ -559,8 +612,14 @@ class TecnicoServicoController extends Controller
             $servico = null;
 
             DB::beginTransaction();
+            Tecnico::whereKey($tecnico->id)->lockForUpdate()->firstOrFail();
 
             if (!isset($data['servico_id'])) {
+                $existing = $this->activeServiceForVehicle($tecnico->id, $oficina->id, $data['placa'] ?? null, $data['chassi'] ?? null);
+                if ($existing) {
+                    DB::commit();
+                    return $this->startedResponse($existing);
+                }
                 $servico = Servico::create([
                     'tecnico_label' => $oficina->nome_fantasia,
                     'oficina_id' => $oficina->id,
@@ -572,7 +631,7 @@ class TecnicoServicoController extends Controller
                     'pericia_completa' => 0,
                     'quantidade_tipo' => 'carros',
                     'quantidade' => 1,
-                    'valor_total' => $data['preco_sugerido'] ?? 0,
+                    'valor_total' => $data['valor_pericia'] ?? $data['preco_sugerido'] ?? 0,
                     'data_prevista_chegada' => now()->toDateString(),
                     'horario_previsto_chegada' => now()->format('H:i'),
                     'moeda' => 'EUR',
@@ -581,17 +640,35 @@ class TecnicoServicoController extends Controller
             } else {
                 $servico = Servico::where('id', $data['servico_id'])
                     ->where('tecnico_id', $tecnico->id)
+                    ->where('oficina_id', $oficina->id)
+                    ->lockForUpdate()
                     ->first();
+                if (!$servico) {
+                    DB::rollBack();
+                    return response()->json(['message' => __('main.service_not_found')], 404);
+                }
+                $existing = $this->activeServiceForVehicle($tecnico->id, $oficina->id, $data['placa'] ?? null, $data['chassi'] ?? null);
+                if ($existing && $existing->id === $servico->id) {
+                    DB::commit();
+                    return $this->startedResponse($existing);
+                }
+
+                if (in_array($servico->status, [ServicoStatusEnum::FINALIZADO, ServicoStatusEnum::CONCLUIDO, ServicoStatusEnum::CANCELADO], true)) {
+                    DB::rollBack();
+                    return response()->json(['message' => __('main.service_start_error')], 409);
+                }
 
                 $servico->update([
                     'tecnico_label' => $oficina->nome_fantasia,
-                    'valor_total' => $data['preco_sugerido'] ?? 0,
                     'status' => ServicoStatusEnum::EM_EXECUCAO->value,
                 ]);
             }
 
+            $this->setInitialWorkshopPrice($servico, $data['valor_pericia'] ?? $data['preco_sugerido'] ?? null);
+
             $veiculo = ServicoVeiculo::create([
                 'servico_id' => $servico->id,
+                'preco_total' => $servico->valor_total ?? 0,
                 'placa' => $data['placa'] ?? null,
                 'chassi' => $data['chassi'] ?? null,
                 'marca_modelo' => $data['marca_modelo'],
@@ -810,7 +887,10 @@ class TecnicoServicoController extends Controller
             $user = auth()->user();
             $tecnico = $user->tecnico;
 
-            $pericia = Pericia::with(['servico'])
+            DB::beginTransaction();
+            Tecnico::whereKey($tecnico->id)->lockForUpdate()->firstOrFail();
+
+            $pericia = Pericia::query()
                 ->where('id', $periciaId)
                 ->where(function ($query) use ($tecnico, $data) {
                     $query->where('tecnico_id', $tecnico->id);
@@ -819,9 +899,11 @@ class TecnicoServicoController extends Controller
                         $query->orWhere('oficina_id', $data['oficina_id']);
                     }
                 })
+                ->lockForUpdate()
                 ->first();
 
             if (!$pericia) {
+                DB::rollBack();
                 return response()->json([
                     'success' => false,
                     'message' => __('main.pericia_not_found'),
@@ -829,6 +911,12 @@ class TecnicoServicoController extends Controller
             }
 
             if ($pericia->status !== PericiaStatusEnum::ABERTA) {
+                $existing = $pericia->servico;
+                DB::rollBack();
+                if ($pericia->status === PericiaStatusEnum::EM_EXECUCAO && $existing
+                    && (int) $existing->tecnico_id === (int) $tecnico->id) {
+                    return $this->startedResponse($existing);
+                }
                 return response()->json([
                     'success' => false,
                     'message' => __('main.pericia_unavailable'),
@@ -841,9 +929,13 @@ class TecnicoServicoController extends Controller
                 $data['servico_id']
                 : null) ?? $pericia->servico;
 
-            DB::beginTransaction();
-
             if (!$servico) {
+                $existing = $this->activeServiceForVehicle($tecnico->id, $oficina->id, $pericia->placa, $pericia->chassi);
+                if ($existing) {
+                    DB::commit();
+                    return $this->startedResponse($existing);
+                }
+
                 $servico = Servico::create([
                     'tecnico_label' => $oficina->nome_fantasia,
                     'oficina_id' => $oficina->id,
@@ -855,14 +947,14 @@ class TecnicoServicoController extends Controller
                     'pericia_completa' => 1,
                     'quantidade_tipo' => 'carros',
                     'quantidade' => 1,
-                    'valor_total' => 0,
+                    'valor_total' => $pericia->valor_pericia ?? $pericia->preco_sugerido ?? 0,
                     'data_prevista_chegada' => now()->toDateString(),
                     'horario_previsto_chegada' => now()->format('H:i'),
                     'moeda' => 'EUR',
                     'aceito_em' => now(),
                 ]);
             } else {
-                if ($servico->tecnico_id !== $tecnico->id) {
+                if ((int) $servico->tecnico_id !== (int) $tecnico->id || (int) $servico->oficina_id !== (int) $oficina->id) {
                     DB::rollBack();
 
                     return response()->json([
@@ -876,6 +968,8 @@ class TecnicoServicoController extends Controller
                     'status' => ServicoStatusEnum::EM_EXECUCAO->value,
                 ]);
             }
+
+            $this->setInitialWorkshopPrice($servico, $pericia->valor_pericia ?? $pericia->preco_sugerido);
 
             ServicoLog::create([
                 'servico_id' => $servico->id,
@@ -891,6 +985,7 @@ class TecnicoServicoController extends Controller
 
             $veiculo = ServicoVeiculo::create([
                 'servico_id' => $servico->id,
+                'preco_total' => $servico->valor_total ?? 0,
                 'placa' => $pericia->placa,
                 'chassi' => $pericia->chassi,
                 'marca_modelo' => $pericia->marca_modelo,

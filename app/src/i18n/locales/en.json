@@ -55,7 +55,9 @@
     "signIn": "Sign in",
     "privacyPolicy": "Privacy Policy",
     "fillAllFields": "Fill in all fields to sign in.",
-    "loginFailed": "Unable to sign in."
+    "loginFailed": "Unable to sign in.",
+    "workshopAccountRequired": "Sign in with a workshop account.",
+    "workshopLinkMissing": "This account is missing a workshop link. Contact support."
   },
 
   "completeRegistrationScreen": {
@@ -201,6 +203,7 @@
     "phone": "Phone",
     "pending": "Pending",
     "history": "History",
+    "servicesLoadFailed": "Could not load services. Pull down to try again.",
     "noPendingServices": "No pending services",
     "confirm": "Confirm",
     "searchPlate": "Search plate...",

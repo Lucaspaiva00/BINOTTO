@@ -1,3 +1,5 @@
+import { getVehicleName } from "@/utils/vehicle";
+import { VehicleRecordSummary } from "@/components/common/VehicleRecordSummary";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   View,
@@ -19,14 +21,11 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { colors } from "@/theme/colors";
 import AppHeader from "@/components/common/AppHeader";
 import { useTranslation } from "react-i18next";
-import { useLanguage } from "@/contexts/LanguageContext";
-import { formatDate } from "@/utils/date";
 import { Calendar } from "react-native-calendars";
 import TechnicianInspectionService from "@/services/TechnicianInspectionService";
 import dayjs from "dayjs";
 import { Car, FileDown, Search } from "lucide-react-native";
 import ListCard from "@/components/common/ListCard";
-import { formatMoneyOrDash } from "@/utils/currency";
 import TechnicianManagementService from "@/services/TechnicianManagementService";
 import SecureStorageService from "../../services/SecureStorageService";
 import PdfActionModal from "@/components/common/PdfActionModal";
@@ -38,7 +37,6 @@ export default function TechnicianInspectionsScreen() {
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
-  const { locale } = useLanguage();
 
   // data states
   const [inspections, setInspections] = useState<any[]>([]);
@@ -369,57 +367,10 @@ export default function TechnicianInspectionsScreen() {
                   }}
                   body={
                     <View style={styles.cardCustomBody}>
-                      <View style={styles.cardRow}>
-                        <Text style={styles.workshopNameText} numberOfLines={1}>
-                          {item.oficina?.nome_fantasia || "--"}
-                        </Text>
-
-                      </View>
-
-                      <View style={styles.cardRow}>
-                        <Text style={styles.plateText}>
-                          {item.placa || "--"}
-                        </Text>
-                        <Text style={[styles.carModelText, { minWidth: 0, marginRight: 8 }]} numberOfLines={1}>
-                          {item.marca_modelo || ""}
-                        </Text>
-                        <View
-                          style={[
-                            styles.statusBadge,
-                            {
-                              backgroundColor: `${statusColor}20`,
-                              borderColor: `${statusColor}60`,
-                              borderWidth: 1,
-                            },
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              styles.statusBadgeText,
-                              { color: statusColor },
-                            ]}
-                          >
-                            {statusLabel}
-                          </Text>
-                        </View>
-                      </View>
-
-                      <View style={styles.cardRow}>
-                        <Text style={styles.dateText}>
-                          {item.created_at
-                            ? formatDate(item.created_at, locale)
-                            : "--/--/----"}
-                        </Text>
-                        <Text style={styles.priceText}>
-                          {(item.valor_pericia ?? item.preco_sugerido)
-                            ? formatMoneyOrDash(
-                                item.valor_pericia ?? item.preco_sugerido,
-                                item.moeda,
-                                locale,
-                              )
-                            : ""}
-                        </Text>
-                      </View>
+                      <VehicleRecordSummary client={item.oficina?.nome_fantasia}
+                        model={getVehicleName(item, item)} plate={item.placa} date={item.created_at}
+                        amount={item.valor_pericia ?? item.preco_sugerido} currency={item.moeda}
+                        status={{ label: statusLabel, color: statusColor }} />
 
                      {item.servico_id && item.status === "em_execucao" ? (
                         <View style={styles.cardRow}>
