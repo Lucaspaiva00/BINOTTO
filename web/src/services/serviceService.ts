@@ -85,6 +85,11 @@ export const serviceService = {
     return data.data;
   },
 
+  async downloadPdf(id: number): Promise<Blob> {
+    const { data } = await api.get<Blob>(`${BASE_URL}/${id}/pdf`, { responseType: "blob" });
+    return data;
+  },
+
   async createRequest(payload: CreateServiceRequestPayload): Promise<Service> {
     const { data } = await api.post<{ data: Service }>(BASE_URL, payload);
     return data.data;

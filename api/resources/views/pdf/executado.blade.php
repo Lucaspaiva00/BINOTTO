@@ -212,7 +212,7 @@
 <body>
     <div class="header">
         <img class="logo" src="{{ public_path('binotto-logo.png') }}" alt="Binotto">
-        <div class="title">{{ __('pdf.executed_title') }}</div>
+        <div class="title">{{ ($painelAdmin ?? false) ? 'Serviço #'.$servico->id : __('pdf.executed_title') }}</div>
         <div class="subtitle">{{ __('pdf.generated_at') }}: {{ now()->format('d/m/Y H:i') }}</div>
     </div>
 
@@ -233,17 +233,17 @@
             </tr>
             <tr>
                 <td class="label">{{ __('pdf.technician') }}</td>
-                <td>{{ $servico->tecnico?->nome_completo }}</td>
+                <td>{{ $servico->tecnico?->nome_completo ?? $servico->tecnico_nome_manual }}</td>
                 <td class="label">{{ __('pdf.workshop') }}</td>
                 <td>{{ $servico->oficina?->nome_fantasia }}</td>
             </tr>
             <tr>
                 <td class="label">{{ __('pdf.service_date') }}</td>
-                <td colspan="3">{{ optional($servico->created_at)->format('d/m/Y H:i') }}</td>
+                <td colspan="3">{{ ($servico->data_servico ?? $servico->data_inicio ?? $servico->created_at)?->format('d/m/Y') }}</td>
             </tr>
             <tr>
                 <td class="label">{{ __('pdf.status') }}</td>
-                <td colspan="3">{{ $servico->status_label_tecnico ?? $servico->status }}</td>
+                <td colspan="3">{{ ($painelAdmin ?? false) ? ($servico->status?->value === 'concluido' ? 'Confirmado' : $servico->status?->label()) : $servico->status_label_tecnico }}</td>
             </tr>
         </table>
     </div>

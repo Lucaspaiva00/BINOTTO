@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ColumnFilter } from "@/components/ui/column-filter";
 import { getServiceColumns, getWorkshopReference, SERVICE_COLUMNS, type ServiceColumn } from "@/constants/servicePreferences";
-import { pdfPending } from "./servicePdf";
+import { downloadServicePdf } from "./servicePdf";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -82,7 +82,7 @@ function ServiceActions({ service, open, deleting, onOpenChange, onEdit, onDelet
             <button type="button" className="flex w-full items-center rounded px-3 py-2 text-sm hover:bg-accent" onClick={() => { onOpenChange(false); onEdit(); }}>
               <Pencil className="mr-2 h-4 w-4" />Editar
             </button>
-            <button type="button" className="flex w-full items-center rounded px-3 py-2 text-sm hover:bg-accent" onClick={() => { onOpenChange(false); pdfPending(); }}>
+            <button type="button" className="flex w-full items-center rounded px-3 py-2 text-sm hover:bg-accent" onClick={() => { onOpenChange(false); void downloadServicePdf(service.id); }}>
               <FileText className="mr-2 h-4 w-4" />Gerar PDF
             </button>
             <button type="button" disabled={deleting || !canDelete} title={canDelete ? "Excluir serviço" : "Exclusão disponível apenas para serviços abertos, aceitos ou cancelados"} className="flex w-full items-center rounded px-3 py-2 text-sm text-destructive hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40" onClick={() => { onOpenChange(false); onDelete(); }}>

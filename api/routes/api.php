@@ -103,6 +103,7 @@ Route::prefix('admin')->middleware(['locale'])->group(function () {
             Route::post('/', [AdminServicoController::class, 'store']);
             Route::post('/direto', [AdminServicoController::class, 'storeDirect']);
             Route::get('/{id}', [AdminServicoController::class, 'show']);
+            Route::get('/{id}/pdf', [AdminServicoController::class, 'generatePdf']);
             Route::put('/{id}', [AdminServicoController::class, 'update']);
             Route::patch('/{id}/confirmar', [AdminServicoController::class, 'confirm']);
             Route::delete('/{id}', [AdminServicoController::class, 'destroy']);

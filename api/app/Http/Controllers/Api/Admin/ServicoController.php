@@ -16,6 +16,7 @@ use App\Models\ContaPagar;
 use App\Models\Servico;
 use App\Models\ServicoLog;
 use App\Support\ServicoPrecos;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -164,6 +165,17 @@ class ServicoController extends Controller
         $confirmacao->confirmar($id, $request->user());
 
         return $this->show($id);
+    }
+
+    public function generatePdf(int $id)
+    {
+        $servico = Servico::with(['tecnico', 'oficina', 'primeiroVeiculo'])->findOrFail($id);
+
+        return Pdf::loadView('pdf.executado', [
+            'servico' => $servico,
+            'podeVerValor' => true,
+            'painelAdmin' => true,
+        ])->download("servico-{$servico->id}.pdf");
     }
 
     public function show(int $id)

@@ -23,7 +23,7 @@ import {
   formatEditableDecimal,
   type ServiceAdminFormState,
 } from "./ServiceAdminForm";
-import { pdfPending } from "./servicePdf";
+import { downloadServicePdf } from "./servicePdf";
 import { ServicePartDialog } from "./ServicePartDialog";
 import { emptyVehiclePhotos, pricesFromService, buildServiceDetailsFormData, normalizeServiceRepairs, validateDetails, localTodayISO } from "./serviceDetails";
 
@@ -305,7 +305,7 @@ export default function ServicoDetail() {
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <Button variant="outline" onClick={() => { if (confirmDiscard()) navigate(backPath); }}><ArrowLeft className="w-4 h-4 mr-1" />Voltar</Button>
         <div className="flex items-center gap-2">
-          <Button variant="outline" onClick={pdfPending}><FileText className="mr-2 size-4" />Gerar PDF</Button>
+          <Button variant="outline" onClick={() => void downloadServicePdf(service.id)}><FileText className="mr-2 size-4" />Gerar PDF</Button>
           {lockedByStatus && !editingFinalized
             ? <>{service.status === "cancelado" && <Button onClick={() => setConfirmation("reactivate")} disabled={actionBusy || saving}><CheckCircle2 className="w-4 h-4 mr-2" />Reativar serviço</Button>}<Button onClick={requestEditFinalized} variant="outline"><Pencil className="w-4 h-4 mr-2" />Editar</Button></>
             : <Button onClick={() => void save()} disabled={saving || actionBusy}><Save className="w-4 h-4 mr-2" />{saving ? "Salvando..." : "Salvar alterações"}</Button>}
@@ -349,7 +349,7 @@ export default function ServicoDetail() {
         <p className="mt-4 text-sm font-medium">Confirmado por {confirmedBy}</p>
       )}
       <div className="mt-4 flex justify-end gap-2">
-        <Button variant="outline" onClick={pdfPending}><FileText className="mr-2 size-4" />Gerar PDF</Button>
+        <Button variant="outline" onClick={() => void downloadServicePdf(service.id)}><FileText className="mr-2 size-4" />Gerar PDF</Button>
         {service.status === "finalizado" && !editingFinalized && (
           <Button disabled={actionBusy || saving} onClick={() => void confirmService()}>
             <CheckCircle2 className="mr-2 h-4 w-4" />{actionBusy ? "Confirmando..." : "Confirmar"}
