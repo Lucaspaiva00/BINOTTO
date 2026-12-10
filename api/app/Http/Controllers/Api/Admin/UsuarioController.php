@@ -45,22 +45,7 @@ class UsuarioController extends Controller
         } else {
             $itens = Oficina::query()
                 ->select('id', 'usuario_id', 'nome_fantasia', 'razao_social', 'rua', 'numero', 'cidade', 'cep', 'estado', 'pais')
-                ;
-
-        foreach (['apelido' => 'tecnicos.apelido', 'cpf' => 'tecnicos.cpf', 'telefone' => 'usuarios.numero_telefone', 'email' => 'usuarios.email'] as $filter => $column) {
-            if ($request->filled($filter)) {
-                $query->whereRaw("LOWER($column) LIKE ?", ['%'.mb_strtolower($request->string($filter)->trim()->value()).'%']);
-            }
-        }
-        if (isset($validated['cadastro'])) {
-            $completion = app(\App\Http\Services\ProfileCompletionService::class);
-            $matching = (clone $query)->lazyById(250, 'usuarios.id', 'id')
-                ->filter(fn (User $user) => $completion->percentFor($user) === (int) $validated['cadastro'])
-                ->pluck('id')->all();
-            $query->whereIntegerInRaw('usuarios.id', $matching);
-        }
-
-        $usuarios = $query->orderByRaw("COALESCE(NULLIF(TRIM(nome_fantasia), ''), razao_social) ASC")
+                ->orderByRaw("COALESCE(NULLIF(TRIM(nome_fantasia), ''), razao_social) ASC")
                 ->get()
                 ->map(fn ($oficina) => [
                     'id' => $oficina->id,
@@ -146,8 +131,22 @@ class UsuarioController extends Controller
                         ->orWhere('tecnicos.nome_completo', 'like', "%{$busca}%")
                         ->orWhere('tecnicos.apelido', 'like', "%{$busca}%");
                 });
-            })
-            ->orderByRaw("
+            });
+
+        foreach (['apelido' => 'tecnicos.apelido', 'cpf' => 'tecnicos.cpf', 'telefone' => 'usuarios.numero_telefone', 'email' => 'usuarios.email'] as $filter => $column) {
+            if ($request->filled($filter)) {
+                $query->whereRaw("LOWER($column) LIKE ?", ['%'.mb_strtolower(trim((string) $request->input($filter))).'%']);
+            }
+        }
+        if (isset($validated['cadastro'])) {
+            $completion = app(\App\Http\Services\ProfileCompletionService::class);
+            $matching = (clone $query)->lazyById(250, 'usuarios.id', 'id')
+                ->filter(fn (User $user) => $completion->percentFor($user) === (int) $validated['cadastro'])
+                ->pluck('id')->all();
+            $query->whereIntegerInRaw('usuarios.id', $matching);
+        }
+
+        $usuarios = $query->orderByRaw("
                 CASE usuarios.perfil
                     WHEN 'TECNICO' THEN tecnicos.nome_completo
                     WHEN 'OFICINA' THEN COALESCE(NULLIF(oficinas.nome_fantasia, ''), oficinas.razao_social)
