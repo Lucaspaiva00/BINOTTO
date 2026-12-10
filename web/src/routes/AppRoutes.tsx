@@ -7,6 +7,7 @@ import Dashboard from "../pages/Dashboard";
 import UsersList from "../pages/usuarios/UsersList";
 import UserNew from "../pages/usuarios/UserNew";
 import UserEdit from "../pages/usuarios/UserEdit";
+import Faturas from "../pages/financeiro/Faturas";
 import Financeiro from "../pages/financeiro/Financeiro";
 import ServicosList from "../pages/servicos/ServicosList";
 import ServicoNew from "../pages/servicos/ServicoNew";
@@ -33,7 +34,9 @@ export default function AppRoutes() {
         <Route path="/usuarios" element={protectedPage(<UsersList />)} />
         <Route path="/usuarios/novo" element={protectedPage(<UserNew />)} />
         <Route path="/usuarios/:id" element={protectedPage(<UserEdit />)} />
+        <Route path="/faturas" element={protectedPage(<Faturas />)} />
         <Route path="/financeiro" element={protectedPage(<Financeiro />)} />
+        <Route path="/financeiro/servicos/:id" element={protectedPage(<ServicoDetail />)} />
         <Route path="/servicos" element={protectedPage(<ServicosList />)} />
         <Route path="/servicos/novo" element={protectedPage(<ServicoNew />)} />
         <Route path="/servicos/criar" element={protectedPage(<ServicoCreate />)} />

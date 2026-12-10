@@ -1,3 +1,6 @@
+import recebidaIcon from "@/assets/finance/recebida.webp";
+import enviadaIcon from "@/assets/finance/enviada.png";
+import { useNavigate } from "react-router-dom";
 import { FINANCE_COLUMNS, getTableColumns } from "@/constants/tablePreferences";
 import { ColumnFilter } from "@/components/ui/column-filter";
 import type { ReactNode } from "react";
@@ -212,7 +215,8 @@ const FIELD_MAP: Record<string, string> = {
   status: "status",
 };
 
-export function Receivables() {
+export function Receivables({ invoicesOnly = false }: { invoicesOnly?: boolean } = {}) {
+  const navigate = useNavigate();
   const [visibleColumns] = useState(() => getTableColumns("binotto-finance-columns", FINANCE_COLUMNS));
   const showValue = visibleColumns.includes("value");
   const showVat = visibleColumns.includes("vat");
@@ -264,6 +268,7 @@ export function Receivables() {
       try {
         const response = await receivableService.list({
           page,
+          somente_faturas: invoicesOnly || undefined,
           per_page: PAGE_SIZE,
           ...filters,
           oficina_id: filters.oficina_id ? Number(filters.oficina_id) : undefined,
@@ -285,7 +290,7 @@ export function Receivables() {
     return () => {
       cancelled = true;
     };
-  }, [page, filters, reloadToken]);
+  }, [page, filters, reloadToken, invoicesOnly]);
 
   function openEdit(item: Receivable) {
     setErrors({});
@@ -419,9 +424,9 @@ export function Receivables() {
               </>),
                 }[id]}</TableHead>)}
               <TableHead className={`border-l text-center ${frozenInvoiceColumn} ${invoiceColumnWidth}`}>{textFilter("Fatura", "numero_fatura")}</TableHead>
-              <TableHead className={`text-center text-xs right-[100px] ${frozenInvoiceColumn} ${invoiceStatusColumnWidth}`} title="Enviada">Enviada</TableHead>
-              <TableHead className={`text-center text-xs right-[50px] ${frozenInvoiceColumn} ${invoiceStatusColumnWidth}`} title="Recebida">Recebida</TableHead>
-              <TableHead className={`text-center text-xs right-[0px] ${frozenInvoiceColumn} ${invoiceStatusColumnWidth}`} title="Paga">Paga</TableHead>
+              <TableHead className={`text-center text-xs right-[100px] ${frozenInvoiceColumn} ${invoiceStatusColumnWidth}`} ><img src={enviadaIcon} alt="Enviada" title="Enviada" className="mx-auto size-5 object-contain dark:invert" /></TableHead>
+              <TableHead className={`text-center text-xs right-[50px] ${frozenInvoiceColumn} ${invoiceStatusColumnWidth}`} ><img src={recebidaIcon} alt="Recebida" title="Recebida" className="mx-auto size-5 object-contain dark:invert" /></TableHead>
+              <TableHead className={`text-center text-xs right-[0px] ${frozenInvoiceColumn} ${invoiceStatusColumnWidth}`} ><span title="Pago" role="img" aria-label="Pago" className="mx-auto inline-grid size-5 place-items-center rounded-full border border-current text-sm font-bold">$</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -439,7 +444,7 @@ export function Receivables() {
               </TableRow>
             ) : (
               items.map((r) => (
-                <TableRow key={r.id} onClick={(e) => { if (!(e.target as HTMLElement).closest("button, a")) setViewing(r); }} className="cursor-pointer whitespace-nowrap hover:bg-accent/50">
+                <TableRow key={r.id} onClick={(e) => { if (!(e.target as HTMLElement).closest("button, a")) { if (r.serviceId) navigate(`/financeiro/servicos/${r.serviceId}`, { state: { fromInvoices: invoicesOnly } }); else setViewing(r); } }} className="cursor-pointer whitespace-nowrap hover:bg-accent/50">
                 {columns.map(id => {
                   const value = {
                   date: formatDate(r.serviceDate ?? r.issueDate ?? r.launchDate ?? r.dueDate),

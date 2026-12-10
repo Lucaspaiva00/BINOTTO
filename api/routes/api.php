@@ -45,6 +45,8 @@ Route::prefix('admin')->middleware(['locale'])->group(function () {
             Route::get('/', [AdminUsuarioController::class, 'index']);
             Route::post('/', [AdminUsuarioController::class, 'store']);
             Route::get('/{id}', [AdminUsuarioController::class, 'show']);
+            Route::get('/{id}/configuracoes-pericia', [ConfiguracaoPericiaController::class, 'show']);
+            Route::put('/{id}/configuracoes-pericia', [ConfiguracaoPericiaController::class, 'update']);
             Route::put('/{id}', [AdminUsuarioController::class, 'update']);
             Route::patch('/{id}/status', [AdminUsuarioController::class, 'toggleStatus']);
             Route::put('/{id}/senha', [AdminUsuarioController::class, 'updatePassword']);
@@ -111,6 +113,7 @@ Route::prefix('admin')->middleware(['locale'])->group(function () {
 
         Route::get('configuracoes/referencia-veiculo', [\App\Http\Controllers\Api\Admin\ReferenciaVeiculoController::class, 'show']);
         Route::put('configuracoes/referencia-veiculo', [\App\Http\Controllers\Api\Admin\ReferenciaVeiculoController::class, 'update']);
+        Route::get('configuracoes/pericias/efetiva', [ConfiguracaoPericiaController::class, 'effective']);
         Route::get('configuracoes/pericias', [ConfiguracaoPericiaController::class, 'show']);
         Route::put('configuracoes/pericias', [ConfiguracaoPericiaController::class, 'update']);
         Route::post('pericias/reconhecer', [ReconhecimentoVeiculoController::class, 'recognize'])->middleware('throttle:15,1');

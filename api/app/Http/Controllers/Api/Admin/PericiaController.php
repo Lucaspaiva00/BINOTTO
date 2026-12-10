@@ -154,12 +154,13 @@ class PericiaController extends Controller
             ])->validate();
             $repairs = $this->periciaStorageService->normalizeRepairs($repairsJson);
             $isComplete = $data['tipo'] === 'completa';
-            $coeficiente = (float) (DB::table('configuracoes_pericia')->value('coeficiente_eur') ?? 0);
+            $settings = ConfiguracaoPericiaController::resolve((int) $data['oficina_id'], isset($data['tecnico_id']) ? (int) $data['tecnico_id'] : null);
+            $coeficiente = (float) $settings['coeficiente_eur'];
             if ($isComplete && $coeficiente <= 0) {
-                throw ValidationException::withMessages(['tipo' => ['Defina o coeficiente em Configurações antes de criar perícia convencional.']]);
+                throw ValidationException::withMessages(['tipo' => ['Defina o coeficiente em Configurações antes de criar perícia assicurativa.']]);
             }
             $dentCount = array_sum(array_map(fn ($repair) => max(0, (int) ($repair['quantidadeAmassados'] ?? 0)), $repairs));
-            $carValue = $isComplete ? round($dentCount * $coeficiente, 2) : (float) ($data['valor_pericia'] ?? 0);
+            $carValue = $isComplete ? round($dentCount * $coeficiente, 2) : (float) ($data['valor_pericia'] ?? $settings['valor_basica'] ?? 0);
             $disassembly = (float) ($data['valor_desmontagem'] ?? 0);
             $visibility = array_intersect_key($data['visibilidade_valores'] ?? [], array_flip(['carro', 'desmontagem', 'total', 'sugerido']));
             $visibility = array_merge(['carro' => false, 'desmontagem' => false, 'total' => false, 'sugerido' => false], $visibility);

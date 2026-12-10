@@ -22,6 +22,7 @@ export interface ListPayablesParams {
   pais?: string;
   page?: number;
   per_page?: number;
+  somente_faturas?: boolean;
 }
 
 export interface PayableSummary {

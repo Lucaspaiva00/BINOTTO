@@ -1,3 +1,4 @@
+import { useNavigate } from "react-router-dom";
 import { PAYABLE_COLUMNS, getTableColumns } from "@/constants/tablePreferences";
 import { ColumnFilter } from "@/components/ui/column-filter";
 import type { ReactNode } from "react";
@@ -62,7 +63,8 @@ const FIELD_MAP: Record<string, string> = {
   status: "status",
 };
 
-export function Payables() {
+export function Payables({ invoicesOnly = false }: { invoicesOnly?: boolean } = {}) {
+  const navigate = useNavigate();
   const [columns] = useState(() => getTableColumns("binotto-payable-columns", PAYABLE_COLUMNS));
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [page, setPage] = useState(1);
@@ -116,6 +118,7 @@ export function Payables() {
       try {
         const response = await payableService.list({
           page,
+          somente_faturas: invoicesOnly || undefined,
           per_page: PAGE_SIZE,
           ...filters,
           status: filters.status as FinanceStatus | undefined,
@@ -143,7 +146,7 @@ export function Payables() {
     return () => {
       cancelled = true;
     };
-  }, [page, filters, reloadToken]);
+  }, [page, filters, reloadToken, invoicesOnly]);
 
   function openNew() {
     setErrors({});
@@ -289,7 +292,7 @@ export function Payables() {
               </TableRow>
             ) : (
               items.map((p) => (
-                <TableRow key={p.id} onClick={(e) => { if (!(e.target as HTMLElement).closest("button, a")) setViewing(p); }} className="cursor-pointer hover:bg-accent/50">
+                <TableRow key={p.id} onClick={(e) => { if (!(e.target as HTMLElement).closest("button, a")) { if (p.serviceId) navigate(`/financeiro/servicos/${p.serviceId}`, { state: { fromInvoices: invoicesOnly } }); else setViewing(p); } }} className="cursor-pointer hover:bg-accent/50">
                   {columns.map(id => {
                     const value = {
                       date: formatDate(p.serviceDate ?? p.issueDate ?? p.launchDate ?? p.dueDate),

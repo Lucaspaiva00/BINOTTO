@@ -26,7 +26,7 @@ import type { UserSelectionItem } from "@/types/user";
 
 const PER_PAGE = 20;
 const DELETABLE_STATUSES: ServiceStatus[] = ["aguardando", "aceito", "cancelado"];
-const LIST_STATUSES: ServiceStatus[] = ["aguardando", "aceito", "em_execucao", "finalizado", "concluido", "cancelado"];
+const LIST_STATUSES = Object.keys(SERVICE_STATUS_LABEL) as ServiceStatus[];
 
 function ServiceActions({ service, open, deleting, onOpenChange, onEdit, onDelete }: {
   service: Service;
@@ -95,7 +95,7 @@ function ServiceActions({ service, open, deleting, onOpenChange, onEdit, onDelet
   );
 }
 
-type FilterKey = "data_inicial" | "data_final" | "oficina_id" | "cidade" | "pais" | "preco_minimo" | "preco_maximo" | "status" | "tecnico" | "placa" | "chassi";
+type FilterKey = "data_inicial" | "data_final" | "oficina_id" | "cidade" | "pais" | "preco_minimo" | "preco_maximo" | "status" | "tecnico" | "placa" | "chassi" | "ordem_data" | "marca" | "modelo" | "observacoes" | "preco_tecnico" | "desmontagem" | "percentual_tecnico" | "comissao";
 
 function WorkshopFilterOptions({ workshops, selected }: { workshops: UserSelectionItem[]; selected: string }) {
   const [search, setSearch] = useState("");
@@ -226,11 +226,19 @@ export default function ServicosList() {
     return new Intl.NumberFormat("pt-BR", { style: "currency", currency: code }).format(value);
   }
 
+  function numericFilter(label: string, key: FilterKey) {
+    return filterColumn(label, [key], <Input type="number" step="0.01" name={key} aria-label={label} defaultValue={filters[key]} />);
+  }
+
   const headers: Partial<Record<ServiceColumn, ReactNode>> = {
-    date: filterColumn("Data", ["data_inicial", "data_final"], <>
+    date: filterColumn("Data", ["data_inicial", "data_final", "ordem_data"], <>
+                <div className="space-y-1"><Label htmlFor="service-date-order">Ordem</Label><select id="service-date-order" name="ordem_data" defaultValue={filters.ordem_data ?? ""} className="h-10 w-full rounded-md border bg-background px-2"><option value="">Mais recentes primeiro</option><option value="asc">Data crescente</option><option value="desc">Data decrescente</option></select></div>
                 <div className="space-y-1"><Label htmlFor="filter-start">Data inicial</Label><DateInput id="filter-start" name="data_inicial" defaultValue={filters.data_inicial} /></div>
                 <div className="space-y-1"><Label htmlFor="filter-end">Data final</Label><DateInput id="filter-end" name="data_final" defaultValue={filters.data_final} /></div>
               </>),
+    brand: filterColumn("Marca", ["marca"], <Input name="marca" aria-label="Marca" defaultValue={filters.marca} />),
+    model: filterColumn("Modelo", ["modelo"], <Input name="modelo" aria-label="Modelo" defaultValue={filters.modelo} />),
+    notes: filterColumn("Observação", ["observacoes"], <Input name="observacoes" aria-label="Observação" defaultValue={filters.observacoes} />),
     workshop: filterColumn("Oficina", ["oficina_id"], <WorkshopFilterOptions workshops={workshops} selected={filters.oficina_id ?? ""} />),
     technician: filterColumn("Técnico", ["tecnico"], <Input name="tecnico" aria-label="Técnico" defaultValue={filters.tecnico} />),
     plate: filterColumn("Placa", ["placa"], <Input name="placa" aria-label="Placa" defaultValue={filters.placa} />),
@@ -240,6 +248,10 @@ export default function ServicosList() {
                 <Input name="pais" aria-label="País" list="filter-countries" placeholder="Selecione ou digite o país" defaultValue={filters.pais} />
                 <datalist id="filter-countries">{COMMON_COUNTRIES.map(code => <option key={code} value={code} />)}</datalist>
               </>),
+    technicianPrice: numericFilter("Preço técnico", "preco_tecnico"),
+    disassembly: numericFilter("Desmontagem", "desmontagem"),
+    technicianPercentage: numericFilter("% técnico", "percentual_tecnico"),
+    commission: numericFilter("Comissão empresa", "comissao"),
     billed: filterColumn("Preço", ["preco_minimo", "preco_maximo"], <>
                 <div className="space-y-1"><Label htmlFor="filter-min">Preço mínimo</Label><Input id="filter-min" type="number" min="0" step="0.01" name="preco_minimo" defaultValue={filters.preco_minimo} /></div>
                 <div className="space-y-1"><Label htmlFor="filter-max">Preço máximo</Label><Input id="filter-max" type="number" min="0" step="0.01" name="preco_maximo" defaultValue={filters.preco_maximo} /></div>
@@ -302,7 +314,7 @@ export default function ServicosList() {
           <TableHeader>
             <TableRow>
               {columns.map(({ id }) => <TableHead key={id}>{headers[id] ?? SERVICE_COLUMNS[id]}</TableHead>)}
-              <TableHead className="w-14 text-right">Menu</TableHead>
+              <TableHead className="w-14 sticky right-0 z-10 border-l bg-card text-right">Menu</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -323,7 +335,7 @@ export default function ServicosList() {
               services.map((s) => (
                 <TableRow key={s.id} onClick={() => navigate(`/servicos/${s.id}`)} className="cursor-pointer hover:bg-accent/50">
                   {columns.map(({ id }) => <TableCell key={id} className={`whitespace-nowrap ${["billed", "technicianPrice", "disassembly", "commission"].includes(id) ? "text-right tabular-nums" : ""}`}>{columnValue(s, id)}</TableCell>)}
-                  <TableCell className="text-right" onClick={(event) => event.stopPropagation()}>
+                  <TableCell className="sticky right-0 z-10 border-l bg-card text-right" onClick={(event) => event.stopPropagation()}>
                     <ServiceActions
                       service={s}
                       open={openActionsId === s.id}

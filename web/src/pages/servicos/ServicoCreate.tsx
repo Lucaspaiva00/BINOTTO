@@ -1,3 +1,4 @@
+import { api } from "@/services/api/client";
 import { periciaService } from "@/services/periciaService";
 import { buildPericiaFormData } from "@/utils/buildPericiaFormData";
 import { getVehicleReference, normalizeVehicleReference } from "@/constants/servicePreferences";
@@ -27,6 +28,7 @@ export default function ServicoCreate({ inspection = false }: { inspection?: boo
   const [searchedInspector, setSearchedInspector] = useState<string | null>(null);
   const [inspectorCreating, setInspectorCreating] = useState(false);
   const [draft, setForm] = useState<ServiceAdminFormState>(initialServiceForm);
+  const [basicDefault, setBasicDefault] = useState<number | null>(null);
   const [manualRepairPrice, setManualRepairPrice] = useState(false);
   const [workshops, setWorkshops] = useState<UserSelectionItem[]>([]);
   const [technicians, setTechnicians] = useState<UserSelectionItem[]>([]);
@@ -40,10 +42,22 @@ export default function ServicoCreate({ inspection = false }: { inspection?: boo
     ...draft,
     detailedPrices: {
       ...draft.detailedPrices,
-      oficina_carro: { ...draft.detailedPrices.oficina_carro, valor: String(summarizeServiceParts(partsState).total) },
+      oficina_carro: { ...draft.detailedPrices.oficina_carro, valor: String(summarizeServiceParts(partsState).total || (inspection && draft.inspectionType === "simples" ? basicDefault ?? 0 : 0)) },
     },
   };
   function changePart(id: string, part: PartInspection) { setPartsState(current => ({ ...current, [id]: part })); markDirty(); }
+
+  useEffect(() => {
+    if (!inspection) return;
+    let active = true;
+    setBasicDefault(null);
+    api.get<{ data: { valor_basica: number | string | null } }>("/configuracoes/pericias/efetiva", {
+      params: { oficina_id: draft.workshopId || undefined, tecnico_id: draft.technicianId || undefined },
+    }).then(({ data }) => {
+      if (active && data.data.valor_basica !== null) setBasicDefault(Number(data.data.valor_basica));
+    }).catch(error => { if (active) toast.error(getApiErrorMessage(error)); });
+    return () => { active = false; };
+  }, [inspection, draft.workshopId, draft.technicianId]);
 
   useEffect(() => {
     let cancelled = false;

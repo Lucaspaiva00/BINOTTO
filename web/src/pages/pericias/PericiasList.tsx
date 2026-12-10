@@ -130,7 +130,7 @@ export default function PericiasList() {
           <TableHeader>
             <TableRow>
               {columns.map(id => <TableHead key={id} className={id === "value" || id === "disassembly" ? "min-w-24 text-right" : "min-w-24"}>{headers[id]}</TableHead>)}
-              <TableHead className="text-right">Menu</TableHead>
+              <TableHead className="sticky right-0 z-10 border-l bg-card text-right">Menu</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -154,7 +154,7 @@ export default function PericiasList() {
                   model: p.model || "—",
                   value: formatCurrency(displayValue(p)),
                 }[id]}</span></TableCell>)}
-                <TableCell className="text-right" onClick={(event) => event.stopPropagation()}>
+                <TableCell className="sticky right-0 z-10 border-l bg-card text-right" onClick={(event) => event.stopPropagation()}>
                   <div className="relative inline-block text-left" onMouseEnter={() => setOpenActionsId(p.id)} onMouseLeave={() => setOpenActionsId(null)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpenActionsId(null); }}>
                     <Button size="icon" variant="ghost" aria-label="Menu da perícia" aria-expanded={openActionsId === p.id} onClick={() => setOpenActionsId(p.id)}>
                       <MoreHorizontal className="h-4 w-4" />

@@ -1,3 +1,4 @@
+import { InspectionSettings } from "../pericias/InspectionSettings";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
@@ -39,7 +40,7 @@ export default function UserEdit() {
 
   return <AppLayout title="Usuário" subtitle={displayName}>
     <Button variant="ghost" size="sm" onClick={() => navigate("/usuarios")} className="mb-4"><ArrowLeft className="w-4 h-4 mr-2" />Voltar para usuários</Button>
-    <div className="bg-card border border-border rounded-2xl p-4 sm:p-6">
+    <div className={`bg-card border border-border rounded-2xl p-4 sm:p-6 ${tab === "documentos" ? "lg:w-1/2" : ""}`}>
       {tab === "perfil" && <div ref={setProfileActions} className="mb-4" />}
       <Tabs value={tab} onValueChange={setTab}>
         <div className="space-y-4 rounded-md border border-border p-3 sm:p-4">
@@ -60,7 +61,7 @@ export default function UserEdit() {
           <TabsList className="flex flex-wrap h-auto">
             <TabsTrigger value="perfil">Perfil</TabsTrigger>
             <TabsTrigger value="documentos">Documentos</TabsTrigger>
-            {!isTech && <TabsTrigger value="configuracoes">Configurações</TabsTrigger>}
+            <TabsTrigger value="configuracoes">Configurações</TabsTrigger>
           </TabsList>
           {tab === "perfil" && (
             <p className="text-xs text-muted-foreground">Preenchimento do perfil: {user.profileCompletionPercent ?? 0}%</p>
@@ -68,7 +69,7 @@ export default function UserEdit() {
         </div>
         <TabsContent value="perfil" className="mt-6">{isTech ? <TecnicoProfileTab user={user} onUserUpdated={setUser} topActionsTarget={profileActions} /> : <OficinaProfileTab user={user} onUserUpdated={setUser} topActionsTarget={profileActions} />}</TabsContent>
         <TabsContent value="documentos" className="mt-6">{isTech ? <TecnicoDocumentsTab userId={user.id} /> : <OficinaDocumentsTab userId={user.id} />}</TabsContent>
-        {!isTech && <TabsContent value="configuracoes" className="mt-6"><OficinaSettingsTab userId={user.id} /></TabsContent>}
+        <TabsContent value="configuracoes" className="mt-6 space-y-4"><InspectionSettings key={user.id} userId={user.id} />{!isTech && <OficinaSettingsTab userId={user.id} />}</TabsContent>
       </Tabs>
     </div>
   </AppLayout>;

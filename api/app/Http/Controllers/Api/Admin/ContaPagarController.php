@@ -26,6 +26,9 @@ class ContaPagarController extends Controller
             ->when($request->input('tecnico_id'), function ($query, $tecnicoId) {
                 $query->where('tecnico_id', $tecnicoId);
             })
+            ->when($request->boolean('somente_faturas'), fn ($query) => $query->where(function ($invoice) {
+                $invoice->where('numero_fatura', '<>', '')->orWhere('fatura', '<>', '')->orWhere('fatura_nome', '<>', '');
+            }))
             ->when($request->filled('numero_fatura'), function ($query) use ($request) {
                 $query->whereRaw('LOWER(numero_fatura) LIKE ?', ['%'.mb_strtolower((string) $request->input('numero_fatura')).'%']);
             })

@@ -2,7 +2,7 @@ import { ColumnFilter } from "@/components/ui/column-filter";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { Plus } from "lucide-react";
+import { Menu, Plus } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,8 @@ type TypeFilter = "all" | "PERITO" | UserType;
 type StatusFilter = "all" | UserStatus;
 
 const PER_PAGE = 20;
+const userFilters = { nickname: "apelido", cpf: "cpf", completion: "cadastro", phone: "telefone", email: "email" } as const;
+const stickyMenu = "sticky right-0 z-10 border-l bg-card text-right";
 
 export default function UsersList() {
   const navigate = useNavigate();
@@ -27,6 +29,7 @@ export default function UsersList() {
   const [status, setStatus] = useState<StatusFilter>("all");
   const [country, setCountry] = useState<string>("all");
   const [city, setCity] = useState("");
+  const [fields, setFields] = useState<Partial<Record<keyof typeof userFilters, string>>>({});
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const [inspectors, setInspectors] = useState<{ id: number; nome: string }[]>([]);
@@ -50,13 +53,14 @@ export default function UsersList() {
         }
         const [response, matchingInspectors] = await Promise.all([userService.list({
           page,
+          ...Object.fromEntries(Object.entries(fields).map(([key, value]) => [userFilters[key as keyof typeof userFilters], value || undefined])),
           per_page: PER_PAGE,
           perfil: type === "all" ? undefined : type,
           status: status === "all" ? undefined : status,
           pais: country === "all" ? undefined : country,
           cidade: city.trim() || undefined,
           busca: query.trim() || undefined,
-        }), type === "all" && status === "all" && country === "all" && !city.trim()
+        }), type === "all" && status === "all" && country === "all" && !city.trim() && !Object.values(fields).some(Boolean)
           ? userService.listInspectors(query.trim()) : Promise.resolve([])]);
         if (cancelled) return;
         setUsers(response.data);
@@ -74,7 +78,7 @@ export default function UsersList() {
     return () => {
       cancelled = true;
     };
-  }, [page, type, status, country, city, query]);
+  }, [page, type, status, country, city, query, fields]);
 
   function filter(label: string, value: string, update: (value: string) => void, options?: [string, string][]) {
     return <ColumnFilter label={label} active={Boolean(value && value !== "all")} onApply={data => {
@@ -83,7 +87,7 @@ export default function UsersList() {
     }}>{options ? <select name="filter" aria-label={label} defaultValue={value} className="w-full rounded border bg-background p-2">
       <option value="all">Todos</option>
       {options.map(([id, title]) => <option key={id} value={id}>{title}</option>)}
-    </select> : <Input name="filter" aria-label={label} defaultValue={value} />}</ColumnFilter>;
+    </select> : <Input name="filter" aria-label={label} defaultValue={value} type={label === USER_COLUMNS.completion ? "number" : "text"} min={0} max={100} />}</ColumnFilter>;
   }
 
   return (
@@ -93,6 +97,7 @@ export default function UsersList() {
           value={type}
           onValueChange={(v) => {
             setType(v as TypeFilter);
+            setFields({});
             setPage(1);
           }}
         >
@@ -111,22 +116,25 @@ export default function UsersList() {
         <Table className="min-w-max">
           <TableHeader>
             <TableRow>
-              {columns.map((column) => <TableHead key={column}>{column === "city" ? filter("Cidade", city, setCity) : column === "country" ? filter("País", country, setCountry, COMMON_COUNTRIES.map(c => [c, c])) : column === "status" ? filter("Status", status, value => setStatus(value as StatusFilter), [["ativo", "Ativos"], ["desativado", "Suspensos"]]) : column === "name" || column === "client" ? filter(USER_COLUMNS[column], query, setQuery) : USER_COLUMNS[column]}</TableHead>)}
+              {columns.map((column) => <TableHead key={column}>{column === "city" ? filter("Cidade", city, setCity) : column === "country" ? filter("País", country, setCountry, COMMON_COUNTRIES.map(c => [c, c])) : column === "status" ? filter("Status", status, value => setStatus(value as StatusFilter), [["ativo", "Ativos"], ["desativado", "Suspensos"]]) : column === "name" || column === "client" ? filter(USER_COLUMNS[column], query, setQuery) : type !== "PERITO" && column in userFilters ? filter(USER_COLUMNS[column], fields[column as keyof typeof userFilters] ?? "", value => setFields(current => ({ ...current, [column]: value }))) : USER_COLUMNS[column]}</TableHead>)}
+              <TableHead className={stickyMenu}>Menu</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {loading ? (
-              <TableRow><TableCell colSpan={columns.length} className="text-center py-10"><Spinner className="w-6 h-6 mx-auto" /></TableCell></TableRow>
+              <TableRow><TableCell colSpan={columns.length + 1} className="text-center py-10"><Spinner className="w-6 h-6 mx-auto" /></TableCell></TableRow>
             ) : users.length === 0 && inspectors.length === 0 ? (
-              <TableRow><TableCell colSpan={columns.length} className="text-center py-10 text-muted-foreground">Nenhum usuário encontrado.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={columns.length + 1} className="text-center py-10 text-muted-foreground">Nenhum usuário encontrado.</TableCell></TableRow>
             ) : (
               <> {users.map((u) => (
                 <TableRow key={u.id} onClick={() => navigate(`/usuarios/${u.id}`)} className="cursor-pointer hover:bg-accent/50">
                   {columns.map((column) => <TableCell key={column}>{renderUserColumn(u, column)}</TableCell>)}
+                  <TableCell className={stickyMenu}><Button size="icon" variant="ghost" aria-label={`Abrir usuário ${u.name}`} onClick={event => { event.stopPropagation(); navigate(`/usuarios/${u.id}`); }}><Menu className="size-4" /></Button></TableCell>
                 </TableRow>
               ))}
                 {(type === "PERITO" || page === 1) && inspectors.map(inspector => <TableRow key={`inspector-${inspector.id}`}>
                   {columns.map((column) => <TableCell key={column}>{column === "id" ? `#${inspector.id}` : column === "name" ? <>{inspector.nome} <Badge variant="outline">Perito</Badge></> : "—"}</TableCell>)}
+                  <TableCell className={stickyMenu}>—</TableCell>
                 </TableRow>)}
               </>
             )}

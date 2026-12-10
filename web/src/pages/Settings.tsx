@@ -1,3 +1,4 @@
+import { InspectionSettings } from "./pericias/InspectionSettings";
 import { toast } from "sonner";
 import { FINANCE_COLUMNS, PAYABLE_COLUMNS, PERICIA_COLUMNS, getTableColumns } from "@/constants/tablePreferences";
 import { GripVertical } from "lucide-react";
@@ -169,7 +170,7 @@ export default function Settings() {
           <TableDisplaySettings storageKey={USER_COLUMN_STORAGE.OFICINA} labels={USER_COLUMN_SETS.OFICINA} title="Tela Principal CLIENTE" />
           <TableDisplaySettings storageKey={USER_COLUMN_STORAGE.PERITO} labels={USER_COLUMN_SETS.PERITO} title="Tela Principal PERÍTO" />
         </div>}
-        {activeSection === "pericias" && <TableDisplaySettings key="pericias" storageKey="binotto-pericia-columns" labels={PERICIA_COLUMNS} />}
+        {activeSection === "pericias" && <div className="space-y-5"><InspectionSettings /><TableDisplaySettings storageKey="binotto-pericia-columns" labels={PERICIA_COLUMNS} /></div>}
         {activeSection === "historico" && <AdminHistory />}
         {activeSection === "servico" && (
           <div className="space-y-3">

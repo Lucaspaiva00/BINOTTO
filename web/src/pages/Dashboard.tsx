@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CalendarDays, CalendarRange, TrendingUp, Wallet } from "lucide-react";
+import { CalendarDays, CalendarRange, Wallet } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { api } from "@/services/api/client";
 import { receivableService } from "@/services/receivableService";
@@ -53,7 +53,6 @@ export default function Dashboard() {
     const weekStart = new Date(today);
     weekStart.setDate(today.getDate() - ((today.getDay() + 6) % 7));
     const monthlyTotals = Array<number>(12).fill(0);
-    const yearTotals = new Map<number, number>();
     let month = 0;
     let week = 0;
     for (const item of entries) {
@@ -64,23 +63,19 @@ export default function Dashboard() {
       if (Number.isNaN(issued.getTime()) || issued > today) continue;
       const amount = Number(item.serviceAmount) || 0;
       const y = issued.getFullYear();
-      yearTotals.set(y, (yearTotals.get(y) || 0) + amount);
       if (y === now.getFullYear()) {
         monthlyTotals[issued.getMonth()] += amount;
         if (issued.getMonth() === now.getMonth()) month += amount;
       }
       if (issued >= weekStart) week += amount;
     }
-    return { month, week, yearTotals, monthlyTotals };
+    return { month, week, monthlyTotals };
   }, [entries]);
 
-  const years = [year - 2, year - 1, year];
-  const values = years.map(y => y === billing?.year ? billing.billedAmount : (stats.yearTotals.get(y) ?? 0));
-  const maxValue = Math.max(...values, 1);
   return (
     <AppLayout title="Dashboard" subtitle="Faturamento real da plataforma">
       {error && <p role="alert" className="mb-4 text-sm text-destructive">Não foi possível consultar o faturamento. Nenhum valor estimado foi exibido.</p>}
-      {incomplete && <p role="alert" className="mb-4 text-sm text-amber-600">Existem lançamentos adicionais. Os valores semanal, mensal e os anos anteriores podem estar incompletos.</p>}
+      {incomplete && <p role="alert" className="mb-4 text-sm text-amber-600">Existem lançamentos adicionais. Os valores semanal e mensal podem estar incompletos.</p>}
       <div className="grid gap-5 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
       <div className="w-full space-y-4 rounded-2xl border border-border bg-card p-5">
         {[
@@ -115,21 +110,6 @@ export default function Dashboard() {
         </div>
       </section>
       </div>
-      <section className="mt-5 rounded-2xl border border-border bg-card p-5">
-        <h2 className="flex items-center gap-2 font-semibold"><TrendingUp className="h-5 w-5" /> Comparativo de faturamento anual</h2>
-        <p className="mt-1 text-xs text-muted-foreground">Faturas emitidas, enviadas ou pagas, por data de emissão. Ano atual: total oficial da API.</p>
-        <div className="mt-6 grid grid-cols-3 gap-4 items-end">
-          {years.map((y, i) => (
-            <div key={y} className="flex flex-col items-center gap-2 min-w-0">
-              <span className="text-xs font-medium text-center break-words">{loading || error ? "—" : formatCurrency(values[i])}</span>
-              <div className="w-full max-w-32 h-44 flex items-end rounded-lg bg-muted/40 overflow-hidden">
-                <div className="w-full rounded-t-lg bg-[hsl(var(--app-accent))]" style={{ height: loading || error ? "0%" : `${Math.max(0, values[i] / maxValue * 100)}%` }} />
-              </div>
-              <span className="text-sm font-semibold">{y}</span>
-            </div>
-          ))}
-        </div>
-      </section>
     </AppLayout>
   );
 }

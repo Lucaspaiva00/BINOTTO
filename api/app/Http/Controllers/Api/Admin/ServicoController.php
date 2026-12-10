@@ -32,6 +32,7 @@ class ServicoController extends Controller
 
     public function index(Request $request)
     {
+        $ordem = $request->validate(['ordem_data' => 'nullable|in:asc,desc'])['ordem_data'] ?? 'desc';
         $preco = $request->validate([
             'preco_minimo' => ['sometimes', 'numeric', 'min:0'],
             'preco_maximo' => ['sometimes', 'numeric', 'min:0', ...($request->filled('preco_minimo') ? ['gte:preco_minimo'] : [])],
@@ -89,6 +90,19 @@ class ServicoController extends Controller
                 });
             });
 
+        foreach (['marca', 'modelo'] as $field) {
+            if ($request->filled($field)) {
+                $term = '%'.mb_strtolower(trim((string) $request->input($field))).'%';
+                $query->whereHas('primeiroVeiculo', fn ($vehicle) => $vehicle->where(function ($match) use ($field, $term) {
+                    $match->whereRaw("LOWER($field) LIKE ?", [$term])
+                        ->orWhere(fn ($legacy) => $legacy->whereNull($field)->whereRaw('LOWER(marca_modelo) LIKE ?', [$term]));
+                }));
+            }
+        }
+        if ($request->filled('observacoes')) {
+            $query->whereRaw('LOWER(observacoes) LIKE ?', ['%'.mb_strtolower((string) $request->input('observacoes')).'%']);
+        }
+
         foreach (['placa', 'chassi'] as $field) {
             if (! $request->filled($field)) continue;
             $term = '%'.strtoupper(preg_replace('/\s+/u', '', (string) $request->input($field)) ?? '').'%';
@@ -96,27 +110,48 @@ class ServicoController extends Controller
                 $vehicle->whereRaw("REPLACE(UPPER($field), ' ', '') LIKE ?", [$term]));
         }
 
+        $financialFilters = $request->validate([
+            'preco_tecnico' => 'sometimes|required|numeric',
+            'desmontagem' => 'sometimes|required|numeric',
+            'percentual_tecnico' => 'sometimes|required|numeric',
+            'comissao' => 'sometimes|required|numeric',
+        ]);
         $billedTotals = [];
         $matchingIds = [];
-        foreach ((clone $query)->select('id', 'moeda', 'valor_total', 'precos_detalhados')->lazyById() as $servico) {
+        foreach ((clone $query)->select('id', 'moeda', 'valor_total', 'precos_detalhados', 'preco_tecnico', 'percentual_tecnico')->lazyById() as $servico) {
             $calculados = ServicoPrecos::calcularSeguro($servico->precos_detalhados ?? []);
             $total = round(($calculados['carro']['oficina'] ?? (float) $servico->valor_total)
                 + ($calculados['desmontagem']['oficina'] ?? 0), 2);
             if ($preco && ($total < ($preco['preco_minimo'] ?? 0) || $total > ($preco['preco_maximo'] ?? INF))) {
                 continue;
             }
-            if ($preco) {
+            if ($financialFilters) {
+                $technician = $calculados['carro']['tecnico'] ?? $servico->preco_tecnico;
+                $amounts = [
+                    'preco_tecnico' => $technician,
+                    'desmontagem' => $calculados['desmontagem']['oficina'] ?? null,
+                    'percentual_tecnico' => $servico->percentual_tecnico,
+                    'comissao' => $total - ($technician ?? 0) - ($calculados['desmontagem']['tecnico'] ?? 0),
+                ];
+                foreach ($financialFilters as $field => $amount) {
+                    if ($amounts[$field] === null || round((float) $amounts[$field], 2) !== round((float) $amount, 2)) {
+                        continue 2;
+                    }
+                }
+            }
+            if ($preco || $financialFilters) {
                 $matchingIds[] = $servico->id;
             }
             $currency = $servico->moeda ?: 'EUR';
             $billedTotals[$currency] = ($billedTotals[$currency] ?? 0) + (int) round($total * 100);
         }
-        if ($preco) {
+        if ($preco || $financialFilters) {
             $query->whereIntegerInRaw('id', $matchingIds);
         }
 
         $servicos = $query->with(['oficina', 'tecnico', 'primeiroVeiculo', 'criadoPor.oficina', 'criadoPor.tecnico'])
-            ->orderByDesc('created_at')
+            ->orderByRaw('COALESCE(data_servico, data_inicio, created_at) '.$ordem)
+            ->orderBy('id', $ordem)
             ->paginate($request->integer('per_page', 20));
 
         return ServicoResource::collection($servicos)->additional([

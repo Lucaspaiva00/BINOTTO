@@ -61,7 +61,10 @@ function formFromService(service: Service): ServiceAdminFormState {
 export default function ServicoDetail() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
-  const openForEdit = useLocation().state?.edit === true;
+  const location = useLocation();
+  const financeView = location.pathname.startsWith("/financeiro/");
+  const backPath = financeView ? (location.state?.fromInvoices ? "/faturas" : "/financeiro") : "/servicos";
+  const openForEdit = location.state?.edit === true;
   const [service, setService] = useState<Service | null>(null);
   const [form, setForm] = useState<ServiceAdminFormState | null>(null);
   const [loading, setLoading] = useState(true);
@@ -204,7 +207,7 @@ export default function ServicoDetail() {
       const completed = await persist(finalize);
       if (!completed) return;
       toast.success(finalize ? "Serviço finalizado e enviado ao Financeiro." : "Serviço atualizado.");
-      navigate("/servicos");
+      navigate(backPath);
     } catch (error) {
       toast.error(getApiErrorMessage(error));
     } finally {
@@ -239,7 +242,7 @@ export default function ServicoDetail() {
     if (saving || actionBusy) return;
     if (status === "cancelado" && !confirmed) { setConfirmation("cancel"); return; }
     setActionBusy(true);
-    try { const saved = await persist(false, status); if (!saved) return; setEditingFinalized(false); toast.success(status === "cancelado" ? "Serviço cancelado." : "Serviço em execução."); if (status === "cancelado") navigate("/servicos"); }
+    try { const saved = await persist(false, status); if (!saved) return; setEditingFinalized(false); toast.success(status === "cancelado" ? "Serviço cancelado." : "Serviço em execução."); if (status === "cancelado") navigate(backPath); }
     catch (e) { toast.error(getApiErrorMessage(e)); } finally { setActionBusy(false); }
   }
 
@@ -281,7 +284,7 @@ export default function ServicoDetail() {
   }
 
   if (loading) return <AppLayout title="Serviço"><div className="flex justify-center py-16"><Spinner className="w-8 h-8" /></div></AppLayout>;
-  if (notFound || !service || !form) return <AppLayout title="Serviço" subtitle="Não encontrado"><Button variant="outline" onClick={() => navigate("/servicos")}><ArrowLeft className="w-4 h-4 mr-1" />Voltar</Button></AppLayout>;
+  if (notFound || !service || !form) return <AppLayout title="Serviço" subtitle="Não encontrado"><Button variant="outline" onClick={() => navigate(backPath)}><ArrowLeft className="w-4 h-4 mr-1" />Voltar</Button></AppLayout>;
 
   return (
     <AppLayout title={`Serviço ${service.id}`} subtitle={[service.workshop, service.workshopCity, service.workshopCountry].filter(Boolean).join(" · ")}>
@@ -300,7 +303,7 @@ export default function ServicoDetail() {
         </AlertDialogContent>
       </AlertDialog>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <Button variant="outline" onClick={() => { if (confirmDiscard()) navigate("/servicos"); }}><ArrowLeft className="w-4 h-4 mr-1" />Voltar</Button>
+        <Button variant="outline" onClick={() => { if (confirmDiscard()) navigate(backPath); }}><ArrowLeft className="w-4 h-4 mr-1" />Voltar</Button>
         <div className="flex items-center gap-2">
           <Button variant="outline" onClick={pdfPending}><FileText className="mr-2 size-4" />Gerar PDF</Button>
           {lockedByStatus && !editingFinalized
@@ -309,7 +312,7 @@ export default function ServicoDetail() {
         </div>
       </div>
 
-      <ServiceAdminForm value={form} onChange={change} workshops={workshops} technicians={technicians} partsState={partsState} errors={errors} fixedInvoice key={id} referenceParts={referenceParts} disabled={saving || actionBusy || !editingEnabled}
+      <ServiceAdminForm value={form} onChange={change} workshops={workshops} technicians={technicians} partsState={partsState} errors={errors} pricingFirst={financeView} fixedInvoice key={id} referenceParts={referenceParts} disabled={saving || actionBusy || !editingEnabled}
         onPartSelect={editingEnabled ? (partId => {setSelectedPartId(partId);setEditingPart({...partsState[partId],photos:[...partsState[partId].photos]});}) : undefined}
         onPartChange={editingEnabled ? changePart : undefined} onAccept={editingEnabled ? (() => void adminAction("accept")) : undefined} onRefuse={editingEnabled ? (() => void adminAction("refuse")) : undefined}
         canAccept={editingEnabled && ["aguardando", "em_breve", "aguardando_aprovacao"].includes(form.status)} canRefuse={editingEnabled && ["aguardando", "em_breve", "aguardando_aprovacao"].includes(form.status)} actionBusy={actionBusy} statusOptions={statusOptions} partEditor={selectedPartId && <ServicePartDialog key={selectedPartId} partId={selectedPartId} value={editingPart} onClose={() => {setSelectedPartId(null);setEditingPart(null);}}
@@ -342,17 +345,17 @@ export default function ServicoDetail() {
         {!lockedByStatus && form.status === "aceito" && <Button disabled={saving || actionBusy} onClick={() => void transition("em_execucao")}>Iniciar serviço</Button>}
         {!lockedByStatus && <Button variant="destructive" disabled={saving || actionBusy} onClick={() => void transition("cancelado")}>Cancelar serviço</Button>}
       </div>}
-      {service.status === "finalizado" && !editingFinalized && (
-        <div className="mt-6 flex justify-end border-t pt-4">
-          <Button disabled={actionBusy || saving} onClick={() => void confirmService()}>
-            <CheckCircle2 className="mr-2 h-4 w-4" />{actionBusy ? "Confirmando..." : "Confirmar"}
-          </Button>
-        </div>
-      )}
       {typeof confirmedBy === "string" && confirmedBy && (
         <p className="mt-4 text-sm font-medium">Confirmado por {confirmedBy}</p>
       )}
-      <div className="mt-4 flex justify-end"><Button variant="outline" onClick={pdfPending}><FileText className="mr-2 size-4" />Gerar PDF</Button></div>
+      <div className="mt-4 flex justify-end gap-2">
+        <Button variant="outline" onClick={pdfPending}><FileText className="mr-2 size-4" />Gerar PDF</Button>
+        {service.status === "finalizado" && !editingFinalized && (
+          <Button disabled={actionBusy || saving} onClick={() => void confirmService()}>
+            <CheckCircle2 className="mr-2 h-4 w-4" />{actionBusy ? "Confirmando..." : "Confirmar"}
+          </Button>
+        )}
+      </div>
     </AppLayout>
   );
 }

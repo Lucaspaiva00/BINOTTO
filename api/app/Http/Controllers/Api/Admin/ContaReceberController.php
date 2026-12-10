@@ -34,6 +34,9 @@ class ContaReceberController extends Controller
             ->when(is_numeric($request->input('iva')), fn ($query) => $query->where('iva', (float) $request->input('iva')))
             ->when($request->filled('contabilidade'), fn ($query) =>
                 $query->whereRaw('LOWER(contabilidade) LIKE ?', ['%'.mb_strtolower($request->contabilidade).'%']))
+            ->when($request->boolean('somente_faturas'), fn ($query) => $query->where(function ($invoice) {
+                $invoice->where('numero_fatura', '<>', '')->orWhere('fatura', '<>', '')->orWhere('fatura_nome', '<>', '');
+            }))
             ->when($request->filled('numero_fatura'), fn ($query) =>
                 $query->whereRaw('LOWER(numero_fatura) LIKE ?', ['%'.mb_strtolower($request->numero_fatura).'%']))
             ->when($request->filled('fatura'), fn ($query) => $query->where(function ($invoice) use ($request) {

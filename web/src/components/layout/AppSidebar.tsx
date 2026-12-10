@@ -1,5 +1,5 @@
 import { NavLink, useNavigate } from "react-router-dom";
-import { LayoutDashboard, Users, Wallet, ClipboardList, ShieldCheck, LogOut, X, ScanSearch, Settings } from "lucide-react";
+import { LayoutDashboard, Users, Wallet, ReceiptText, ClipboardList, ShieldCheck, LogOut, X, ScanSearch, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -17,6 +17,7 @@ export function AppSidebar({ open, onClose }: AppSidebarProps) {
     { to: "/servicos", label: labels.services, icon: ClipboardList },
     { to: "/pericias", label: labels.inspections, icon: ScanSearch },
     { to: "/financeiro", label: labels.finance, icon: Wallet },
+    { to: "/faturas", label: "Faturas", icon: ReceiptText },
     { to: "/administradores", label: labels.admins, icon: ShieldCheck },
     { to: "/configuracoes", label: labels.settings, icon: Settings },
   ];
