@@ -1,3 +1,4 @@
+import { PayableDeleteAction } from "./PayableDeleteAction";
 import { useNavigate } from "react-router-dom";
 import { PAYABLE_COLUMNS, getTableColumns } from "@/constants/tablePreferences";
 import { ColumnFilter } from "@/components/ui/column-filter";
@@ -6,7 +7,7 @@ import { InvoiceAttachment } from "./InvoiceAttachment";
 import { FinanceRecordDetails } from "./FinanceRecordDetails";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Plus, Trash2, Users } from "lucide-react";
+import { Plus, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DateInput } from "@/components/ui/date-input";
@@ -17,17 +18,6 @@ import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import { payableService } from "@/services/payableService";
 import { userService } from "@/services/userService";
 import type { Payable, FinanceOrigin, FinanceStatus } from "@/types/finance";
@@ -197,16 +187,6 @@ export function Payables({ invoicesOnly = false }: { invoicesOnly?: boolean } = 
     }
   }
 
-  async function remove(id: number, deleteService = false) {
-    try {
-      const { message } = await payableService.remove(id, deleteService);
-      toast.success(message);
-      setReloadToken((n) => n + 1);
-    } catch (error) {
-      toast.error(getApiErrorMessage(error));
-    }
-  }
-
   function filterColumn(label: string, keys: string[], children: ReactNode, triggerContent?: ReactNode) {
     return <ColumnFilter label={label} triggerContent={triggerContent} active={keys.some(key => Boolean(filters[key]))} onApply={data => {
       const next = { ...filters };
@@ -272,29 +252,28 @@ export function Payables({ invoicesOnly = false }: { invoicesOnly?: boolean } = 
             <TableRow>
               <TableHead>Selecionar</TableHead>
               {columns.map(id => <TableHead key={id}>{headers[id]}</TableHead>)}
-              <TableHead className="sticky right-36 min-w-24 border-l bg-card px-2">{filterColumn("Fatura", ["fatura"], <Input name="fatura" aria-label="Fatura" defaultValue={filters.fatura} />)}</TableHead>
-              <TableHead className="sticky right-10 min-w-26 border-l bg-card px-2">{filterColumn("Pagar", ["status"], <select name="status" aria-label="Status" defaultValue={filters.status ?? ""} className="w-full rounded border bg-background p-2">
+              <TableHead className="sticky right-26 min-w-24 border-l bg-card px-2">{filterColumn("Fatura", ["fatura"], <Input name="fatura" aria-label="Fatura" defaultValue={filters.fatura} />)}</TableHead>
+              <TableHead className="sticky right-0 min-w-26 border-l bg-card px-2">{filterColumn("Pagar", ["status"], <select name="status" aria-label="Status" defaultValue={filters.status ?? ""} className="w-full rounded border bg-background p-2">
                 <option value="">Todos</option><option value="pendente">Pendente</option><option value="confirmado">Confirmado</option><option value="em_aberto">Em aberto</option><option value="pago">Pago</option><option value="vencido">Vencido</option><option value="cancelado">Cancelado</option>
               </select>, <span title="Pagar" role="img" aria-label="Pagar"><Users className="mx-auto size-5" /></span>)}</TableHead>
-              <TableHead className="text-right sticky right-0 w-10 min-w-10 bg-card z-10 border-l border-border px-0">Ações</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={columns.length + 4} className="text-center py-10">
+                <TableCell colSpan={columns.length + 3} className="text-center py-10">
                   <Spinner className="w-6 h-6 mx-auto" />
                 </TableCell>
               </TableRow>
             ) : items.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={columns.length + 4} className="text-center py-10 text-muted-foreground">
+                <TableCell colSpan={columns.length + 3} className="text-center py-10 text-muted-foreground">
                   Nenhum lançamento.
                 </TableCell>
               </TableRow>
             ) : (
               items.map((p) => (
-                <TableRow key={p.id} onClick={(e) => { if (!(e.target as HTMLElement).closest("button, a")) { if (p.serviceId) navigate(`/financeiro/servicos/${p.serviceId}`, { state: { fromInvoices: invoicesOnly } }); else setViewing(p); } }} className="cursor-pointer hover:bg-accent/50">
+                <TableRow key={p.id} onClick={(e) => { if (!(e.target as HTMLElement).closest("button, a")) { if (p.serviceId) navigate(`/financeiro/servicos/${p.serviceId}`, { state: { fromInvoices: invoicesOnly, payableId: p.id } }); else setViewing(p); } }} className="cursor-pointer hover:bg-accent/50">
                   <TableCell onClick={(event) => event.stopPropagation()}>
                     <input type="checkbox" aria-label={`Selecionar lançamento ${p.id}`}
                       checked={selectedIds.includes(p.id)} onChange={(event) => {
@@ -315,37 +294,11 @@ export function Payables({ invoicesOnly = false }: { invoicesOnly?: boolean } = 
                     }[id] || "—";
                     return <TableCell key={id} className={id === "value" || id === "vat" ? "text-right tabular-nums" : ""}><span className="block max-w-40 truncate" title={value}>{value}</span></TableCell>;
                   })}
-                  <TableCell className="sticky right-36 min-w-24 border-l bg-card px-2">
+                  <TableCell className="sticky right-26 min-w-24 border-l bg-card px-2">
                     <span className="block max-w-20 truncate" title={p.invoiceNumber ?? undefined}>{p.invoiceNumber || (p.invoice ? "Cadastrada" : "—")}</span>
                     <InvoiceAttachment kind="pagar" id={p.id} attached={p.invoiceAttachment} />
                   </TableCell>
-                  <TableCell className="sticky right-10 min-w-26 border-l bg-card px-2"><StatusBadge status={p.status} /></TableCell>
-                  <TableCell className="text-right sticky right-0 w-10 min-w-10 bg-card z-10 border-l border-border px-0">
-                    <div className="flex gap-1 justify-end">
-
-                      <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                          <Button size="sm" variant="ghost" aria-label="Excluir lançamento" onClick={(e) => e.stopPropagation()}>
-                            <Trash2 className="w-4 h-4 text-destructive" />
-                          </Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                          <AlertDialogHeader>
-                            <AlertDialogTitle>Excluir lançamento?</AlertDialogTitle>
-                            <AlertDialogDescription>
-                              Escolha o que deseja excluir. A exclusão é definitiva. O serviço só pode ser excluído se não houver outras movimentações financeiras ou perícias vinculadas.
-                            </AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                            <AlertDialogAction onClick={(e) => { e.stopPropagation(); void remove(p.id); }}>Excluir lançamento</AlertDialogAction>
-                            {p.serviceId && <AlertDialogAction className="bg-destructive text-destructive-foreground"
-                              onClick={(e) => { e.stopPropagation(); void remove(p.id, true); }}>Excluir lançamento e serviço</AlertDialogAction>}
-                          </AlertDialogFooter>
-                        </AlertDialogContent>
-                      </AlertDialog>
-                    </div>
-                  </TableCell>
+                  <TableCell className="sticky right-0 min-w-26 border-l bg-card px-2"><StatusBadge status={p.status} /></TableCell>
                 </TableRow>
               ))
             )}
@@ -374,6 +327,7 @@ export function Payables({ invoicesOnly = false }: { invoicesOnly?: boolean } = 
       </div>
 
       <FinanceRecordDetails kind="pagar" record={viewing} workshops={workshops} technicians={technicians}
+        actions={viewing && <PayableDeleteAction id={viewing.id} onRemoved={() => { setViewing(null); setReloadToken((value) => value + 1); }} />}
         onClose={() => setViewing(null)} onEdit={() => { if (viewing) { openEdit(viewing); setViewing(null); } }} />
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>

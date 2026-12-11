@@ -62,11 +62,15 @@ class UsuarioController extends Controller
     {
         $search = trim((string) $request->input('busca', ''));
         $peritos = DB::table('peritos')
-            ->select('id', 'nome')
+            ->select('id', 'nome', 'perfil')
             ->when($request->filled('id'), fn ($query) => $query->where('id', (int) $request->input('id')))
             ->when($search !== '', fn ($query) => $query->whereRaw('LOWER(nome) LIKE ?', ['%'.mb_strtolower($search).'%']))
             ->orderBy('nome')
-            ->get();
+            ->get()
+            ->map(function ($perito) {
+                $perito->perfil = json_decode($perito->perfil ?? '{}', true);
+                return $perito;
+            });
 
         return response()->json(['data' => $peritos]);
     }
@@ -84,6 +88,26 @@ class UsuarioController extends Controller
         $perito = DB::table('peritos')->where('nome_normalizado', $normalized)->first(['id', 'nome']);
 
         return response()->json(['data' => $perito]);
+    }
+
+    public function updatePerito(Request $request, int $id)
+    {
+        abort_unless(DB::table('peritos')->where('id', $id)->exists(), 404);
+        $perfil = $request->validate([
+            'apelido' => 'nullable|string|max:160',
+            'cidade' => 'nullable|string|max:160',
+            'pais' => 'nullable|string|max:80',
+            'status' => 'nullable|in:ativo,desativado',
+            'cpf' => 'nullable|string|max:40',
+            'telefone' => 'nullable|string|max:40',
+            'email' => 'nullable|email|max:255',
+            'nome_empresa' => 'nullable|string|max:255',
+            'razao_social' => 'nullable|string|max:255',
+            'cnpj' => 'nullable|string|max:40',
+        ]);
+        DB::table('peritos')->where('id', $id)->update(['perfil' => json_encode($perfil, JSON_THROW_ON_ERROR)]);
+
+        return response()->noContent();
     }
 
     public function index(Request $request)

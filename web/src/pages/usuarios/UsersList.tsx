@@ -1,3 +1,4 @@
+import { InspectorProfileDialog, inspectorFields } from "./components/InspectorProfileDialog";
 import { ColumnFilter } from "@/components/ui/column-filter";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -10,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { userService } from "@/services/userService";
+import { userService, type Inspector, type InspectorProfile } from "@/services/userService";
 import { getApiErrorMessage } from "@/utils/getApiErrorMessage";
 import { COMMON_COUNTRIES } from "@/constants/countries";
 import type { AppUser, UserType, UserStatus } from "@/types/user";
@@ -32,7 +33,9 @@ export default function UsersList() {
   const [fields, setFields] = useState<Partial<Record<keyof typeof userFilters, string>>>({});
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
-  const [inspectors, setInspectors] = useState<{ id: number; nome: string }[]>([]);
+  const [inspectors, setInspectors] = useState<Inspector[]>([]);
+  const [editingInspector, setEditingInspector] = useState<Inspector | null>(null);
+  const [inspectorReload, reloadInspectors] = useState(0);
   const [users, setUsers] = useState<AppUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [lastPage, setLastPage] = useState(1);
@@ -47,7 +50,14 @@ export default function UsersList() {
       setLoading(true);
       try {
         if (type === "PERITO") {
-          const data = await userService.listInspectors(query.trim(), fields.id);
+          const records = await userService.listInspectors(query.trim(), fields.id?.replace(/^#/, ""));
+          const data = records.filter((record) =>
+            (!city || matches(inspectorValue(record, "city"), city)) &&
+            (!country || country === "all" || matches(inspectorValue(record, "country"), country)) &&
+            (status === "all" || record.perfil?.status === status) &&
+            Object.entries(fields).every(([key, value]) => !value || key === "id" ||
+              (key === "completion" ? inspectorValue(record, "completion") === Number(value) : matches(inspectorValue(record, key as UserColumn), value))),
+          );
           if (!cancelled) { setInspectors(data); setUsers([]); setTotal(data.length); setLastPage(1); }
           return;
         }
@@ -78,7 +88,7 @@ export default function UsersList() {
     return () => {
       cancelled = true;
     };
-  }, [page, type, status, country, city, query, fields]);
+  }, [page, type, status, country, city, query, fields, inspectorReload]);
 
   function filter(label: string, value: string, update: (value: string) => void, options?: [string, string][]) {
     return <ColumnFilter label={label} active={Boolean(value && value !== "all")} onApply={data => {
@@ -87,7 +97,7 @@ export default function UsersList() {
     }}>{options ? <select name="filter" aria-label={label} defaultValue={value} className="w-full rounded border bg-background p-2">
       <option value="all">Todos</option>
       {options.map(([id, title]) => <option key={id} value={id}>{title}</option>)}
-    </select> : <Input name="filter" aria-label={label} defaultValue={value} type={label === USER_COLUMNS.completion ? "number" : "text"} min={0} max={100} />}</ColumnFilter>;
+    </select> : <Input name="filter" aria-label={label} defaultValue={value === "all" ? "" : value} type={label === USER_COLUMNS.completion ? "number" : "text"} min={0} max={100} />}</ColumnFilter>;
   }
 
   return (
@@ -120,7 +130,7 @@ export default function UsersList() {
         <Table className="min-w-max">
           <TableHeader>
             <TableRow>
-              {columns.map((column) => <TableHead key={column}>{type === "PERITO" && column !== "id" && column !== "name" ? USER_COLUMNS[column] : column === "city" ? filter("Cidade", city, setCity) : column === "country" ? filter("País", country, setCountry, COMMON_COUNTRIES.map(c => [c, c])) : column === "status" ? filter("Status", status, value => setStatus(value as StatusFilter), [["ativo", "Ativos"], ["desativado", "Suspensos"]]) : column === "name" || column === "client" ? filter(USER_COLUMNS[column], query, setQuery) : column in userFilters ? filter(USER_COLUMNS[column], fields[column as keyof typeof userFilters] ?? "", value => setFields(current => ({ ...current, [column]: value }))) : USER_COLUMNS[column]}</TableHead>)}
+              {columns.map((column) => <TableHead key={column}>{column === "city" ? filter("Cidade", city, setCity) : column === "country" ? filter("País", country, setCountry, type === "PERITO" ? undefined : COMMON_COUNTRIES.map(c => [c, c])) : column === "status" ? filter("Status", status, value => setStatus(value as StatusFilter), [["ativo", "Ativos"], ["desativado", "Suspensos"]]) : column === "name" || column === "client" ? filter(USER_COLUMNS[column], query, setQuery) : column in userFilters ? filter(USER_COLUMNS[column], fields[column as keyof typeof userFilters] ?? "", value => setFields(current => ({ ...current, [column]: value }))) : USER_COLUMNS[column]}</TableHead>)}
               <TableHead className={stickyMenu}>Menu</TableHead>
             </TableRow>
           </TableHeader>
@@ -137,8 +147,8 @@ export default function UsersList() {
                 </TableRow>
               ))}
                 {(type === "PERITO" || page === 1) && inspectors.map(inspector => <TableRow key={`inspector-${inspector.id}`}>
-                  {columns.map((column) => <TableCell key={column}>{column === "id" ? `#${inspector.id}` : column === "name" ? <>{inspector.nome} <Badge variant="outline">Perito</Badge></> : "—"}</TableCell>)}
-                  <TableCell className={stickyMenu}>—</TableCell>
+                  {columns.map((column) => <TableCell key={column}>{column === "id" ? `#${inspector.id}` : column === "name" ? <>{inspector.nome} <Badge variant="outline">Perito</Badge></> : column === "completion" ? `${inspectorValue(inspector, column)}%` : inspectorValue(inspector, column) ?? "—"}</TableCell>)}
+                  <TableCell className={stickyMenu}><Button size="icon" variant="ghost" aria-label={`Abrir cadastro de ${inspector.nome}`} onClick={() => setEditingInspector(inspector)}><Menu className="size-4" /></Button></TableCell>
                 </TableRow>)}
               </>
             )}
@@ -155,8 +165,25 @@ export default function UsersList() {
           </div>
         )}
       </div>
+      {editingInspector && <InspectorProfileDialog key={editingInspector.id} inspector={editingInspector}
+        onClose={() => setEditingInspector(null)} onSaved={() => { setEditingInspector(null); reloadInspectors((value) => value + 1); }} />}
     </AppLayout>
   );
+}
+
+function matches(value: string | number | null | undefined, search: string) {
+  return String(value ?? "").toLocaleLowerCase().includes(search.toLocaleLowerCase());
+}
+
+function inspectorValue(inspector: Inspector, column: UserColumn) {
+  const profile = inspector.perfil ?? {};
+  if (column === "status") return profile.status === "ativo" ? "Ativo" : profile.status === "desativado" ? "Suspenso" : null;
+  if (column === "completion") {
+    const fields = [...Object.keys(inspectorFields), "status"] as (keyof InspectorProfile)[];
+    return Math.round(100 * (1 + fields.filter((field) => profile[field]?.trim()).length) / (1 + fields.length));
+  }
+  const key = column === "city" ? "cidade" : column === "country" ? "pais" : userFilters[column as keyof typeof userFilters];
+  return profile[key as keyof InspectorProfile];
 }
 
 function renderUserColumn(user: AppUser, column: UserColumn) {

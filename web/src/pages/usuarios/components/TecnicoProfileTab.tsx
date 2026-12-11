@@ -184,7 +184,7 @@ export default function TecnicoProfileTab({ user, onUserUpdated, topActionsTarge
           </ProfileSection>
         </div>
       </div>
-      {!topActionsTarget && actions()}
+      {actions()}
     </form>
 
     <ProfileSection title="Alterar senha">

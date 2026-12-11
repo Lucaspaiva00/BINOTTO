@@ -12,6 +12,9 @@ import type {
   UserType,
 } from "@/types/user";
 
+export type InspectorProfile = Partial<Record<"apelido" | "cidade" | "pais" | "status" | "cpf" | "telefone" | "email" | "nome_empresa" | "razao_social" | "cnpj", string | null>>;
+export type Inspector = { id: number; nome: string; perfil?: InspectorProfile };
+
 const BASE_URL = "/usuarios";
 
 export const userService = {
@@ -20,14 +23,18 @@ export const userService = {
     return data;
   },
 
-  async listInspectors(busca: string, id?: string): Promise<{ id: number; nome: string }[]> {
-    const { data } = await api.get<{ data: { id: number; nome: string }[] }>(`${BASE_URL}/peritos`, { params: { busca, id } });
+  async listInspectors(busca: string, id?: string): Promise<Inspector[]> {
+    const { data } = await api.get<{ data: Inspector[] }>(`${BASE_URL}/peritos`, { params: { busca, id } });
     return data.data;
   },
 
   async createInspector(nome: string): Promise<{ id: number; nome: string }> {
     const { data } = await api.post<{ data: { id: number; nome: string } }>(`${BASE_URL}/peritos`, { nome });
     return data.data;
+  },
+
+  async updateInspector(id: number, perfil: InspectorProfile): Promise<void> {
+    await api.put(`${BASE_URL}/peritos/${id}`, perfil);
   },
 
   async listForSelection(tipo: UserType): Promise<UserSelectionItem[]> {

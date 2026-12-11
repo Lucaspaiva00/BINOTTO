@@ -1,3 +1,4 @@
+import { PayableDeleteAction } from "../financeiro/tabs/PayableDeleteAction";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -63,6 +64,7 @@ export default function ServicoDetail() {
   const navigate = useNavigate();
   const location = useLocation();
   const financeView = location.pathname.startsWith("/financeiro/");
+  const payableId = financeView && typeof location.state?.payableId === "number" ? location.state.payableId : null;
   const backPath = financeView ? (location.state?.fromInvoices ? "/faturas" : "/financeiro") : "/servicos";
   const openForEdit = location.state?.edit === true;
   const [service, setService] = useState<Service | null>(null);
@@ -305,6 +307,7 @@ export default function ServicoDetail() {
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <Button variant="outline" onClick={() => { if (confirmDiscard()) navigate(backPath); }}><ArrowLeft className="w-4 h-4 mr-1" />Voltar</Button>
         <div className="flex items-center gap-2">
+          {payableId != null && <PayableDeleteAction id={payableId} linked onRemoved={() => { markSaved(); navigate(backPath); }} />}
           <Button variant="outline" onClick={() => void downloadServicePdf(service.id)}><FileText className="mr-2 size-4" />Gerar PDF</Button>
           {lockedByStatus && !editingFinalized
             ? <>{service.status === "cancelado" && <Button onClick={() => setConfirmation("reactivate")} disabled={actionBusy || saving}><CheckCircle2 className="w-4 h-4 mr-2" />Reativar serviço</Button>}<Button onClick={requestEditFinalized} variant="outline"><Pencil className="w-4 h-4 mr-2" />Editar</Button></>
