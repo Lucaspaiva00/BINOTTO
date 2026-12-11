@@ -17,14 +17,14 @@
         .vehicle .label { background: #fff2c8; width: 38%; font-weight: bold; }
         .damage { margin-top: 33pt; table-layout: fixed; }
         .damage th { background: #000; color: #fff; height: 22pt; font-size: 6.5pt; }
-        .damage td { height: 25pt; border-bottom: .5pt solid #e8d081; }
+        .damage td { height: 24pt; border-bottom: .5pt solid #e8d081; }
         .damage th, .damage td { text-align: center; }
         .damage .part { width: 21%; text-align: left; padding-left: 8pt; }
         .damage .totals td { background: #fff2c8; font-size: 7pt; font-weight: bold; color: #1e303d; }
-        .approval { width: 53%; margin: 32pt 0 0 auto; text-align: center; page-break-inside: avoid; }
+        .approval { width: 53%; margin: 24pt 0 0 auto; text-align: center; page-break-inside: avoid; }
         .approval h2 { color: #1e303d; font-size: 9pt; margin: 0 0 5pt; }
-        .signature { height: 82pt; border: 1pt solid #121214; }
-        .signature-line { margin: 56pt 12pt 0; padding: 2pt; border-top: .5pt solid #121214; }
+        .signature { height: 78pt; border: 1pt solid #121214; }
+        .signature-line { margin: 52pt 12pt 0; padding: 2pt; border-top: .5pt solid #121214; }
         .appendix { page-break-before: always; padding-top: 28pt; }
         .photos td { width: 33%; padding: 4pt; text-align: center; }
         .photos img { max-width: 155pt; max-height: 120pt; }
