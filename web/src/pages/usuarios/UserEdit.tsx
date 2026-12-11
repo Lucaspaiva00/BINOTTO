@@ -43,7 +43,7 @@ export default function UserEdit() {
     <Button variant="ghost" size="sm" onClick={() => navigate("/usuarios")} ><ArrowLeft className="w-4 h-4 mr-2" />Voltar para usuários</Button>
     {isTech && tab === "perfil" && <div ref={setProfileActions} className="ml-auto" />}
     </div>
-    <div className={`bg-card border border-border rounded-2xl p-4 sm:p-6 ${tab === "documentos" && !isTech ? "lg:w-1/2" : ""}`}>
+    <div className={`bg-card border border-border rounded-2xl p-4 sm:p-6 ${tab === "documentos" ? "lg:w-1/2" : ""}`}>
       {!isTech && tab === "perfil" && <div ref={setProfileActions} className="mb-4" />}
       <Tabs value={tab} onValueChange={setTab}>
         <div className="space-y-4 rounded-md border border-border p-3 sm:p-4">

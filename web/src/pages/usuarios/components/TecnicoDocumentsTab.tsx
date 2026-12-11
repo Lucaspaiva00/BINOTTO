@@ -113,80 +113,82 @@ export default function TecnicoDocumentsTab({ userId }: Props) {
   }
 
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-2">
-      <section className="min-w-0 space-y-6">
-      {SECTIONS.map((section) => {
-        const docs = documents.filter((doc) => doc.tipo === section.tipo);
-        const atLimit = docs.length >= section.limit;
-        const uploading = uploadingTipo === section.tipo;
+    <div className="@container">
+      <div className="grid items-start gap-5 @min-[420px]:grid-cols-2">
+        <section className="min-w-0 space-y-6">
+        {SECTIONS.map((section) => {
+          const docs = documents.filter((doc) => doc.tipo === section.tipo);
+          const atLimit = docs.length >= section.limit;
+          const uploading = uploadingTipo === section.tipo;
 
-        return (
-          <div key={section.tipo} className="space-y-4">
-            <div className="flex items-center justify-between gap-3">
-              <h3 className="font-semibold">{section.title}</h3>
-              <input
-                ref={(el) => {
-                  inputRefs.current[section.tipo] = el;
-                }}
-                type="file"
-                accept={section.tipo === "certificado_a1" ? ".pfx,.p12,.pdf" : ".pdf,.jpg,.jpeg,.png"}
-                className="hidden"
-                onChange={(e) => handleUpload(section.tipo, e.target.files?.[0])}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                disabled={uploadingTipo !== null || atLimit}
-                onClick={() => inputRefs.current[section.tipo]?.click()}
-              >
-                <Upload className="w-4 h-4 mr-2" />
-                {uploading ? "Carregando..." : atLimit ? "Limite atingido" : "Carregar"}
-              </Button>
-            </div>
-
-            {docs.length === 0 ? (
-              <p className="text-sm text-muted-foreground py-2">Nenhum documento enviado.</p>
-            ) : (
-              <div className="overflow-hidden rounded-xl border">
-                <div className="grid grid-cols-[1fr_auto] gap-3 border-b bg-muted/40 px-4 py-2 text-xs font-medium">
-                  <span>Nome do documento</span><span>Data</span>
-                </div>
-                <ul className="divide-y">
-                  {docs.map((doc) => (
-                    <li key={doc.id}>
-                      <button type="button" aria-pressed={selected?.id === doc.id}
-                        className="grid w-full grid-cols-[1fr_auto] items-center gap-3 px-4 py-3 text-left hover:bg-muted aria-pressed:bg-muted"
-                        onClick={() => setSelected(doc)}>
-                        <span className="flex min-w-0 items-center gap-2">
-                          <FileText className="size-4 shrink-0" />
-                          <span className="truncate">{doc.nome}</span>
-                        </span>
-                        <span className="text-xs">{doc.created_at ? new Date(doc.created_at).toLocaleDateString("pt-BR") : "—"}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+          return (
+            <div key={section.tipo} className="space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="font-semibold">{section.title}</h3>
+                <input
+                  ref={(el) => {
+                    inputRefs.current[section.tipo] = el;
+                  }}
+                  type="file"
+                  accept={section.tipo === "certificado_a1" ? ".pfx,.p12,.pdf" : ".pdf,.jpg,.jpeg,.png"}
+                  className="hidden"
+                  onChange={(e) => handleUpload(section.tipo, e.target.files?.[0])}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={uploadingTipo !== null || atLimit}
+                  onClick={() => inputRefs.current[section.tipo]?.click()}
+                >
+                  <Upload className="w-4 h-4 mr-2" />
+                  {uploading ? "Carregando..." : atLimit ? "Limite atingido" : "Carregar"}
+                </Button>
               </div>
-            )}
+
+              {docs.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-2">Nenhum documento enviado.</p>
+              ) : (
+                <div className="overflow-hidden rounded-xl border">
+                  <div className="grid grid-cols-[1fr_auto] gap-3 border-b bg-muted/40 px-4 py-2 text-xs font-medium">
+                    <span>Nome do documento</span><span>Data</span>
+                  </div>
+                  <ul className="divide-y">
+                    {docs.map((doc) => (
+                      <li key={doc.id}>
+                        <button type="button" aria-pressed={selected?.id === doc.id}
+                          className="grid w-full grid-cols-[1fr_auto] items-center gap-3 px-4 py-3 text-left hover:bg-muted aria-pressed:bg-muted"
+                          onClick={() => setSelected(doc)}>
+                          <span className="flex min-w-0 items-center gap-2">
+                            <FileText className="size-4 shrink-0" />
+                            <span className="truncate">{doc.nome}</span>
+                          </span>
+                          <span className="text-xs">{doc.created_at ? new Date(doc.created_at).toLocaleDateString("pt-BR") : "—"}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          );
+        })}
+        </section>
+        <section className="min-w-0 overflow-hidden rounded-xl border">
+          <h3 className="border-b px-4 py-3 font-semibold">Prévia do documento</h3>
+          <div className="flex min-h-64 items-center justify-center p-4">
+            {opening ? <Spinner className="size-6" />
+              : preview?.mime === "application/pdf" ? <iframe className="h-[440px] w-full rounded" title={selected?.nome} src={preview.url} />
+              : preview?.mime.startsWith("image/") ? <img className="max-h-[440px] max-w-full object-contain" src={preview.url} alt={selected?.nome} />
+              : preview ? <a className="underline" href={preview.url} download={selected?.nome}>Baixar documento</a>
+              : <p className="text-sm text-muted-foreground">{selected ? "Prévia indisponível." : "Selecione um documento."}</p>}
           </div>
-        );
-      })}
-      </section>
-      <section className="min-w-0 overflow-hidden rounded-xl border">
-        <h3 className="border-b px-4 py-3 font-semibold">Prévia do documento</h3>
-        <div className="flex min-h-64 items-center justify-center p-4">
-          {opening ? <Spinner className="size-6" />
-            : preview?.mime === "application/pdf" ? <iframe className="h-[440px] w-full rounded" title={selected?.nome} src={preview.url} />
-            : preview?.mime.startsWith("image/") ? <img className="max-h-[440px] max-w-full object-contain" src={preview.url} alt={selected?.nome} />
-            : preview ? <a className="underline" href={preview.url} download={selected?.nome}>Baixar documento</a>
-            : <p className="text-sm text-muted-foreground">{selected ? "Prévia indisponível." : "Selecione um documento."}</p>}
-        </div>
-        <label className="flex items-center gap-3 border-t p-4 text-sm">
-          <Switch checked={Boolean(selected && (documents.find((doc) => doc.id === selected.id)?.visivel_app ?? true))}
-            disabled={!selected || savingVisibility} onCheckedChange={(value) => void changeVisibility(value)} />
-          Visível no APP
-        </label>
-      </section>
+          <label className="flex items-center gap-3 border-t p-4 text-sm">
+            <Switch checked={Boolean(selected && (documents.find((doc) => doc.id === selected.id)?.visivel_app ?? true))}
+              disabled={!selected || savingVisibility} onCheckedChange={(value) => void changeVisibility(value)} />
+            Visível no APP
+          </label>
+        </section>
+      </div>
     </div>
   );
 }
