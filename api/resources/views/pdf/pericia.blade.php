@@ -1,362 +1,173 @@
 <!DOCTYPE html>
-<html lang="{{ app()->getLocale() }}">
-
+<html lang="pt-BR">
 <head>
     <meta charset="utf-8">
-
-    @php
-    use App\Helpers\PdfHelper;
-
-    $reparosRaw = $pericia->reparos_necessarios ?? [];
-    $reparos = is_string($reparosRaw) ? json_decode($reparosRaw, true) : $reparosRaw;
-    $reparos = is_array($reparos) ? $reparos : [];
-
-    $reparosComDano = collect($reparos)
-    ->filter(fn($item) => ($item['tipoReparo'] ?? 'SEM_DANO') !== 'SEM_DANO')
-    ->values();
-    @endphp
-
     <style>
-        @page {
-            margin-top: 20mm;
-            margin-right: 15mm;
-            margin-bottom: 15mm;
-            margin-left: 15mm;
-        }
-
-        body {
-            font-family: DejaVu Sans, sans-serif;
-            font-size: 9px;
-            color: #121214;
-            line-height: 1.3;
-        }
-
-        * {
-            box-sizing: border-box;
-        }
-
-        .header {
-            padding: 10px 0;
-            margin-bottom: 12px;
-        }
-
-        .logo {
-            height: 30px;
-            margin-bottom: 5px;
-        }
-
-        .title {
-            font-size: 16px;
-            font-weight: bold;
-        }
-
-        .subtitle {
-            color: #777777;
-            font-size: 9px;
-        }
-
-        .section {
-            margin-bottom: 15px;
-        }
-
-        .section-title {
-            font-size: 12px;
-            font-weight: bold;
-            margin-bottom: 6px;
-            padding-left: 8px;
-            border-left: 3px solid #FACC15;
-        }
-
-        .info-table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-
-        .info-table td {
-            padding: 4px 6px;
-            border: 1px solid #E5E7EB;
-        }
-
-        .label {
-            font-weight: bold;
-            width: 140px;
-            background: #F9FAFB;
-        }
-
-        .photos-table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-
-        .photos-table td {
-            width: 33%;
-            padding: 4px;
-            text-align: center;
-            vertical-align: middle;
-        }
-
-        .photo {
-            width: 100%;
-            height: auto;
-            max-height: 120px;
-            object-fit: contain;
-            border: 1px solid #DDD;
-        }
-
-        .damage-table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 8px;
-        }
-
-        .damage-table th {
-            background: #121214;
-            color: white;
-            padding: 3px 4px;
-            border: 1px solid #000;
-        }
-
-        .damage-table td {
-            padding: 3px 4px;
-            border: 1px solid #DDD;
-            word-break: break-word;
-            vertical-align: middle;
-        }
-
-        .damage-table th:last-child,
-        .damage-table td:last-child {
-            max-width: 100px;
-        }
-
-        .badge {
-            display: inline-block;
-            padding: 2px 6px;
-            border-radius: 2px;
-            font-size: 8px;
-            font-weight: bold;
-            color: white;
-        }
-
-        .badge-pdr {
-            background: #E8A91E;
-        }
-
-        .badge-pintura {
-            background: #2F8BFF;
-        }
-
-        .badge-troca {
-            background: #E34C4C;
-        }
-
-        .badge-aluminio-pdr {
-            background: #2AC0C9;
-        }
-
-        .badge-aluminio-pintura {
-            background: #7C3AED;
-        }
-
-        .badge-sem-dano {
-            background: #D7DDE5;
-            color: #333;
-        }
-
-        .badge-aluminio {
-            background: #7C3AED;
-        }
-
-        .part-card {
-            border: 1px solid #DDD;
-            padding: 8px;
-            margin-bottom: 12px;
-            page-break-inside: avoid;
-        }
-
-        .part-title {
-            font-size: 11px;
-            font-weight: bold;
-            margin-bottom: 6px;
-        }
-
-        .part-card p {
-            margin: 3px 0;
-        }
-
-        .footer {
-            margin-top: 20px;
-            text-align: center;
-            color: #777;
-            font-size: 8px;
-            border-top: 1px solid #DDD;
-            padding-top: 6px;
-        }
-
-        .page-break {
-            page-break-before: always;
-        }
+        @page { size: A4; margin: 0; }
+        body { margin: 0; font-family: DejaVu Sans, sans-serif; color: #121214; font-size: 8pt; }
+        .banner { background: #000; color: #fff; text-align: center; padding: 5pt 0 10pt; font-size: 17pt; font-weight: bold; letter-spacing: 1.5pt; }
+        .sheet { margin: 4pt 42pt 18pt; }
+        table { width: 100%; border-collapse: collapse; }
+        .heading td { vertical-align: top; }
+        .company { width: 42%; font-size: 10pt; line-height: 1.42; }
+        .company img { width: 154pt; display: block; margin-bottom: 13pt; }
+        .vehicle-title { text-transform: uppercase; color: #1e303d; font-size: 10pt; letter-spacing: .8pt; margin: 7pt 0; }
+        .vehicle td { border-bottom: .5pt solid #e8d081; padding: 5pt 8pt; height: 28pt; vertical-align: middle; font-size: 10pt; word-wrap: break-word; }
+        .vehicle { table-layout: fixed; }
+        .vehicle .label { background: #fff2c8; width: 38%; font-weight: bold; }
+        .damage { margin-top: 33pt; table-layout: fixed; }
+        .damage th { background: #000; color: #fff; height: 22pt; font-size: 6.5pt; }
+        .damage td { height: 25pt; border-bottom: .5pt solid #e8d081; }
+        .damage th, .damage td { text-align: center; }
+        .damage .part { width: 21%; text-align: left; padding-left: 8pt; }
+        .damage .totals td { background: #fff2c8; font-size: 7pt; font-weight: bold; color: #1e303d; }
+        .approval { width: 53%; margin: 32pt 0 0 auto; text-align: center; page-break-inside: avoid; }
+        .approval h2 { color: #1e303d; font-size: 9pt; margin: 0 0 5pt; }
+        .signature { height: 82pt; border: 1pt solid #121214; }
+        .signature-line { margin: 56pt 12pt 0; padding: 2pt; border-top: .5pt solid #121214; }
+        .appendix { page-break-before: always; padding-top: 28pt; }
+        .photos td { width: 33%; padding: 4pt; text-align: center; }
+        .photos img { max-width: 155pt; max-height: 120pt; }
+        .repair-notes { page-break-inside: avoid; margin-bottom: 12pt; }
     </style>
 </head>
-
 <body>
-    <div class="header">
-        <img class="logo" src="{{ public_path('binotto-logo.png') }}" alt="Binotto">
-        <div class="title">{{ __('pdf.title') }}</div>
-        <div class="subtitle">{{ __('pdf.generated_at') }}: {{ now()->format('d/m/Y H:i') }}</div>
-    </div>
+    @php
+        $public = $pericia->toArray();
+        $total = $public['valor_total'] ?? $public['valor_pericia'] ?? null;
+        $disassembly = $public['valor_desmontagem'] ?? null;
+        $canShowPartsValue = $total !== null && ($public['valor_pericia'] ?? null) !== null;
+        $parts = [
+            'capo' => 'Capô',
+            'paralama_dianteiro_esq' => 'Para-lama Diant. Esq',
+            'porta_dianteira_esq' => 'Porta Diant. Esq',
+            'porta_traseira_esq' => 'Porta Tras. Esq',
+            'paralama_traseiro_esq' => 'Para-lama Tras. Esq',
+            'coluna_esq' => 'Coluna Esq',
+            'tampa_superior' => 'Tampa superior',
+            'tampa_inferior' => 'Tampa inferior',
+            'paralama_traseiro_dir' => 'Para-lama Tras. Dir',
+            'porta_traseira_dir' => 'Porta Tras. Dir',
+            'porta_dianteira_dir' => 'Porta Diant. Dir',
+            'paralama_dianteiro_dir' => 'Para-lama Diant. Dir',
+            'coluna_dir' => 'Coluna Dir',
+            'teto' => 'Teto',
+        ];
+        $repairs = collect($pericia->reparos_necessarios ?? [])->filter(fn ($repair) => is_array($repair) && isset($repair['peca']))->keyBy('peca');
+        $photos = array_filter(array_merge(array_values($pericia->fotos_pericia_completa ?? []), array_values($pericia->fotos ?? [])), 'is_string');
+        $notes = $repairs->filter(fn ($repair, $part) => !empty($repair['observacoes']) || !empty($repair['fotos'])
+            || (!isset($parts[$part]) && ($repair['tipoReparo'] ?? 'SEM_DANO') !== 'SEM_DANO')
+            || (!isset($repair['especificacoes']['amassados25a50'], $repair['especificacoes']['amassadosMaior50']) && !empty($repair['quantidadeImpactosMaior25'])));
+        $counts = [0, 0, 0];
+        $totalUt = 0;
+        $dash = '—';
+        $money = fn ($value) => $value === null ? $dash : number_format((float) $value, 2, ',', '.');
+        $vehicle = $pericia->marca_modelo ?: trim(($pericia->marca ?? '') . ' ' . ($pericia->modelo ?? ''));
+    @endphp
 
-    <div class="section">
-        <div class="section-title">{{ __('pdf.inspection_data') }}</div>
-        <table class="info-table">
+    <div class="banner">PERÍCIA</div>
+    <div class="sheet">
+        <table class="heading">
             <tr>
-                <td class="label">Nº da perícia</td>
-                <td>{{ $pericia->numero_publico }}</td>
-                <td class="label">{{ __('pdf.plate') }}</td>
-                <td>{{ $pericia->placa }}</td>
-            </tr>
-            <tr>
-                <td class="label">{{ __('pdf.chassis') }}</td>
-                <td>{{ $pericia->chassi }}</td>
-                <td class="label">{{ __('pdf.vehicle') }}</td>
-                <td>{{ $pericia->marca_modelo }}</td>
-            </tr>
-            <tr>
-                <td class="label">{{ __('pdf.technician') }}</td>
-                <td>{{ $pericia->tecnico?->nome_completo }}</td>
-                <td class="label">{{ __('pdf.workshop') }}</td>
-                <td>{{ $pericia->oficina?->nome_fantasia }}</td>
-            </tr>
-            <tr>
-                <td class="label">{{ __('pdf.inspection_date') }}</td>
-                <td colspan="3">{{ optional($pericia->created_at)->format('d/m/Y H:i') }}</td>
+                <td class="company">
+                    <img src="{{ public_path('binotto-logo.png') }}" alt="Binotto">
+                    <strong>J.BINOTTO SRL</strong><br>
+                    P. IVA - 02700660067<br>
+                    Via Provinciale, 47 - 15010<br>
+                    Prasco (AL) - Italia<br>
+                    +39 348 4217201<br>
+                    admin@jbinotto.com
+                </td>
+                <td>
+                    <h1 class="vehicle-title">Dados do veículo</h1>
+                    <table class="vehicle">
+                        <tr><td class="label">Data</td><td>{{ $pericia->created_at?->format('d/m/Y') ?? $dash }}</td></tr>
+                        <tr><td class="label">Cliente</td><td>{{ $pericia->oficina?->nome_fantasia ?: ($pericia->oficina?->razao_social ?: $dash) }}</td></tr>
+                        <tr><td class="label">Marca/Modelo</td><td>{{ $vehicle ?: $dash }}</td></tr>
+                        <tr><td class="label">Placa</td><td>{{ $pericia->placa ?: $dash }}</td></tr>
+                    </table>
+                </td>
             </tr>
         </table>
-    </div>
 
-    @if(!empty($pericia->fotos_pericia_completa))
-        <div class="section">
-            <div class="section-title">{{ __('pdf.photos') }}</div>
-            <table class="photos-table">
-                <tr>
-                    @foreach($pericia->fotos_pericia_completa as $foto)
-                    <td><img class="photo" src="{{ storage_path('app/public/' . $foto) }}"></td>
-                    @endforeach
-                </tr>
-            </table>
-        </div>
-    @endif
-
-    @if(!empty($pericia->fotos))
-        <div class="section">
-            <div class="section-title">{{ __('pdf.general_photos') }}</div>
-            <table class="photos-table">
-                <tr>
-                    @foreach($pericia->fotos as $foto)
-                    <td><img class="photo" src="{{ storage_path('app/public/' . $foto) }}"></td>
-                    @endforeach
-                </tr>
-            </table>
-        </div>
-    @endif
-
-    @if($reparosComDano->isNotEmpty())
-    <div class="section">
-        <div class="section-title">{{ __('pdf.damages') }}</div>
-        <table class="damage-table">
+        <table class="damage">
             <thead>
                 <tr>
-                    <th>{{ __('pdf.part') }}</th>
-                    <th>{{ __('pdf.repair_type') }}</th>
-                    <th>{{ __('pdf.quantity_impacts_greater25') }}</th>
-                    <th>{{ __('pdf.quantity_impacts_less25') }}</th>
-                    {{-- <th>{{ __('pdf.qty_dents') }}</th>
-                    <th>{{ __('pdf.dent_size') }}</th>
-                    <th>{{ __('pdf.coefficient') }}</th> --}}
-                    <th>{{ __('pdf.observations') }}</th>
+                    <th class="part">Peça</th><th>&lt;25<br>mm</th><th>25–50<br>mm</th><th>&gt;50<br>mm</th>
+                    <th>Cola</th><th>Alumínio</th><th>Pintura</th><th>Percentual</th><th>UT</th><th>Total</th>
                 </tr>
             </thead>
             <tbody>
-                @foreach($reparosComDano as $reparo)
-                @php
-                $tipo = $reparo['tipoReparo'] ?? 'SEM_DANO';
-                $badgeClass = 'badge-' . strtolower(str_replace('_', '-', $tipo));
-                @endphp
-                <tr>
-                    <td>{{ PdfHelper::partName($reparo['peca']) }}</td>
-                    <td><span class="badge {{ $badgeClass }}">{{ __('pdf.' . $tipo) }}</span></td>
-                    {{-- <td>{{ $reparo['quantidadeAmassados'] ?? 0 }}</td>
-                    <td>{{ $reparo['tamanhoAmassado'] ?? '-' }}</td>
-                    <td>{{ $reparo['coeficiente'] ?? '-' }}</td> --}}
-                    <td>{{ $reparo['quantidadeImpactosMaior25'] ?? 0 }}</td>
-                    <td>{{ $reparo['quantidadeImpactosMenor25'] ?? 0 }}</td>
-                    <td>{{ $reparo['observacoes'] ?? '' }}</td>
-                </tr>
+                @foreach($parts as $part => $label)
+                    @php
+                        $repair = $repairs->get($part, []);
+                        $spec = $repair['especificacoes'] ?? [];
+                        $type = $repair['tipoReparo'] ?? 'SEM_DANO';
+                        $impacts = [$spec['amassadosMenor25'] ?? $repair['quantidadeImpactosMenor25'] ?? null, $spec['amassados25a50'] ?? null, $spec['amassadosMaior50'] ?? null];
+                        foreach ($impacts as $index => $quantity) {
+                            $counts[$index] += (int) $quantity;
+                        }
+                        $ut = $spec['ut'] ?? null;
+                        $totalUt += (float) $ut;
+                    @endphp
+                    <tr>
+                        <td class="part">{{ $label }}</td>
+                        @foreach($impacts as $quantity)
+                            <td>{{ $quantity ?: $dash }}</td>
+                        @endforeach
+                        <td>{{ !empty($spec['cola']) ? '●' : '○' }}</td>
+                        <td>{{ ($spec['aluminio'] ?? str_starts_with($type, 'ALUMINIO_')) ? '●' : '○' }}</td>
+                        <td>{{ in_array($type, ['PINTURA', 'ALUMINIO_PINTURA'], true) ? '●' : '○' }}</td>
+                        <td>{{ isset($spec['percentual']) ? $spec['percentual'].'%' : $dash }}</td>
+                        <td>{{ $ut ?? $dash }}</td>
+                        <td>{{ $canShowPartsValue ? $money($spec['total'] ?? null) : $dash }}</td>
+                    </tr>
                 @endforeach
+                <tr class="totals">
+                    <td class="part">TOTAL</td>
+                    @foreach($counts as $count)
+                        <td>{{ $count }}</td>
+                    @endforeach
+                    <td colspan="4">DESMONTAGEM<br>{{ $money($disassembly) }}</td>
+                    <td>{{ $totalUt }}</td>
+                    <td>{{ $money($total) }}</td>
+                </tr>
             </tbody>
         </table>
-    </div>
 
-    <div class="page-break"></div>
-    <div class="section">
-        <div class="section-title">{{ __('pdf.part_details') }}</div>
-        @foreach($reparosComDano as $reparo)
-        @php
-        $tipo = $reparo['tipoReparo'] ?? 'SEM_DANO';
-        $badgeClass = 'badge-' . strtolower(str_replace('_', '-', $tipo));
-        @endphp
-        <div class="part-card">
-            <div class="part-title">{{ PdfHelper::partName($reparo['peca']) }}</div>
-            <p><strong>{{ __('pdf.repair_type') }}:</strong> <span class="badge {{ $badgeClass }}">{{ __('pdf.' . $tipo) }}</span></p>
-            <p><strong>{{ __('pdf.qty_dents') }}:</strong> {{ $reparo['quantidadeAmassados'] ?? 0 }}</p>
-            <p><strong>{{ __('pdf.dent_size') }}:</strong> {{ $reparo['tamanhoAmassado'] ?? '-' }}</p>
-            <p><strong>{{ __('pdf.coefficient') }}:</strong> {{ $reparo['coeficiente'] ?? '-' }}</p>
-            @if(!empty($reparo['observacoes']))
-            <p><strong>{{ __('pdf.observations') }}:</strong><br>{{ $reparo['observacoes'] }}</p>
-            @endif
-            @if(!empty($reparo['fotos']))
-            <table class="photos-table">
-                @foreach(array_chunk($reparo['fotos'], 2) as $linha)
-                <tr>
-                    @foreach($linha as $foto)
-                    <td><img class="photo" src="{{ storage_path('app/public/' . $foto) }}"></td>
-                    @endforeach
-                </tr>
-                @endforeach
-            </table>
-            @endif
+        <div class="approval">
+            <h2>DE ACORDO</h2>
+            <div class="signature"><div class="signature-line">Assinatura</div></div>
         </div>
-        @endforeach
-    </div>
-    @endif
 
-    @php
-        // Respeita também as permissões nos PDFs acessíveis pelo APP.
-        $periciaPublica = $pericia->toArray();
-        $servicoPublico = $pericia->servico?->toArray() ?? [];
-        $podeValorPericia = ($periciaPublica['valor_pericia'] ?? null) !== null;
-        $podeValorServico = ($servicoPublico['valor_total'] ?? null) !== null;
-    @endphp
-    @if($podeValorPericia || $podeValorServico)
-    <div class="section">
-        <div class="section-title">{{ __('pdf.financial') }}</div>
-        <table class="info-table">
-            @if($podeValorPericia)
-            <tr>
-                <td class="label">{{ __('pdf.inspection_value') }}</td>
-                <td>{{ $pericia->moeda }} {{ number_format((float) $periciaPublica['valor_pericia'], 2, ',', '.') }}</td>
-            </tr>
-            @endif
-            @if($podeValorServico)
-            <tr>
-                <td class="label">{{ __('pdf.repair_value') }}</td>
-                <td>{{ $pericia->moeda }} {{ number_format((float) $servicoPublico['valor_total'], 2, ',', '.') }}</td>
-            </tr>
-            @endif
-        </table>
+        @if($photos || $notes->isNotEmpty())
+            <div class="appendix">
+                <h2>Fotos e observações da perícia</h2>
+                @if($photos)
+                    <table class="photos">
+                        @foreach(array_chunk($photos, 3) as $row)
+                            <tr>@foreach($row as $photo)<td><img src="{{ storage_path('app/public/' . $photo) }}" alt="Foto da perícia"></td>@endforeach</tr>
+                        @endforeach
+                    </table>
+                @endif
+                @foreach($notes as $part => $repair)
+                    <div class="repair-notes">
+                        <h3>{{ $parts[$part] ?? \App\Helpers\PdfHelper::partName($part) }} — {{ \App\Helpers\PdfHelper::repairType($repair['tipoReparo'] ?? 'SEM_DANO') }}</h3>
+                        @if(!isset($repair['especificacoes']['amassados25a50'], $repair['especificacoes']['amassadosMaior50']) && !empty($repair['quantidadeImpactosMaior25']))
+                            <p>Impactos acima de 25 mm sem divisão por faixa: {{ $repair['quantidadeImpactosMaior25'] }}</p>
+                        @endif
+                        @if(!empty($repair['observacoes']))<p>{{ $repair['observacoes'] }}</p>@endif
+                        @if(!empty($repair['fotos']) && is_array($repair['fotos']))
+                            <table class="photos">
+                                @foreach(array_chunk(array_filter($repair['fotos'], 'is_string'), 3) as $row)
+                                    <tr>@foreach($row as $photo)<td><img src="{{ storage_path('app/public/' . $photo) }}" alt="Foto da peça"></td>@endforeach</tr>
+                                @endforeach
+                            </table>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
+        @endif
     </div>
-    @endif
-
-    <div class="footer">{{ __('pdf.footer') }}</div>
 </body>
-
 </html>

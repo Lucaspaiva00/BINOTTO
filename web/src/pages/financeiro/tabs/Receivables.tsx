@@ -1,5 +1,3 @@
-import recebidaIcon from "@/assets/finance/recebida.webp";
-import enviadaIcon from "@/assets/finance/enviada.png";
 import { useNavigate } from "react-router-dom";
 import { FINANCE_COLUMNS, getTableColumns } from "@/constants/tablePreferences";
 import { ColumnFilter } from "@/components/ui/column-filter";
@@ -8,7 +6,7 @@ import { InvoiceAttachment } from "./InvoiceAttachment";
 import { FinanceRecordDetails } from "./FinanceRecordDetails";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Trash2, MessageCircle, Mail, Minus } from "lucide-react";
+import { Trash2, MessageCircle, Mail, Minus, Send, ReceiptText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DateInput } from "@/components/ui/date-input";
@@ -48,7 +46,7 @@ function dot(color: "green" | "yellow" | "red", title: string) {
   return <span title={title} role="img" aria-label={title} className={`mx-auto block size-3 rounded-full ${backgrounds[color]}`} />;
 }
 
-const frozenInvoiceColumn = "sticky z-10 bg-card";
+const frozenInvoiceColumn = "sticky z-10 border-l border-border bg-card";
 const invoiceColumnWidth = "right-[150px] w-[100px] min-w-[100px] max-w-[100px] truncate";
 const invoiceStatusColumnWidth = "w-[50px] min-w-[50px] max-w-[50px] truncate px-0!";
 
@@ -61,7 +59,7 @@ function invoiceCells(record: Receivable, onOpen: () => void) {
   const channels = record.invoiceChannels ?? [];
   const payment = record.technicianPayment;
   return <>
-    <TableCell className={`border-l text-center ${frozenInvoiceColumn} ${invoiceColumnWidth}`}>
+    <TableCell className={`text-center ${frozenInvoiceColumn} ${invoiceColumnWidth}`}>
       {record.invoiceNumber ? record.invoiceAttachment
         ? <InvoiceAttachment kind="receber" id={record.id} attached label={record.invoiceNumber} />
         : <Button variant="link" size="sm" className="max-w-full px-0" title={record.invoiceNumber}
@@ -216,6 +214,7 @@ const FIELD_MAP: Record<string, string> = {
 };
 
 export function Receivables({ invoicesOnly = false }: { invoicesOnly?: boolean } = {}) {
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const navigate = useNavigate();
   const [visibleColumns] = useState(() => getTableColumns("binotto-finance-columns", FINANCE_COLUMNS));
   const showValue = visibleColumns.includes("value");
@@ -391,6 +390,7 @@ export function Receivables({ invoicesOnly = false }: { invoicesOnly?: boolean }
         <Table className="min-w-max [&_td]:px-2 [&_th]:px-2">
           <TableHeader>
             <TableRow>
+              <TableHead>Selecionar</TableHead>
                 {columns.map(id => <TableHead key={id} className={id === "value" && showVat ? undefined : "max-w-40 truncate"}>{ {
                   date: filter("Data", ["servico_de", "servico_ate"], <>
                 <DateInput name="servico_de" aria-label="De" defaultValue={filters.servico_de} />
@@ -423,28 +423,35 @@ export function Receivables({ invoicesOnly = false }: { invoicesOnly?: boolean }
                 {showVat && <Input name="iva" aria-label="IVA" placeholder="IVA" type="number" min="0" step="0.01" defaultValue={filters.iva} />}
               </>),
                 }[id]}</TableHead>)}
-              <TableHead className={`border-l text-center ${frozenInvoiceColumn} ${invoiceColumnWidth}`}>{textFilter("Fatura", "numero_fatura")}</TableHead>
-              <TableHead className={`text-center text-xs right-[100px] ${frozenInvoiceColumn} ${invoiceStatusColumnWidth}`} ><img src={enviadaIcon} alt="Enviada" title="Enviada" className="mx-auto size-5 object-contain dark:invert" /></TableHead>
-              <TableHead className={`text-center text-xs right-[50px] ${frozenInvoiceColumn} ${invoiceStatusColumnWidth}`} ><img src={recebidaIcon} alt="Recebida" title="Recebida" className="mx-auto size-5 object-contain dark:invert" /></TableHead>
+              <TableHead className={`text-center ${frozenInvoiceColumn} ${invoiceColumnWidth}`}>{textFilter("Fatura", "numero_fatura")}</TableHead>
+              <TableHead className={`text-center text-xs right-[100px] ${frozenInvoiceColumn} ${invoiceStatusColumnWidth}`} ><span title="Enviada" role="img" aria-label="Enviada"><Send className="mx-auto size-5" /></span></TableHead>
+              <TableHead className={`text-center text-xs right-[50px] ${frozenInvoiceColumn} ${invoiceStatusColumnWidth}`} ><span title="Recebida" role="img" aria-label="Recebida"><ReceiptText className="mx-auto size-5" /></span></TableHead>
               <TableHead className={`text-center text-xs right-[0px] ${frozenInvoiceColumn} ${invoiceStatusColumnWidth}`} ><span title="Pago" role="img" aria-label="Pago" className="mx-auto inline-grid size-5 place-items-center rounded-full border border-current text-sm font-bold">$</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={columns.length + 4} className="text-center py-10">
+                <TableCell colSpan={columns.length + 5} className="text-center py-10">
                   <Spinner className="w-6 h-6 mx-auto" />
                 </TableCell>
               </TableRow>
             ) : items.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={columns.length + 4} className="text-center py-10 text-muted-foreground">
+                <TableCell colSpan={columns.length + 5} className="text-center py-10 text-muted-foreground">
                   Nenhum lançamento.
                 </TableCell>
               </TableRow>
             ) : (
               items.map((r) => (
                 <TableRow key={r.id} onClick={(e) => { if (!(e.target as HTMLElement).closest("button, a")) { if (r.serviceId) navigate(`/financeiro/servicos/${r.serviceId}`, { state: { fromInvoices: invoicesOnly } }); else setViewing(r); } }} className="cursor-pointer whitespace-nowrap hover:bg-accent/50">
+                  <TableCell onClick={(event) => event.stopPropagation()}>
+                    <input type="checkbox" aria-label={`Selecionar lançamento ${r.id}`}
+                      checked={selectedIds.includes(r.id)} onChange={(event) => {
+                        const checked = event.target.checked;
+                        setSelectedIds((ids) => checked ? [...ids, r.id] : ids.filter((id) => id !== r.id));
+                      }} />
+                  </TableCell>
                 {columns.map(id => {
                   const value = {
                   date: formatDate(r.serviceDate ?? r.issueDate ?? r.launchDate ?? r.dueDate),

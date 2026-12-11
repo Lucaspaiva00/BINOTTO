@@ -6,7 +6,7 @@ import { InvoiceAttachment } from "./InvoiceAttachment";
 import { FinanceRecordDetails } from "./FinanceRecordDetails";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DateInput } from "@/components/ui/date-input";
@@ -64,6 +64,7 @@ const FIELD_MAP: Record<string, string> = {
 };
 
 export function Payables({ invoicesOnly = false }: { invoicesOnly?: boolean } = {}) {
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const navigate = useNavigate();
   const [columns] = useState(() => getTableColumns("binotto-payable-columns", PAYABLE_COLUMNS));
   const [filters, setFilters] = useState<Record<string, string>>({});
@@ -206,8 +207,8 @@ export function Payables({ invoicesOnly = false }: { invoicesOnly?: boolean } = 
     }
   }
 
-  function filterColumn(label: string, keys: string[], children: ReactNode) {
-    return <ColumnFilter label={label} active={keys.some(key => Boolean(filters[key]))} onApply={data => {
+  function filterColumn(label: string, keys: string[], children: ReactNode, triggerContent?: ReactNode) {
+    return <ColumnFilter label={label} triggerContent={triggerContent} active={keys.some(key => Boolean(filters[key]))} onApply={data => {
       const next = { ...filters };
       for (const key of keys) {
         const value = String(data?.get(key) ?? "").trim();
@@ -269,30 +270,38 @@ export function Payables({ invoicesOnly = false }: { invoicesOnly?: boolean } = 
         <Table className="min-w-max">
           <TableHeader>
             <TableRow>
+              <TableHead>Selecionar</TableHead>
               {columns.map(id => <TableHead key={id}>{headers[id]}</TableHead>)}
               <TableHead className="sticky right-36 min-w-24 border-l bg-card px-2">{filterColumn("Fatura", ["fatura"], <Input name="fatura" aria-label="Fatura" defaultValue={filters.fatura} />)}</TableHead>
-              <TableHead className="sticky right-10 min-w-26 border-l bg-card px-2">{filterColumn("Status", ["status"], <select name="status" aria-label="Status" defaultValue={filters.status ?? ""} className="w-full rounded border bg-background p-2">
+              <TableHead className="sticky right-10 min-w-26 border-l bg-card px-2">{filterColumn("Pagar", ["status"], <select name="status" aria-label="Status" defaultValue={filters.status ?? ""} className="w-full rounded border bg-background p-2">
                 <option value="">Todos</option><option value="pendente">Pendente</option><option value="confirmado">Confirmado</option><option value="em_aberto">Em aberto</option><option value="pago">Pago</option><option value="vencido">Vencido</option><option value="cancelado">Cancelado</option>
-              </select>)}</TableHead>
+              </select>, <span title="Pagar" role="img" aria-label="Pagar"><Users className="mx-auto size-5" /></span>)}</TableHead>
               <TableHead className="text-right sticky right-0 w-10 min-w-10 bg-card z-10 border-l border-border px-0">Ações</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={columns.length + 3} className="text-center py-10">
+                <TableCell colSpan={columns.length + 4} className="text-center py-10">
                   <Spinner className="w-6 h-6 mx-auto" />
                 </TableCell>
               </TableRow>
             ) : items.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={columns.length + 3} className="text-center py-10 text-muted-foreground">
+                <TableCell colSpan={columns.length + 4} className="text-center py-10 text-muted-foreground">
                   Nenhum lançamento.
                 </TableCell>
               </TableRow>
             ) : (
               items.map((p) => (
                 <TableRow key={p.id} onClick={(e) => { if (!(e.target as HTMLElement).closest("button, a")) { if (p.serviceId) navigate(`/financeiro/servicos/${p.serviceId}`, { state: { fromInvoices: invoicesOnly } }); else setViewing(p); } }} className="cursor-pointer hover:bg-accent/50">
+                  <TableCell onClick={(event) => event.stopPropagation()}>
+                    <input type="checkbox" aria-label={`Selecionar lançamento ${p.id}`}
+                      checked={selectedIds.includes(p.id)} onChange={(event) => {
+                        const checked = event.target.checked;
+                        setSelectedIds((ids) => checked ? [...ids, p.id] : ids.filter((id) => id !== p.id));
+                      }} />
+                  </TableCell>
                   {columns.map(id => {
                     const value = {
                       date: formatDate(p.serviceDate ?? p.issueDate ?? p.launchDate ?? p.dueDate),

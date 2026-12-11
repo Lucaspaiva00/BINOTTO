@@ -20,8 +20,8 @@ export const userService = {
     return data;
   },
 
-  async listInspectors(busca: string): Promise<{ id: number; nome: string }[]> {
-    const { data } = await api.get<{ data: { id: number; nome: string }[] }>(`${BASE_URL}/peritos`, { params: { busca } });
+  async listInspectors(busca: string, id?: string): Promise<{ id: number; nome: string }[]> {
+    const { data } = await api.get<{ data: { id: number; nome: string }[] }>(`${BASE_URL}/peritos`, { params: { busca, id } });
     return data.data;
   },
 

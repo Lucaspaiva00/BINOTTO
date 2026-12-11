@@ -20,6 +20,14 @@ final class PericiaEspecificacoes
             }
         }
 
+        foreach (['percentual' => 100, 'ut' => 99999999] as $campo => $maximo) {
+            if (array_key_exists($campo, $entrada)) {
+                $valor = $entrada[$campo];
+                $especificacoes[$campo] = is_numeric($valor) && $valor >= 0 && $valor <= $maximo
+                    ? round((float) $valor, 2) : null;
+            }
+        }
+
         foreach (['cola', 'aluminio'] as $campo) {
             if (isset($entrada[$campo]) && is_bool($entrada[$campo])) {
                 $especificacoes[$campo] = $entrada[$campo];

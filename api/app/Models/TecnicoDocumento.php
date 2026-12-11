@@ -20,10 +20,12 @@ class TecnicoDocumento extends Model
         'mime_type',
         'tamanho',
         'tipo',
+        'visivel_app',
     ];
 
     protected $casts = [
         'tamanho' => 'integer',
+        'visivel_app' => 'boolean',
     ];
 
     protected $appends = [

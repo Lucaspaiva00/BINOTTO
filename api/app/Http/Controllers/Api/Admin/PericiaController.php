@@ -102,7 +102,8 @@ class PericiaController extends Controller
                     }
                 });
             })
-            ->orderByDesc('created_at')
+            ->orderBy('created_at', $request->input('ordem_data') === 'asc' ? 'asc' : 'desc')
+            ->orderBy('id', $request->input('ordem_data') === 'asc' ? 'asc' : 'desc')
             ->paginate($request->integer('per_page', 20));
 
         return PericiaResource::collection($pericias);

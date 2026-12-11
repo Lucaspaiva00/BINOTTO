@@ -26,6 +26,7 @@ class TecnicoDocumentoController extends Controller
 
         $documentos = TecnicoDocumento::query()
             ->where('tecnico_id', $tecnico->id)
+            ->where('visivel_app', true)
             ->latest()
             ->get();
 
@@ -102,6 +103,7 @@ class TecnicoDocumentoController extends Controller
 
         $documento = TecnicoDocumento::query()
             ->where('tecnico_id', $tecnico->id)
+            ->where('visivel_app', true)
             ->find($id);
 
         if (!$documento) {

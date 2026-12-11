@@ -96,7 +96,12 @@ export default function PericiasList() {
 
   const textFilter = (label: string, key: string) => filter(label, [key], <Input aria-label={label} name={key} defaultValue={filters[key]} />);
   const headers: Record<keyof typeof PERICIA_COLUMNS, ReactNode> = {
-    date: filter("Data", ["data_inicial", "data_final"], <>
+    date: filter("Data", ["data_inicial", "data_final", "ordem_data"], <>
+      <select name="ordem_data" aria-label="Ordem da data" defaultValue={filters.ordem_data ?? ""} className="h-10 w-full rounded-md border bg-background px-2">
+        <option value="">Ordem padrão</option>
+        <option value="asc">Crescente</option>
+        <option value="desc">Decrescente</option>
+      </select>
       <DateInput name="data_inicial" aria-label="Data inicial" defaultValue={filters.data_inicial} />
       <DateInput name="data_final" aria-label="Data final" defaultValue={filters.data_final} />
     </>),

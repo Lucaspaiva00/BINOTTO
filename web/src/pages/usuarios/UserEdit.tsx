@@ -39,9 +39,12 @@ export default function UserEdit() {
   const isActive = user.status === "ativo";
 
   return <AppLayout title="Usuário" subtitle={displayName}>
-    <Button variant="ghost" size="sm" onClick={() => navigate("/usuarios")} className="mb-4"><ArrowLeft className="w-4 h-4 mr-2" />Voltar para usuários</Button>
-    <div className={`bg-card border border-border rounded-2xl p-4 sm:p-6 ${tab === "documentos" ? "lg:w-1/2" : ""}`}>
-      {tab === "perfil" && <div ref={setProfileActions} className="mb-4" />}
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <Button variant="ghost" size="sm" onClick={() => navigate("/usuarios")} ><ArrowLeft className="w-4 h-4 mr-2" />Voltar para usuários</Button>
+    {isTech && tab === "perfil" && <div ref={setProfileActions} className="ml-auto" />}
+    </div>
+    <div className={`bg-card border border-border rounded-2xl p-4 sm:p-6 ${tab === "documentos" && !isTech ? "lg:w-1/2" : ""}`}>
+      {!isTech && tab === "perfil" && <div ref={setProfileActions} className="mb-4" />}
       <Tabs value={tab} onValueChange={setTab}>
         <div className="space-y-4 rounded-md border border-border p-3 sm:p-4">
           <div className="flex min-w-0 items-center gap-4">

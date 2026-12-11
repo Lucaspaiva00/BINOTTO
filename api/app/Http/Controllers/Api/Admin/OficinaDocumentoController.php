@@ -63,6 +63,20 @@ class OficinaDocumentoController extends Controller
     {
         $data = $request->validate(['visivel_app' => ['required', 'boolean']]);
         $usuario = $this->resolveUsuario($usuarioId);
+        if ($usuario?->perfil === 'TECNICO' && $usuario->tecnico) {
+            $documento = TecnicoDocumento::query()
+                ->where('tecnico_id', $usuario->tecnico->id)
+                ->find($documentoId);
+
+            if (!$documento) {
+                return response()->json(['message' => 'Documento não encontrado.'], 404);
+            }
+
+            $documento->update(['visivel_app' => $data['visivel_app']]);
+
+            return response()->json(['document' => $documento->fresh()]);
+        }
+
         if (!$usuario || $usuario->perfil !== 'OFICINA' || !$usuario->oficina) {
             return response()->json(['message' => __('main.oficina_not_found')], 404);
         }

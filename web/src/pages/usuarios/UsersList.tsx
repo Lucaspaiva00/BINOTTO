@@ -20,7 +20,7 @@ type TypeFilter = "all" | "PERITO" | UserType;
 type StatusFilter = "all" | UserStatus;
 
 const PER_PAGE = 20;
-const userFilters = { nickname: "apelido", cpf: "cpf", completion: "cadastro", phone: "telefone", email: "email" } as const;
+const userFilters = { id: "id", responsible: "responsavel", legalName: "razao_social", cnpj: "cnpj", company: "nome_empresa", nickname: "apelido", cpf: "cpf", completion: "cadastro", phone: "telefone", email: "email" } as const;
 const stickyMenu = "sticky right-0 z-10 border-l bg-card text-right";
 
 export default function UsersList() {
@@ -47,7 +47,7 @@ export default function UsersList() {
       setLoading(true);
       try {
         if (type === "PERITO") {
-          const data = await userService.listInspectors(query.trim());
+          const data = await userService.listInspectors(query.trim(), fields.id);
           if (!cancelled) { setInspectors(data); setUsers([]); setTotal(data.length); setLastPage(1); }
           return;
         }
@@ -98,6 +98,10 @@ export default function UsersList() {
           onValueChange={(v) => {
             setType(v as TypeFilter);
             setFields({});
+            setQuery("");
+            setStatus("all");
+            setCountry("all");
+            setCity("");
             setPage(1);
           }}
         >
@@ -116,7 +120,7 @@ export default function UsersList() {
         <Table className="min-w-max">
           <TableHeader>
             <TableRow>
-              {columns.map((column) => <TableHead key={column}>{column === "city" ? filter("Cidade", city, setCity) : column === "country" ? filter("País", country, setCountry, COMMON_COUNTRIES.map(c => [c, c])) : column === "status" ? filter("Status", status, value => setStatus(value as StatusFilter), [["ativo", "Ativos"], ["desativado", "Suspensos"]]) : column === "name" || column === "client" ? filter(USER_COLUMNS[column], query, setQuery) : type !== "PERITO" && column in userFilters ? filter(USER_COLUMNS[column], fields[column as keyof typeof userFilters] ?? "", value => setFields(current => ({ ...current, [column]: value }))) : USER_COLUMNS[column]}</TableHead>)}
+              {columns.map((column) => <TableHead key={column}>{type === "PERITO" && column !== "id" && column !== "name" ? USER_COLUMNS[column] : column === "city" ? filter("Cidade", city, setCity) : column === "country" ? filter("País", country, setCountry, COMMON_COUNTRIES.map(c => [c, c])) : column === "status" ? filter("Status", status, value => setStatus(value as StatusFilter), [["ativo", "Ativos"], ["desativado", "Suspensos"]]) : column === "name" || column === "client" ? filter(USER_COLUMNS[column], query, setQuery) : column in userFilters ? filter(USER_COLUMNS[column], fields[column as keyof typeof userFilters] ?? "", value => setFields(current => ({ ...current, [column]: value }))) : USER_COLUMNS[column]}</TableHead>)}
               <TableHead className={stickyMenu}>Menu</TableHead>
             </TableRow>
           </TableHeader>

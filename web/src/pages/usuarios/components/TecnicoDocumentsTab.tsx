@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { FileText, Trash2, Upload } from "lucide-react";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { FileText, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { Spinner } from "@/components/ui/spinner";
 import { userService } from "@/services/userService";
 import { getApiErrorMessage } from "@/utils/getApiErrorMessage";
@@ -23,13 +23,14 @@ type Props = {
 export default function TecnicoDocumentsTab({ userId }: Props) {
   const [documents, setDocuments] = useState<OficinaDocument[]>([]);
   const [loading, setLoading] = useState(true);
-  const [downloadingId, setDownloadingId] = useState<number | null>(null);
-  const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
-  const [deleting, setDeleting] = useState(false);
+  const [selected, setSelected] = useState<OficinaDocument | null>(null);
+  const [preview, setPreview] = useState<{ url: string; mime: string } | null>(null);
+  const [opening, setOpening] = useState(false);
+  const [savingVisibility, setSavingVisibility] = useState(false);
   const [uploadingTipo, setUploadingTipo] = useState<string | null>(null);
   const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
-  async function loadDocuments() {
+  const loadDocuments = useCallback(async () => {
     setLoading(true);
     try {
       const data = await userService.listDocuments(userId);
@@ -39,11 +40,9 @@ export default function TecnicoDocumentsTab({ userId }: Props) {
     } finally {
       setLoading(false);
     }
-  }
-
-  useEffect(() => {
-    loadDocuments();
   }, [userId]);
+
+  useEffect(() => { void loadDocuments(); }, [loadDocuments]);
 
   async function handleUpload(tipo: string, file: File | undefined) {
     if (!file) return;
@@ -62,56 +61,46 @@ export default function TecnicoDocumentsTab({ userId }: Props) {
     }
   }
 
-  async function handleDownload(doc: OficinaDocument) {
-    if (downloadingId !== null) return;
-    // Reserve the tab during the click: popup blockers reject tabs opened after await.
-    const previewTab = window.open("", "_blank");
-    setDownloadingId(doc.id);
-    try {
-      const blob = await userService.downloadDocument(userId, doc.id);
-      if (blob.type.includes("application/json")) {
-        throw new Error("O servidor retornou uma resposta inválida para o arquivo.");
-      }
-      // Some servers label PDFs as octet-stream. Trust the stored filename/type
-      // for previewable formats and explicitly set the Blob MIME type.
-      const extension = (doc.nome || "").split(".").pop()?.toLowerCase();
-      const previewMime = extension === "pdf" ? "application/pdf"
+  useEffect(() => {
+    if (!selected) return;
+    let active = true;
+    let objectUrl: string | undefined;
+    const doc = selected;
+    setPreview(null);
+    setOpening(true);
+    userService.downloadDocument(userId, doc.id).then((blob) => {
+      if (!active) return;
+      if (blob.type.includes("application/json")) throw new Error("Não foi possível abrir o documento.");
+      const extension = doc.nome.toLowerCase().split(".").pop();
+      const mime = extension === "pdf" ? "application/pdf"
         : extension === "png" ? "image/png"
         : extension === "jpg" || extension === "jpeg" ? "image/jpeg"
-        : /^(application\/pdf|image\/(png|jpeg))/i.test(blob.type) ? blob.type : null;
-      const canPreview = Boolean(previewMime);
-      const objectUrl = URL.createObjectURL(previewMime ? new Blob([blob], { type: previewMime }) : blob);
-      if (canPreview && previewTab) {
-        previewTab.location.href = objectUrl;
-      } else {
-        previewTab?.close();
-        const link = document.createElement("a");
-        link.href = objectUrl;
-        link.download = doc.nome || "documento";
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-      }
-      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 120000);
-    } catch (error) {
-      previewTab?.close();
-      toast.error(error instanceof Error && error.message.includes("resposta inválida") ? error.message : getApiErrorMessage(error));
-    } finally {
-      setDownloadingId(null);
-    }
-  }
+        : doc.mime_type ?? blob.type;
+      objectUrl = URL.createObjectURL(new Blob([blob], { type: mime }));
+      setPreview({ url: objectUrl, mime });
+    }).catch((error) => {
+      if (active) toast.error(getApiErrorMessage(error));
+    }).finally(() => {
+      if (active) setOpening(false);
+    });
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [selected, userId]);
 
-  async function handleDelete(documentId: number) {
-    setDeleting(true);
+  async function changeVisibility(visible: boolean) {
+    if (!selected) return;
+    setSavingVisibility(true);
     try {
-      await userService.deleteDocument(userId, documentId);
-      toast.success("Documento removido");
-      setDocuments((prev) => prev.filter((doc) => doc.id !== documentId));
-      setPendingDeleteId(null);
+      await userService.updateDocumentVisibility(userId, selected.id, visible);
+      setDocuments((current) => current.map((doc) =>
+        doc.id === selected.id ? { ...doc, visivel_app: visible } : doc,
+      ));
     } catch (error) {
       toast.error(getApiErrorMessage(error));
     } finally {
-      setDeleting(false);
+      setSavingVisibility(false);
     }
   }
 
@@ -124,19 +113,8 @@ export default function TecnicoDocumentsTab({ userId }: Props) {
   }
 
   return (
-    <div className="space-y-8">
-      <AlertDialog open={pendingDeleteId !== null} onOpenChange={(open) => { if (!open && !deleting) setPendingDeleteId(null); }}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Excluir documento?</AlertDialogTitle>
-            <AlertDialogDescription>O documento será removido definitivamente. Esta ação não pode ser desfeita.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Cancelar</AlertDialogCancel>
-            <AlertDialogAction disabled={deleting} onClick={(e) => { e.preventDefault(); if (pendingDeleteId !== null) void handleDelete(pendingDeleteId); }}>Excluir</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+    <div className="grid items-start gap-5 lg:grid-cols-2">
+      <section className="min-w-0 space-y-6">
       {SECTIONS.map((section) => {
         const docs = documents.filter((doc) => doc.tipo === section.tipo);
         const atLimit = docs.length >= section.limit;
@@ -145,12 +123,7 @@ export default function TecnicoDocumentsTab({ userId }: Props) {
         return (
           <div key={section.tipo} className="space-y-4">
             <div className="flex items-center justify-between gap-3">
-              <div>
-                <h3 className="font-semibold">{section.title}</h3>
-                <p className="text-xs text-muted-foreground mt-1">
-                  {docs.length}/{section.limit} · PDF ou imagem
-                </p>
-              </div>
+              <h3 className="font-semibold">{section.title}</h3>
               <input
                 ref={(el) => {
                   inputRefs.current[section.tipo] = el;
@@ -163,59 +136,57 @@ export default function TecnicoDocumentsTab({ userId }: Props) {
               <Button
                 type="button"
                 variant="outline"
-                disabled={uploading || atLimit}
+                disabled={uploadingTipo !== null || atLimit}
                 onClick={() => inputRefs.current[section.tipo]?.click()}
               >
                 <Upload className="w-4 h-4 mr-2" />
-                {uploading ? "Enviando..." : atLimit ? "Limite atingido" : "Enviar"}
+                {uploading ? "Carregando..." : atLimit ? "Limite atingido" : "Carregar"}
               </Button>
             </div>
 
             {docs.length === 0 ? (
               <p className="text-sm text-muted-foreground py-2">Nenhum documento enviado.</p>
             ) : (
-              <ul className="space-y-3">
-                {docs.map((doc) => (
-                  <li
-                    key={doc.id}
-                    className="flex items-center justify-between gap-3 border border-border rounded-xl px-4 py-3"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <FileText className="w-5 h-5 shrink-0 text-muted-foreground" />
-                      <div className="min-w-0">
-                        <button
-                            type="button"
-                            onClick={() => void handleDownload(doc)}
-                            disabled={downloadingId !== null}
-                            className="font-medium text-sm truncate block hover:underline text-left"
-                            title="Abrir documento"
-                          >
-                            {doc.nome}
-                          </button>
-                        <p className="text-xs text-muted-foreground">
-                          {doc.tamanho_formatado ?? ""}
-                          {doc.created_at
-                            ? ` · ${new Date(doc.created_at).toLocaleDateString("pt-BR")}`
-                            : ""}
-                        </p>
-                      </div>
-                    </div>
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      onClick={() => setPendingDeleteId(doc.id)}
-                      aria-label="Remover documento"
-                    >
-                      <Trash2 className="w-4 h-4 text-destructive" />
-                    </Button>
-                  </li>
-                ))}
-              </ul>
+              <div className="overflow-hidden rounded-xl border">
+                <div className="grid grid-cols-[1fr_auto] gap-3 border-b bg-muted/40 px-4 py-2 text-xs font-medium">
+                  <span>Nome do documento</span><span>Data</span>
+                </div>
+                <ul className="divide-y">
+                  {docs.map((doc) => (
+                    <li key={doc.id}>
+                      <button type="button" aria-pressed={selected?.id === doc.id}
+                        className="grid w-full grid-cols-[1fr_auto] items-center gap-3 px-4 py-3 text-left hover:bg-muted aria-pressed:bg-muted"
+                        onClick={() => setSelected(doc)}>
+                        <span className="flex min-w-0 items-center gap-2">
+                          <FileText className="size-4 shrink-0" />
+                          <span className="truncate">{doc.nome}</span>
+                        </span>
+                        <span className="text-xs">{doc.created_at ? new Date(doc.created_at).toLocaleDateString("pt-BR") : "—"}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
           </div>
         );
       })}
+      </section>
+      <section className="min-w-0 overflow-hidden rounded-xl border">
+        <h3 className="border-b px-4 py-3 font-semibold">Prévia do documento</h3>
+        <div className="flex min-h-64 items-center justify-center p-4">
+          {opening ? <Spinner className="size-6" />
+            : preview?.mime === "application/pdf" ? <iframe className="h-[440px] w-full rounded" title={selected?.nome} src={preview.url} />
+            : preview?.mime.startsWith("image/") ? <img className="max-h-[440px] max-w-full object-contain" src={preview.url} alt={selected?.nome} />
+            : preview ? <a className="underline" href={preview.url} download={selected?.nome}>Baixar documento</a>
+            : <p className="text-sm text-muted-foreground">{selected ? "Prévia indisponível." : "Selecione um documento."}</p>}
+        </div>
+        <label className="flex items-center gap-3 border-t p-4 text-sm">
+          <Switch checked={Boolean(selected && (documents.find((doc) => doc.id === selected.id)?.visivel_app ?? true))}
+            disabled={!selected || savingVisibility} onCheckedChange={(value) => void changeVisibility(value)} />
+          Visível no APP
+        </label>
+      </section>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { InvoiceSettingsTable } from "./financeiro/InvoiceSettingsTable";
 import { InspectionSettings } from "./pericias/InspectionSettings";
 import { toast } from "sonner";
 import { FINANCE_COLUMNS, PAYABLE_COLUMNS, PERICIA_COLUMNS, getTableColumns } from "@/constants/tablePreferences";
@@ -18,6 +19,7 @@ const sections = [
   { id: "servico", label: "Serviço" },
   { id: "pericias", label: "Perícias" },
   { id: "financeiro", label: "Financeiro" },
+  { id: "fatura", label: "Fatura" },
   { id: "administradores", label: "Administradores" },
   { id: "coeficientes", label: "Coeficientes" },
   { id: "historico", label: "Histórico" },
@@ -171,6 +173,7 @@ export default function Settings() {
           <TableDisplaySettings storageKey={USER_COLUMN_STORAGE.PERITO} labels={USER_COLUMN_SETS.PERITO} title="Tela Principal PERÍTO" />
         </div>}
         {activeSection === "pericias" && <div className="space-y-5"><InspectionSettings /><TableDisplaySettings storageKey="binotto-pericia-columns" labels={PERICIA_COLUMNS} /></div>}
+        {activeSection === "fatura" && <InvoiceSettingsTable />}
         {activeSection === "historico" && <AdminHistory />}
         {activeSection === "servico" && (
           <div className="space-y-3">

@@ -63,6 +63,7 @@ class UsuarioController extends Controller
         $search = trim((string) $request->input('busca', ''));
         $peritos = DB::table('peritos')
             ->select('id', 'nome')
+            ->when($request->filled('id'), fn ($query) => $query->where('id', (int) $request->input('id')))
             ->when($search !== '', fn ($query) => $query->whereRaw('LOWER(nome) LIKE ?', ['%'.mb_strtolower($search).'%']))
             ->orderBy('nome')
             ->get();
@@ -93,6 +94,7 @@ class UsuarioController extends Controller
             ->leftJoin('oficinas', 'oficinas.usuario_id', '=', 'usuarios.id')
             ->leftJoin('tecnicos', 'tecnicos.usuario_id', '=', 'usuarios.id')
             ->with(['oficina', 'tecnico'])
+            ->when($request->filled('id'), fn ($query) => $query->where('usuarios.id', (int) $request->input('id')))
             ->whereIn('usuarios.perfil', ['OFICINA', 'TECNICO'])
             ->where(function ($query) {
                 $query->whereNull('usuarios.nome')
@@ -133,7 +135,7 @@ class UsuarioController extends Controller
                 });
             });
 
-        foreach (['apelido' => 'tecnicos.apelido', 'cpf' => 'tecnicos.cpf', 'telefone' => 'usuarios.numero_telefone', 'email' => 'usuarios.email'] as $filter => $column) {
+        foreach (['responsavel' => 'oficinas.nome_responsavel', 'razao_social' => 'COALESCE(oficinas.razao_social, tecnicos.razao_social_empresa)', 'cnpj' => 'COALESCE(oficinas.cnpj, tecnicos.cnpj)', 'nome_empresa' => 'tecnicos.nome_fantasia_empresa', 'apelido' => 'tecnicos.apelido', 'cpf' => 'tecnicos.cpf', 'telefone' => 'usuarios.numero_telefone', 'email' => 'usuarios.email'] as $filter => $column) {
             if ($request->filled($filter)) {
                 $query->whereRaw("LOWER($column) LIKE ?", ['%'.mb_strtolower(trim((string) $request->input($filter))).'%']);
             }

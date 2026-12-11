@@ -3,11 +3,12 @@ import * as FilterDialog from "@radix-ui/react-dialog";
 import { Filter } from "lucide-react";
 import { Button } from "./button";
 
-export function ColumnFilter({ label, active, onApply, children }: {
+export function ColumnFilter({ label, active, onApply, children, triggerContent }: {
   label: string;
   active: boolean;
   onApply: (data?: FormData) => string | undefined;
   children: ReactNode;
+  triggerContent?: ReactNode;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -42,7 +43,7 @@ export function ColumnFilter({ label, active, onApply, children }: {
     <FilterDialog.Root open={open} onOpenChange={changeOpen} modal={false}>
       <FilterDialog.Trigger ref={trigger} type="button" aria-label={`Filtrar ${label}${active ? " (ativo)" : ""}`}
         className={`inline-flex items-center gap-1.5 rounded px-1.5 py-1 hover:bg-accent ${active ? "bg-primary/15 text-primary" : ""}`}>
-        {label}<Filter className={`h-3.5 w-3.5 shrink-0 ${active ? "fill-current" : ""}`} aria-hidden="true" />
+        {triggerContent ?? label}<Filter className={`h-3.5 w-3.5 shrink-0 ${active ? "fill-current" : ""}`} aria-hidden="true" />
       </FilterDialog.Trigger>
       <FilterDialog.Portal>
         <FilterDialog.Content aria-describedby={undefined} style={position} className="fixed z-50 overflow-y-auto rounded-lg border bg-popover p-4 text-left text-popover-foreground shadow-lg">
