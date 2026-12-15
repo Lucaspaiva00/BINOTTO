@@ -105,6 +105,16 @@ export const userService = {
     return data.document;
   },
 
+  async restoreDocument(id: number, documentId: number, file: File): Promise<OficinaDocument> {
+    const form = new FormData();
+    form.append("documento", file);
+    const { data } = await api.post<{ document: OficinaDocument }>(
+      `${BASE_URL}/${id}/documentos/${documentId}/restaurar`, form,
+      { headers: { "Content-Type": undefined } },
+    );
+    return data.document;
+  },
+
   async downloadDocument(id: number | string, documentId: number): Promise<Blob> {
     const { data } = await api.get<Blob>(
       `${BASE_URL}/${id}/documentos`,

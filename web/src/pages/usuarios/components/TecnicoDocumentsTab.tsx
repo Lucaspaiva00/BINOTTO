@@ -1,3 +1,4 @@
+import axios from "axios";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { FileText, Upload } from "lucide-react";
@@ -25,6 +26,8 @@ export default function TecnicoDocumentsTab({ userId }: Props) {
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<OficinaDocument | null>(null);
   const [preview, setPreview] = useState<{ url: string; mime: string } | null>(null);
+  const [missing, setMissing] = useState(false);
+  const [restoring, setRestoring] = useState(false);
   const [opening, setOpening] = useState(false);
   const [savingVisibility, setSavingVisibility] = useState(false);
   const [uploadingTipo, setUploadingTipo] = useState<string | null>(null);
@@ -49,9 +52,10 @@ export default function TecnicoDocumentsTab({ userId }: Props) {
 
     setUploadingTipo(tipo);
     try {
-      await userService.uploadDocument(userId, file, tipo);
+      const uploaded = await userService.uploadDocument(userId, file, tipo);
       toast.success("Documento enviado");
       await loadDocuments();
+      setSelected(uploaded);
     } catch (error) {
       toast.error(getApiErrorMessage(error));
     } finally {
@@ -66,6 +70,7 @@ export default function TecnicoDocumentsTab({ userId }: Props) {
     let active = true;
     let objectUrl: string | undefined;
     const doc = selected;
+    setMissing(false);
     setPreview(null);
     setOpening(true);
     userService.downloadDocument(userId, doc.id).then((blob) => {
@@ -78,7 +83,14 @@ export default function TecnicoDocumentsTab({ userId }: Props) {
         : doc.mime_type ?? blob.type;
       objectUrl = URL.createObjectURL(new Blob([blob], { type: mime }));
       setPreview({ url: objectUrl, mime });
-    }).catch((error) => {
+    }).catch(async (error) => {
+      if (axios.isAxiosError(error) && error.response?.status === 404 && error.response.data instanceof Blob) {
+        const reason = await error.response.data.text().then(text => JSON.parse(text)).catch(() => null);
+        if (reason?.code === "document_file_missing") {
+          if (active) setMissing(true);
+          return;
+        }
+      }
       if (active) toast.error(getApiErrorMessage(error));
     }).finally(() => {
       if (active) setOpening(false);
@@ -88,6 +100,25 @@ export default function TecnicoDocumentsTab({ userId }: Props) {
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [selected, userId]);
+
+  async function restore(doc: OficinaDocument, file?: File) {
+    if (!file) return;
+    if (doc.tamanho && file.size !== doc.tamanho) {
+      toast.error("O tamanho difere do original. Confira o arquivo selecionado.");
+      return;
+    }
+    setRestoring(true);
+    try {
+      const restored = await userService.restoreDocument(userId, doc.id, file);
+      setDocuments(list => list.map(item => item.id === doc.id ? restored : item));
+      setSelected(current => current?.id === doc.id ? restored : current);
+      toast.success("Documento restaurado.");
+    } catch (error) {
+      toast.error(getApiErrorMessage(error));
+    } finally {
+      setRestoring(false);
+    }
+  }
 
   async function changeVisibility(id: number, visible: boolean) {
     setSavingVisibility(true);
@@ -174,10 +205,26 @@ export default function TecnicoDocumentsTab({ userId }: Props) {
           );
         })}
         </section>
-        <section className="min-w-0 overflow-hidden rounded-xl border">
+        <section className="min-w-0 overflow-hidden rounded-xl border md:sticky md:top-4">
           <h3 className="border-b px-4 py-3 font-semibold">Prévia do documento</h3>
           <div className="flex min-h-64 items-center justify-center p-4">
             {opening ? <Spinner className="size-6" />
+              : missing && selected ? <div role="status" className="space-y-3 text-center text-sm">
+                  <p className="break-all font-medium">{selected.nome}</p>
+                  <p>O cadastro foi mantido, mas o arquivo original está ausente.</p>
+                  {/\.(pdf|png|jpe?g)$/i.test(selected.nome) && <>
+                    <p>Selecione o original{selected.tamanho ? ` de ${selected.tamanho.toLocaleString("pt-BR")} bytes` : ""}. A data e a visibilidade serão mantidas.</p>
+                    <input type="file" hidden ref={el => { inputRefs.current.restore = el; }}
+                      accept=".pdf,.jpg,.jpeg,.png" onChange={event => {
+                        const file = event.target.files?.[0];
+                        event.target.value = "";
+                        void restore(selected, file);
+                      }} />
+                    <Button type="button" disabled={restoring} onClick={() => inputRefs.current.restore?.click()}>
+                      {restoring ? "Restaurando..." : "Reenviar original"}
+                    </Button>
+                  </>}
+                </div>
               : preview?.mime === "application/pdf" ? <iframe className="h-[440px] w-full rounded" title={selected?.nome} src={preview.url} />
               : preview?.mime.startsWith("image/") ? <img className="max-h-[440px] max-w-full object-contain" src={preview.url} alt={selected?.nome} />
               : preview ? <a className="underline" href={preview.url} download={selected?.nome}>Baixar documento</a>

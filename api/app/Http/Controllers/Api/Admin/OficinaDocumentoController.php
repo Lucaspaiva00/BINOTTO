@@ -9,6 +9,7 @@ use App\Models\User;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Str;
@@ -182,6 +183,59 @@ class OficinaDocumentoController extends Controller
         }
     }
 
+    private function storedPath(User $usuario, TecnicoDocumento|OficinaDocumento $documento): ?string
+    {
+        $disk = Storage::disk('public');
+        $ownerFolder = $usuario->perfil === 'TECNICO' ? "tecnicos/{$usuario->tecnico->id}/" : "oficinas/{$usuario->oficina->id}/";
+
+        foreach ([$documento?->arquivo, $documento?->url] as $stored) {
+            if (! is_string($stored) || $stored === '') continue;
+            $candidate = ltrim((string) parse_url($stored, PHP_URL_PATH), '/');
+            $candidate = preg_replace('#^(?:public/)?storage/#', '', $candidate);
+            if (str_starts_with($candidate, $ownerFolder)
+                && ! preg_match('#(?:^|/)\.\.(?:/|$)#', $candidate)
+                && ! str_contains($candidate, '\\')
+                && $disk->exists($candidate)) {
+                return $candidate;
+            }
+        }
+        return null;
+    }
+
+    public function restore(Request $request, int $usuarioId, int $documentoId)
+    {
+        $usuario = $this->resolveUsuario($usuarioId);
+        abort_unless($usuario?->perfil === 'TECNICO' && $usuario->tecnico, 404);
+        $request->validate(['documento' => ['required', 'file', 'max:10240', 'mimes:pdf,png,jpg,jpeg']]);
+        $file = $request->file('documento');
+        $disk = Storage::disk('public');
+        $path = null;
+        try {
+            $documento = DB::transaction(function () use ($usuario, $documentoId, $file, $disk, &$path) {
+                $owner = $usuario->tecnico->id;
+                $doc = TecnicoDocumento::where('tecnico_id', $owner)->lockForUpdate()->findOrFail($documentoId);
+                abort_if($this->storedPath($usuario, $doc) !== null, 409, 'O arquivo já existe. Atualize a página.');
+                $mime = $file->getMimeType();
+                $extension = strtolower(pathinfo($doc->nome, PATHINFO_EXTENSION));
+                $expected = ['pdf' => 'application/pdf', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png'];
+                if (($expected[$extension] ?? null) !== $mime || ($doc->tamanho && $doc->tamanho !== $file->getSize())) {
+                    throw ValidationException::withMessages(['documento' => 'Selecione o original com o mesmo formato e tamanho do registro.']);
+                }
+                $path = $file->storeAs("tecnicos/{$owner}/documentos", Str::uuid().'.'.$extension, 'public');
+                if (!$path || $disk->size($path) !== $file->getSize()) {
+                    throw new Exception('Falha ao gravar documento.');
+                }
+                $doc->update(['arquivo' => $path, 'url' => $path, 'mime_type' => $mime, 'tamanho' => $file->getSize()]);
+                return $doc;
+            });
+        } catch (\Throwable $error) {
+            if ($path) $disk->delete($path);
+            throw $error;
+        }
+
+        return response()->json(['document' => $documento]);
+    }
+
     public function download(int $usuarioId, int $documentoId)
     {
         $usuario = $this->resolveUsuario($usuarioId);
@@ -197,23 +251,11 @@ class OficinaDocumentoController extends Controller
             return response()->json(['message' => 'Documento não encontrado.'], 404);
         }
 
+        abort_unless($documento, 404);
         $disk = Storage::disk('public');
-        $ownerFolder = $usuario->perfil === 'TECNICO' ? "tecnicos/{$usuario->tecnico->id}/" : "oficinas/{$usuario->oficina->id}/";
-        $path = null;
-        foreach ([$documento?->arquivo, $documento?->url] as $stored) {
-            if (! is_string($stored) || $stored === '') continue;
-            $candidate = ltrim((string) parse_url($stored, PHP_URL_PATH), '/');
-            $candidate = preg_replace('#^(?:public/)?storage/#', '', $candidate);
-            if (str_starts_with($candidate, $ownerFolder)
-                && ! preg_match('#(?:^|/)\.\.(?:/|$)#', $candidate)
-                && ! str_contains($candidate, '\\')
-                && $disk->exists($candidate)) {
-                $path = $candidate;
-                break;
-            }
-        }
+        $path = $this->storedPath($usuario, $documento);
         if ($path === null) {
-            return response()->json(['message' => 'Arquivo não encontrado no armazenamento.'], 404);
+            return response()->json(['code' => 'document_file_missing', 'message' => 'Arquivo ausente no armazenamento.'], 404);
         }
 
         $extension = strtolower(pathinfo($documento->nome ?: $path, PATHINFO_EXTENSION));
@@ -229,6 +271,7 @@ class OficinaDocumentoController extends Controller
                 'Content-Type' => $previewMime,
                 'Content-Disposition' => 'inline; filename="' . str_replace(['"', "\\r", "\\n"], '', basename($documento->nome ?: 'documento')) . '"',
                 'X-Content-Type-Options' => 'nosniff',
+                'Cache-Control' => 'private, no-store',
             ]);
         }
 
