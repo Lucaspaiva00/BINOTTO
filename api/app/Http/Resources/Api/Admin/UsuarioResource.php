@@ -27,6 +27,7 @@ class UsuarioResource extends JsonResource
             'secondaryPhoneCountryCode' => $perfil?->codigo_pais_telefone_secundario,
             'secondaryPhoneCountryIso' => $perfil?->iso_pais_telefone_secundario,
             'secondaryPhoneNumber' => $perfil?->telefone_secundario,
+            'additionalPhones' => $this->perfil === 'TECNICO' ? ($perfil?->telefones_adicionais ?? []) : [],
             'secondaryPhoneOwner' => $perfil?->telefone_secundario_titular,
             'secondaryEmail' => $this->perfil === 'OFICINA' ? $this->oficina?->email_secundario : null,
             'tradeName' => match ($this->perfil) {

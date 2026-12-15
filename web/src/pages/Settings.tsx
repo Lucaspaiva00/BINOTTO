@@ -1,7 +1,7 @@
 import { InvoiceSettingsTable } from "./financeiro/InvoiceSettingsTable";
 import { InspectionSettings } from "./pericias/InspectionSettings";
 import { toast } from "sonner";
-import { FINANCE_COLUMNS, PAYABLE_COLUMNS, PERICIA_COLUMNS, getTableColumns } from "@/constants/tablePreferences";
+import { INVOICE_STORAGE, INVOICE_COLUMNS, FINANCE_COLUMNS, PAYABLE_COLUMNS, PERICIA_COLUMNS, getTableColumns } from "@/constants/tablePreferences";
 import { GripVertical } from "lucide-react";
 import { getServiceColumns, getVehicleReference, saveServiceColumns, saveVehicleReference, SERVICE_COLUMNS, SPECIFICATION_COLUMNS, SPECIFICATION_STORAGE_KEY, getWorkshopReference, saveWorkshopReference, type WorkshopReference, type ServiceColumn, type ColumnPreference } from "@/constants/servicePreferences";
 import { AdminHistory } from "./AdminHistory";
@@ -19,7 +19,7 @@ const sections = [
   { id: "servico", label: "Serviço" },
   { id: "pericias", label: "Perícias" },
   { id: "financeiro", label: "Financeiro" },
-  { id: "fatura", label: "Fatura" },
+  { id: "fatura", label: "Faturas" },
   { id: "administradores", label: "Administradores" },
   { id: "coeficientes", label: "Coeficientes" },
   { id: "historico", label: "Histórico" },
@@ -173,7 +173,10 @@ export default function Settings() {
           <TableDisplaySettings storageKey={USER_COLUMN_STORAGE.PERITO} labels={USER_COLUMN_SETS.PERITO} title="Tela Principal PERÍTO" />
         </div>}
         {activeSection === "pericias" && <div className="space-y-5"><InspectionSettings /><TableDisplaySettings storageKey="binotto-pericia-columns" labels={PERICIA_COLUMNS} /></div>}
-        {activeSection === "fatura" && <InvoiceSettingsTable />}
+        {activeSection === "fatura" && <div className="space-y-5">
+          <TableDisplaySettings storageKey={INVOICE_STORAGE} labels={INVOICE_COLUMNS} title="Mostrador de Faturas" />
+          <InvoiceSettingsTable />
+        </div>}
         {activeSection === "historico" && <AdminHistory />}
         {activeSection === "servico" && (
           <div className="space-y-3">

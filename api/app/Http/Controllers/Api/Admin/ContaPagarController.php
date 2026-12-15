@@ -16,6 +16,9 @@ class ContaPagarController extends Controller
 {
     public function index(Request $request)
     {
+        $date = $request->boolean('somente_faturas')
+            ? 'DATE(COALESCE(data_emissao, (SELECT COALESCE(data_servico, data_inicio, servicos.created_at) FROM servicos WHERE servicos.id = contas_pagar.servico_id), data_lancamento, data_vencimento))'
+            : 'DATE(COALESCE((SELECT COALESCE(data_servico, data_inicio, servicos.created_at) FROM servicos WHERE servicos.id = contas_pagar.servico_id), data_emissao, data_lancamento, data_vencimento))';
         $query = ContaPagar::query()->select(array_diff(\Illuminate\Support\Facades\Schema::getColumnListing('contas_pagar'), ['fatura_conteudo']))->with(['oficina', 'tecnico', 'servico.primeiroVeiculo'])
             ->when($request->input('status'), function ($query, $status) {
                 $query->where('status', $status);
@@ -51,12 +54,10 @@ class ContaPagarController extends Controller
             ->when($request->input('busca'), function ($query, $busca) {
                 $query->where('descricao', 'like', "%{$busca}%");
             })
-            ->when($request->input('data_de'), function ($query, $dataDe) {
-                $query->whereDate('data_vencimento', '>=', $dataDe);
-            })
-            ->when($request->input('data_ate'), function ($query, $dataAte) {
-                $query->whereDate('data_vencimento', '<=', $dataAte);
-            })
+            ->when($request->filled('data_de'), fn ($query) => $query->whereRaw("$date >= ?", [$request->input('data_de')]))
+            ->when($request->filled('data_ate'), fn ($query) => $query->whereRaw("$date <= ?", [$request->input('data_ate')]))
+            ->when($request->filled('ordem_data'), fn ($query) =>
+                $query->orderByRaw($date.($request->input('ordem_data') === 'asc' ? ' ASC' : ' DESC')))
             ->orderByDesc('id');
 
         $today = Carbon::today()->toDateString();

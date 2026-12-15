@@ -1,3 +1,6 @@
+import { SelectPage, StatusHeaders, InvoiceData, IncomingStatus } from "./InvoiceColumns";
+import { INVOICE_COLUMNS, INVOICE_STORAGE } from "@/constants/tablePreferences";
+import { DateFilter } from "@/components/ui/date-filter";
 import { PayableDeleteAction } from "./PayableDeleteAction";
 import { useNavigate } from "react-router-dom";
 import { PAYABLE_COLUMNS, getTableColumns } from "@/constants/tablePreferences";
@@ -54,6 +57,7 @@ const FIELD_MAP: Record<string, string> = {
 };
 
 export function Payables({ invoicesOnly = false }: { invoicesOnly?: boolean } = {}) {
+  const [invoiceColumns] = useState(() => getTableColumns(INVOICE_STORAGE, INVOICE_COLUMNS));
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const navigate = useNavigate();
   const [columns] = useState(() => getTableColumns("binotto-payable-columns", PAYABLE_COLUMNS));
@@ -207,10 +211,7 @@ export function Payables({ invoicesOnly = false }: { invoicesOnly?: boolean } = 
   }
 
   const headers: Record<keyof typeof PAYABLE_COLUMNS, ReactNode> = {
-    date: filterColumn("Data", ["data_de", "data_ate"], <div className="space-y-2">
-      <DateInput name="data_de" aria-label="Data inicial" defaultValue={filters.data_de} />
-      <DateInput name="data_ate" aria-label="Data final" defaultValue={filters.data_ate} />
-    </div>),
+    date: filterColumn("Data", ["data_de", "data_ate", "ordem_data"], <DateFilter filters={filters} start="data_de" end="data_ate" />),
     number: textFilter("Número", "numero_fatura"),
     workshop: filterColumn("Técnico", ["tecnico_id"], <select name="tecnico_id" aria-label="Técnico" defaultValue={filters.tecnico_id ?? ""} className="w-full rounded border bg-background p-2">
       <option value="">Todos</option>{technicians.map(tech => <option key={tech.id} value={tech.id}>{tech.name}</option>)}
@@ -250,24 +251,36 @@ export function Payables({ invoicesOnly = false }: { invoicesOnly?: boolean } = 
         <Table className="min-w-max">
           <TableHeader>
             <TableRow>
-              <TableHead>Selecionar</TableHead>
-              {columns.map(id => <TableHead key={id}>{headers[id]}</TableHead>)}
+              <SelectPage items={loading ? [] : items} selected={selectedIds} setSelected={setSelectedIds} />
+              {invoicesOnly ? <>
+                {invoiceColumns.map(id => <TableHead key={id}>
+                  {id === "date" ? headers.date :
+                    id === "number" ? textFilter(INVOICE_COLUMNS.number, "numero_fatura") :
+                    id === "country" ? textFilter(INVOICE_COLUMNS.country, "pais") :
+                    id === "accounting" ? textFilter(INVOICE_COLUMNS.accounting, "contabilidade") :
+                    id === "technician" ? headers.workshop :
+                    INVOICE_COLUMNS[id]}
+                </TableHead>)}
+              </> : <>
+                {columns.map(id => <TableHead key={id}>{headers[id]}</TableHead>)}
               <TableHead className="sticky right-26 min-w-24 border-l bg-card px-2">{filterColumn("Fatura", ["fatura"], <Input name="fatura" aria-label="Fatura" defaultValue={filters.fatura} />)}</TableHead>
               <TableHead className="sticky right-0 min-w-26 border-l bg-card px-2">{filterColumn("Pagar", ["status"], <select name="status" aria-label="Status" defaultValue={filters.status ?? ""} className="w-full rounded border bg-background p-2">
                 <option value="">Todos</option><option value="pendente">Pendente</option><option value="confirmado">Confirmado</option><option value="em_aberto">Em aberto</option><option value="pago">Pago</option><option value="vencido">Vencido</option><option value="cancelado">Cancelado</option>
               </select>, <span title="Pagar" role="img" aria-label="Pagar"><Users className="mx-auto size-5" /></span>)}</TableHead>
+              </>}
+              {invoicesOnly && <StatusHeaders />}
             </TableRow>
           </TableHeader>
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={columns.length + 3} className="text-center py-10">
+                <TableCell colSpan={invoicesOnly ? invoiceColumns.length + 4 : columns.length + 3} className="text-center py-10">
                   <Spinner className="w-6 h-6 mx-auto" />
                 </TableCell>
               </TableRow>
             ) : items.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={columns.length + 3} className="text-center py-10 text-muted-foreground">
+                <TableCell colSpan={invoicesOnly ? invoiceColumns.length + 4 : columns.length + 3} className="text-center py-10 text-muted-foreground">
                   Nenhum lançamento.
                 </TableCell>
               </TableRow>
@@ -281,6 +294,10 @@ export function Payables({ invoicesOnly = false }: { invoicesOnly?: boolean } = 
                         setSelectedIds((ids) => checked ? [...ids, p.id] : ids.filter((id) => id !== p.id));
                       }} />
                   </TableCell>
+                  {invoicesOnly ? <>
+                  <InvoiceData record={p} columns={invoiceColumns} />
+                  <IncomingStatus record={p} />
+                </> : <>
                   {columns.map(id => {
                     const value = {
                       date: formatDate(p.serviceDate ?? p.issueDate ?? p.launchDate ?? p.dueDate),
@@ -299,6 +316,7 @@ export function Payables({ invoicesOnly = false }: { invoicesOnly?: boolean } = 
                     <InvoiceAttachment kind="pagar" id={p.id} attached={p.invoiceAttachment} />
                   </TableCell>
                   <TableCell className="sticky right-0 min-w-26 border-l bg-card px-2"><StatusBadge status={p.status} /></TableCell>
+                </>}
                 </TableRow>
               ))
             )}

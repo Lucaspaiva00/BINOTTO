@@ -316,6 +316,9 @@ class UsuarioController extends Controller
 
         if ($usuario->perfil === 'TECNICO' && $usuario->tecnico) {
             $tecnicoUpdates = $telefoneSecundario;
+            if (array_key_exists('telefones_adicionais', $data)) {
+                $tecnicoUpdates['telefones_adicionais'] = array_values($data['telefones_adicionais']);
+            }
             $map = [
                 'nome_completo' => 'nome_completo',
                 'apelido' => 'apelido',

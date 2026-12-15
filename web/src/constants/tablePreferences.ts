@@ -11,3 +11,9 @@ export function getTableColumns<T extends string>(key: string, labels: Partial<R
     return defaults;
   }
 }
+
+export const INVOICE_COLUMNS = {
+  date: "Data", number: "Nº da fatura", value: "Valor / IVA", technician: "Técnico",
+  company: "Empresa", country: "País da fatura", accounting: "Contabilidade",
+};
+export const INVOICE_STORAGE = "binotto-invoice-columns";

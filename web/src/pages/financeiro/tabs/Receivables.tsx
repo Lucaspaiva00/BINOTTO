@@ -1,3 +1,6 @@
+import { SelectPage, StatusHeaders, InvoiceData } from "./InvoiceColumns";
+import { INVOICE_COLUMNS, INVOICE_STORAGE } from "@/constants/tablePreferences";
+import { DateFilter } from "@/components/ui/date-filter";
 import { useNavigate } from "react-router-dom";
 import { FINANCE_COLUMNS, getTableColumns } from "@/constants/tablePreferences";
 import { ColumnFilter } from "@/components/ui/column-filter";
@@ -6,7 +9,7 @@ import { InvoiceAttachment } from "./InvoiceAttachment";
 import { FinanceRecordDetails } from "./FinanceRecordDetails";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Trash2, MessageCircle, Mail, Minus, Send, ReceiptText } from "lucide-react";
+import { Trash2, MessageCircle, Mail, Minus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DateInput } from "@/components/ui/date-input";
@@ -50,7 +53,7 @@ const frozenInvoiceColumn = "sticky z-10 border-l border-border bg-card";
 const invoiceColumnWidth = "right-[150px] w-[100px] min-w-[100px] max-w-[100px] truncate";
 const invoiceStatusColumnWidth = "w-[50px] min-w-[50px] max-w-[50px] truncate px-0!";
 
-function invoiceCells(record: Receivable, onOpen: () => void) {
+function invoiceCells(record: Receivable, onOpen: () => void, invoicesOnly: boolean) {
   const installments = record.installments ?? [];
   const receivedAmount = installments.reduce((sum, part) => sum + Number(part.valor_pago ?? 0), 0);
   const received = ["recebido", "pago"].includes(record.status) || record.invoiceStatus === "paga"
@@ -59,18 +62,18 @@ function invoiceCells(record: Receivable, onOpen: () => void) {
   const channels = record.invoiceChannels ?? [];
   const payment = record.technicianPayment;
   return <>
-    <TableCell className={`text-center ${frozenInvoiceColumn} ${invoiceColumnWidth}`}>
+    {!invoicesOnly && <TableCell className={`text-center ${frozenInvoiceColumn} ${invoiceColumnWidth}`}>
       {record.invoiceNumber ? record.invoiceAttachment
         ? <InvoiceAttachment kind="receber" id={record.id} attached label={record.invoiceNumber} />
         : <Button variant="link" size="sm" className="max-w-full px-0" title={record.invoiceNumber}
             onClick={onOpen}><span className="truncate">{record.invoiceNumber}</span></Button>
         : dash}
-    </TableCell>
-    <TableCell className={`text-center right-[100px] ${frozenInvoiceColumn} ${invoiceStatusColumnWidth}`} title={channels.length ? "Canais de envio" : "Canal de envio não registrado"}>
+    </TableCell>}
+    <TableCell className={`text-center right-[100px] ${frozenInvoiceColumn} ${invoiceStatusColumnWidth}`} title={channels.length ? "Canais de envio" : record.invoiceStatus === "enviada" ? "Enviada" : "Canal de envio não registrado"}>
       {channels.length ? <span className="inline-flex gap-1">
         {channels.includes("whatsapp") && <MessageCircle className="size-4 text-emerald-500" aria-label="WhatsApp" />}
         {channels.includes("email") && <Mail className="size-4 text-sky-500" aria-label="E-mail" />}
-      </span> : dash}
+      </span> : record.invoiceStatus === "enviada" ? dot("green", "Enviada") : dash}
     </TableCell>
     <TableCell className={`text-center right-[50px] ${frozenInvoiceColumn} ${invoiceStatusColumnWidth}`}>{received ? dot("green", "Recebimento total") : partial ? dot("yellow", "Recebimento parcial") : dash}</TableCell>
     <TableCell className={`text-center right-[0px] ${frozenInvoiceColumn} ${invoiceStatusColumnWidth}`}>{!(received || partial) || !payment ? dash : payment === "total"
@@ -214,6 +217,7 @@ const FIELD_MAP: Record<string, string> = {
 };
 
 export function Receivables({ invoicesOnly = false }: { invoicesOnly?: boolean } = {}) {
+  const [invoiceColumns] = useState(() => getTableColumns(INVOICE_STORAGE, INVOICE_COLUMNS));
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const navigate = useNavigate();
   const [visibleColumns] = useState(() => getTableColumns("binotto-finance-columns", FINANCE_COLUMNS));
@@ -390,12 +394,19 @@ export function Receivables({ invoicesOnly = false }: { invoicesOnly?: boolean }
         <Table className="min-w-max [&_td]:px-2 [&_th]:px-2">
           <TableHeader>
             <TableRow>
-              <TableHead>Selecionar</TableHead>
+              <SelectPage items={loading ? [] : items} selected={selectedIds} setSelected={setSelectedIds} />
+                {invoicesOnly ? <>
+                {invoiceColumns.map(id => <TableHead key={id}>
+                  {id === "date" ? filter("Data", ["servico_de", "servico_ate", "ordem_data"], <DateFilter filters={filters} start="servico_de" end="servico_ate" />) :
+                    id === "number" ? textFilter(INVOICE_COLUMNS.number, "numero_fatura") :
+                    id === "country" ? textFilter(INVOICE_COLUMNS.country, "pais") :
+                    id === "accounting" ? textFilter(INVOICE_COLUMNS.accounting, "contabilidade") :
+                    id === "technician" ? textFilter(INVOICE_COLUMNS.technician, "tecnico") :
+                    INVOICE_COLUMNS[id]}
+                </TableHead>)}
+              </> : <>
                 {columns.map(id => <TableHead key={id} className={id === "value" && showVat ? undefined : "max-w-40 truncate"}>{ {
-                  date: filter("Data", ["servico_de", "servico_ate"], <>
-                <DateInput name="servico_de" aria-label="De" defaultValue={filters.servico_de} />
-                <DateInput name="servico_ate" aria-label="Até" defaultValue={filters.servico_ate} />
-              </>),
+                  date: filter("Data", ["servico_de", "servico_ate", "ordem_data"], <DateFilter filters={filters} start="servico_de" end="servico_ate" />),
                   city: textFilter("Cidade", "cidade"),
                   country: textFilter("País", "pais"),
                   vat: filter("IVA", ["iva"], <Input type="number" min="0" step="0.01" name="iva" aria-label="IVA" defaultValue={filters.iva} />),
@@ -424,21 +435,20 @@ export function Receivables({ invoicesOnly = false }: { invoicesOnly?: boolean }
               </>),
                 }[id]}</TableHead>)}
               <TableHead className={`text-center ${frozenInvoiceColumn} ${invoiceColumnWidth}`}>{textFilter("Fatura", "numero_fatura")}</TableHead>
-              <TableHead className={`text-center text-xs right-[100px] ${frozenInvoiceColumn} ${invoiceStatusColumnWidth}`} ><span title="Enviada" role="img" aria-label="Enviada"><Send className="mx-auto size-5" /></span></TableHead>
-              <TableHead className={`text-center text-xs right-[50px] ${frozenInvoiceColumn} ${invoiceStatusColumnWidth}`} ><span title="Recebida" role="img" aria-label="Recebida"><ReceiptText className="mx-auto size-5" /></span></TableHead>
-              <TableHead className={`text-center text-xs right-[0px] ${frozenInvoiceColumn} ${invoiceStatusColumnWidth}`} ><span title="Pago" role="img" aria-label="Pago" className="mx-auto inline-grid size-5 place-items-center rounded-full border border-current text-sm font-bold">$</span></TableHead>
+              </>}
+              <StatusHeaders />
             </TableRow>
           </TableHeader>
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={columns.length + 5} className="text-center py-10">
+                <TableCell colSpan={invoicesOnly ? invoiceColumns.length + 4 : columns.length + 5} className="text-center py-10">
                   <Spinner className="w-6 h-6 mx-auto" />
                 </TableCell>
               </TableRow>
             ) : items.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={columns.length + 5} className="text-center py-10 text-muted-foreground">
+                <TableCell colSpan={invoicesOnly ? invoiceColumns.length + 4 : columns.length + 5} className="text-center py-10 text-muted-foreground">
                   Nenhum lançamento.
                 </TableCell>
               </TableRow>
@@ -452,7 +462,11 @@ export function Receivables({ invoicesOnly = false }: { invoicesOnly?: boolean }
                         setSelectedIds((ids) => checked ? [...ids, r.id] : ids.filter((id) => id !== r.id));
                       }} />
                   </TableCell>
-                {columns.map(id => {
+                {invoicesOnly ? <>
+                  <InvoiceData record={r} columns={invoiceColumns} />
+
+                </> : <>
+                  {columns.map(id => {
                   const value = {
                   date: formatDate(r.serviceDate ?? r.issueDate ?? r.launchDate ?? r.dueDate),
                   city: r.city || "—",
@@ -475,7 +489,8 @@ export function Receivables({ invoicesOnly = false }: { invoicesOnly?: boolean }
                   }
                   return <TableCell key={id}><span className="block max-w-40 truncate" title={value}>{value}</span></TableCell>;
                 })}
-                  {invoiceCells(r, () => setViewing(r))}
+                </>}
+                {invoiceCells(r, () => setViewing(r), invoicesOnly)}
                 </TableRow>
               ))
             )}

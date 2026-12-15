@@ -1,6 +1,7 @@
+import { useLocation } from "react-router-dom";
 import { createPortal } from "react-dom";
 import ProfileSection from "./ProfileSection";
-import { useEffect, useState } from "react";
+import { useRef, useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -30,19 +31,29 @@ const FIELD_MAP: Record<string, string> = {
   banco_nome: "bankName", banco_iban: "bankIban", banco_swift: "bankSwift", banco_endereco: "bankAddress",
 };
 
+function extraPhones(user: AppUser): NonNullable<AppUser["additionalPhones"]> {
+  const phones = user.additionalPhones ?? [];
+  if (!user.secondaryPhoneNumber) return phones;
+  return [{
+    numero_telefone: user.secondaryPhoneNumber,
+    codigo_pais_telefone: user.secondaryPhoneCountryCode ?? "+55",
+    iso_pais_telefone: user.secondaryPhoneCountryIso ?? "BR",
+    responsavel: user.secondaryPhoneOwner,
+  }, ...phones];
+}
+
 type Props = { user: AppUser; onUserUpdated: (user: AppUser) => void; topActionsTarget: HTMLDivElement | null };
 
 export default function TecnicoProfileTab({ user, onUserUpdated, topActionsTarget }: Props) {
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(Boolean(useLocation().state?.editProfile));
   const [name, setName] = useState(user.name ?? "");
   const [nickname, setNickname] = useState(user.nickname ?? "");
   const [documentValue, setDocumentValue] = useState(user.document ?? "");
   const [email, setEmail] = useState(user.email);
   const [phone, setPhone] = useState<PhoneValue>({ codigo_pais_telefone: user.phoneCountryCode ?? "+55", numero_telefone: user.phoneNumber ?? "", iso_pais_telefone: user.phoneCountryIso ?? "BR" });
   const [phoneOwner, setPhoneOwner] = useState(user.phoneOwner ?? "");
-  const [showSecondPhone, setShowSecondPhone] = useState(Boolean(user.secondaryPhoneNumber));
-  const [whatsapp, setWhatsapp] = useState<PhoneValue>({ codigo_pais_telefone: user.secondaryPhoneCountryCode ?? "+55", numero_telefone: user.secondaryPhoneNumber ?? "", iso_pais_telefone: user.secondaryPhoneCountryIso ?? "BR" });
-  const [whatsappOwner, setWhatsappOwner] = useState(user.secondaryPhoneOwner ?? "");
+  const previousUser = useRef(user);
+  const [additional, setAdditional] = useState(() => extraPhones(user));
   const [languages, setLanguages] = useState(user.languages ?? []);
   const [street, setStreet] = useState(user.street ?? "");
   const [number, setNumber] = useState(user.number ?? "");
@@ -75,24 +86,23 @@ export default function TecnicoProfileTab({ user, onUserUpdated, topActionsTarge
   useEffect(() => {
     setName(user.name ?? ""); setNickname(user.nickname ?? ""); setDocumentValue(user.document ?? ""); setEmail(user.email);
     setPhone({ codigo_pais_telefone: user.phoneCountryCode ?? "+55", numero_telefone: user.phoneNumber ?? "", iso_pais_telefone: user.phoneCountryIso ?? "BR" });
-    setPhoneOwner(user.phoneOwner ?? ""); setShowSecondPhone(Boolean(user.secondaryPhoneNumber));
-    setWhatsapp({ codigo_pais_telefone: user.secondaryPhoneCountryCode ?? "+55", numero_telefone: user.secondaryPhoneNumber ?? "", iso_pais_telefone: user.secondaryPhoneCountryIso ?? "BR" });
-    setWhatsappOwner(user.secondaryPhoneOwner ?? ""); setLanguages(user.languages ?? []);
+    setPhoneOwner(user.phoneOwner ?? ""); setAdditional(extraPhones(user)); setLanguages(user.languages ?? []);
     setStreet(user.street ?? ""); setNumber(user.number ?? ""); setComplement(user.complement ?? ""); setCity(user.city ?? "");
     setState(user.state ?? ""); setZip(user.zip ?? ""); setCountryIso(user.country ?? "");
     setTradeName(user.tradeName ?? ""); setCompanyName(user.companyName ?? ""); setCompanyDocument(user.companyDocument ?? "");
     setCompanyAddress(user.companyAddress ?? ""); setSameCompanyAddress(false); setSameBankAddress(false);
     setBankName(user.bankName ?? ""); setBankIban(user.bankIban ?? "");
-    setBankSwift(user.bankSwift ?? ""); setBankAddress(user.bankAddress ?? ""); setEditing(false); markSaved();
+    setBankSwift(user.bankSwift ?? ""); setBankAddress(user.bankAddress ?? "");
+    if (previousUser.current !== user) setEditing(false);
+    previousUser.current = user;
+    markSaved();
   }, [user, markSaved]);
 
   function cancelEditing() {
     if (!confirmDiscard()) return;
     setName(user.name ?? ""); setNickname(user.nickname ?? ""); setDocumentValue(user.document ?? ""); setEmail(user.email);
     setPhone({ codigo_pais_telefone: user.phoneCountryCode ?? "+55", numero_telefone: user.phoneNumber ?? "", iso_pais_telefone: user.phoneCountryIso ?? "BR" });
-    setPhoneOwner(user.phoneOwner ?? ""); setShowSecondPhone(Boolean(user.secondaryPhoneNumber));
-    setWhatsapp({ codigo_pais_telefone: user.secondaryPhoneCountryCode ?? "+55", numero_telefone: user.secondaryPhoneNumber ?? "", iso_pais_telefone: user.secondaryPhoneCountryIso ?? "BR" });
-    setWhatsappOwner(user.secondaryPhoneOwner ?? ""); setLanguages(user.languages ?? []);
+    setPhoneOwner(user.phoneOwner ?? ""); setAdditional(extraPhones(user)); setLanguages(user.languages ?? []);
     setStreet(user.street ?? ""); setNumber(user.number ?? ""); setComplement(user.complement ?? ""); setCity(user.city ?? ""); setState(user.state ?? ""); setZip(user.zip ?? ""); setCountryIso(user.country ?? "");
     setTradeName(user.tradeName ?? ""); setCompanyName(user.companyName ?? ""); setCompanyDocument(user.companyDocument ?? ""); setCompanyAddress(user.companyAddress ?? "");
     setBankName(user.bankName ?? ""); setBankIban(user.bankIban ?? ""); setBankSwift(user.bankSwift ?? ""); setBankAddress(user.bankAddress ?? "");
@@ -103,14 +113,16 @@ export default function TecnicoProfileTab({ user, onUserUpdated, topActionsTarge
     e.preventDefault(); if (!editing) return;
     setSubmitting(true); setErrors({});
     try {
+      const [secondary, ...remaining] = additional.filter(item => item.numero_telefone.trim());
       const data = await userService.update(user.id, {
         nome_completo: name.trim(), apelido: nickname.trim() || null, documento: documentValue.trim() || null,
         email: email.trim().toLowerCase(), codigo_pais_telefone: phone.codigo_pais_telefone, numero_telefone: phone.numero_telefone,
         telefone_titular: phoneOwner.trim() || null, iso_pais_telefone: phone.iso_pais_telefone,
-        telefone_secundario: showSecondPhone ? (whatsapp.numero_telefone || null) : null,
-        telefone_secundario_titular: showSecondPhone && whatsapp.numero_telefone ? (whatsappOwner.trim() || null) : null,
-        codigo_pais_telefone_secundario: showSecondPhone && whatsapp.numero_telefone ? whatsapp.codigo_pais_telefone : null,
-        iso_pais_telefone_secundario: showSecondPhone && whatsapp.numero_telefone ? whatsapp.iso_pais_telefone : null,
+        telefones_adicionais: remaining,
+        telefone_secundario: secondary?.numero_telefone ?? null,
+        telefone_secundario_titular: secondary?.responsavel?.trim() || null,
+        codigo_pais_telefone_secundario: secondary?.codigo_pais_telefone ?? null,
+        iso_pais_telefone_secundario: secondary?.iso_pais_telefone ?? null,
         rua: street.trim() || null, numero: number.trim() || null, complemento: complement.trim() || null,
         cidade: city.trim() || null, estado: state.trim() || null, cep: zip.trim() || null, pais: countryIso || null,
         nome_fantasia_empresa: tradeName.trim() || null, razao_social_empresa: companyName.trim() || null,
@@ -153,8 +165,33 @@ export default function TecnicoProfileTab({ user, onUserUpdated, topActionsTarge
           <ProfileSection title="Dados do técnico">
             <div className={fieldClass}><Label>Nome</Label><Input disabled={!editing} value={name} onChange={(e) => setName(e.target.value)} />{errors.name && <p className="text-xs text-destructive">{errors.name}</p>}</div>
             <div className={fieldClass}><Label>Apelido</Label><Input disabled={!editing} value={nickname} onChange={(e) => setNickname(e.target.value)} />{errors.nickname && <p className="text-xs text-destructive">{errors.nickname}</p>}</div>
-            <div className="grid gap-3 sm:grid-cols-2"><div className={fieldClass}><Label>Celular</Label><PhoneInput disabled={!editing} label="" value={phone} onChange={setPhone} error={errors.phone} /></div><div className={fieldClass}><Label>Responsável</Label><Input disabled={!editing} aria-label="Responsável pelo celular" value={phoneOwner} onChange={(e) => setPhoneOwner(e.target.value)} placeholder="Titular do número" /></div></div>
-            {showSecondPhone ? <div className={fieldClass}><div className="flex justify-between items-center"><Label>Celular adicional</Label>{editing && <Button type="button" size="sm" variant="ghost" onClick={() => { setShowSecondPhone(false); setWhatsapp({ ...whatsapp, numero_telefone: "" }); markDirty(); }}><Trash2 className="w-4 h-4 mr-1" />Remover</Button>}</div><PhoneInput disabled={!editing} label="" value={whatsapp} onChange={setWhatsapp} error={errors.whatsapp} /><Input disabled={!editing} aria-label="Responsável pelo celular adicional" value={whatsappOwner} onChange={(e) => setWhatsappOwner(e.target.value)} placeholder="Titular do número" /></div> : editing && <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => { setShowSecondPhone(true); markDirty(); }}><Plus className="w-4 h-4 mr-1" />Adicionar número</Button>}
+            <div className="flex items-center justify-between gap-2">
+              <Label>Celular</Label>
+              {editing && <Button type="button" variant="ghost" size="sm" onClick={() => {
+                setAdditional([...additional, { ...phone, numero_telefone: "", responsavel: "" }]);
+                markDirty();
+              }}><Plus className="size-4" />Adicionar número</Button>}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <PhoneInput disabled={!editing} label="" value={phone} onChange={setPhone} error={errors.phone} />
+              <Input disabled={!editing} aria-label="Responsável pelo celular" placeholder="Responsável" value={phoneOwner} onChange={e => setPhoneOwner(e.target.value)} />
+            </div>
+            {additional.map((item, index) => {
+              function update(next: typeof item) {
+                setAdditional(additional.map((old, i) => i === index ? next : old));
+                markDirty();
+              }
+              return <div key={index} className="grid gap-3 sm:grid-cols-2">
+                <PhoneInput disabled={!editing} label="" value={item} onChange={value => update({ ...item, ...value })} error={index === 0 ? errors.whatsapp : undefined} />
+                <div className="flex gap-1">
+                  <Input disabled={!editing} aria-label={`Responsável pelo celular ${index+2}`} placeholder="Responsável" value={item.responsavel ?? ""} onChange={e => update({ ...item, responsavel: e.target.value })} />
+                  {editing && <Button type="button" variant="ghost" size="icon" aria-label={`Remover celular ${index+2}`} onClick={() => {
+                    setAdditional(additional.filter((_, i) => i !== index));
+                    markDirty();
+                  }}><Trash2 className="size-4" /></Button>}
+                </div>
+              </div>;
+            })}
             <div className={fieldClass}><Label>E-mail</Label><Input disabled={!editing} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />{errors.email && <p className="text-xs text-destructive">{errors.email}</p>}</div>
             <div className={fieldClass}><Label>CPF</Label><Input disabled={!editing} value={documentValue} onChange={(e) => setDocumentValue(e.target.value)} />{errors.document && <p className="text-xs text-destructive">{errors.document}</p>}</div>
             <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-3"><div className={fieldClass}><Label>Rua</Label><Input disabled={!editing} value={street} onChange={(e) => setStreet(e.target.value)} /></div>
@@ -173,14 +210,14 @@ export default function TecnicoProfileTab({ user, onUserUpdated, topActionsTarge
             <div className={fieldClass}><Label>Nome da empresa</Label><Input disabled={!editing} value={tradeName} onChange={(e) => setTradeName(e.target.value)} /></div>
             <div className={fieldClass}><Label>Razão social</Label><Input disabled={!editing} value={companyName} onChange={(e) => setCompanyName(e.target.value)} /></div>
             <div className={fieldClass}><Label>CNPJ</Label><Input disabled={!editing} value={companyDocument} onChange={(e) => setCompanyDocument(e.target.value)} /></div>
-            <div className={fieldClass}><Label>Endereço da empresa</Label><Input disabled={!editing || sameCompanyAddress} value={displayedCompanyAddress} onChange={(e) => setCompanyAddress(e.target.value)} />{editing && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={sameCompanyAddress} onChange={(e) => { setSameCompanyAddress(e.target.checked); markDirty(); }} />Usar o mesmo do cadastro</label>}</div>
+            <div className={fieldClass}><div className="flex flex-wrap items-center justify-between gap-2"><Label>Endereço da empresa</Label>{editing && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={sameCompanyAddress} onChange={(e) => { setSameCompanyAddress(e.target.checked); markDirty(); }} />Usar o mesmo do cadastro</label>}</div><Input disabled={!editing || sameCompanyAddress} value={displayedCompanyAddress} onChange={(e) => setCompanyAddress(e.target.value)} /></div>
           </ProfileSection>
           <div aria-hidden="true" className="h-4" />
           <ProfileSection title="Dados bancários">
             <div className={fieldClass}><Label>Titular da conta</Label><Input disabled={!editing} value={bankName} onChange={(e) => setBankName(e.target.value)} /></div>
             <div className={fieldClass}><Label>IBAN</Label><Input disabled={!editing} value={bankIban} onChange={(e) => setBankIban(e.target.value)} /></div>
             <div className={fieldClass}><Label>SWIFT/BIC</Label><Input disabled={!editing} value={bankSwift} onChange={(e) => setBankSwift(e.target.value)} /></div>
-            <div className={fieldClass}><Label>Endereço cadastrado no banco</Label><Input disabled={!editing || sameBankAddress} value={displayedBankAddress} onChange={(e) => setBankAddress(e.target.value)} />{editing && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={sameBankAddress} onChange={(e) => { setSameBankAddress(e.target.checked); markDirty(); }} />Usar o mesmo do cadastro empresarial</label>}</div>
+            <div className={fieldClass}><div className="flex flex-wrap items-center justify-between gap-2"><Label>Endereço cadastrado no banco</Label>{editing && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={sameBankAddress} onChange={(e) => { setSameBankAddress(e.target.checked); markDirty(); }} />Usar o mesmo do cadastro empresarial</label>}</div><Input disabled={!editing || sameBankAddress} value={displayedBankAddress} onChange={(e) => setBankAddress(e.target.value)} /></div>
           </ProfileSection>
         </div>
       </div>

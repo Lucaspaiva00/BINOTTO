@@ -1,3 +1,4 @@
+import UserSuspendAction from "./components/UserSuspendAction";
 import { InspectorProfileDialog, inspectorFields } from "./components/InspectorProfileDialog";
 import { ColumnFilter } from "@/components/ui/column-filter";
 import { useEffect, useState } from "react";
@@ -25,6 +26,7 @@ const userFilters = { id: "id", responsible: "responsavel", legalName: "razao_so
 const stickyMenu = "sticky right-0 z-10 border-l bg-card text-right";
 
 export default function UsersList() {
+  const [menuId, setMenuId] = useState<AppUser["id"] | null>(null);
   const navigate = useNavigate();
   const [type, setType] = useState<TypeFilter>("TECNICO");
   const [status, setStatus] = useState<StatusFilter>("all");
@@ -140,10 +142,20 @@ export default function UsersList() {
             ) : users.length === 0 && inspectors.length === 0 ? (
               <TableRow><TableCell colSpan={columns.length + 1} className="text-center py-10 text-muted-foreground">Nenhum usuário encontrado.</TableCell></TableRow>
             ) : (
-              <> {users.map((u) => (
+              <>{users.map((u) => (
                 <TableRow key={u.id} onClick={() => navigate(`/usuarios/${u.id}`)} className="cursor-pointer hover:bg-accent/50">
                   {columns.map((column) => <TableCell key={column}>{renderUserColumn(u, column)}</TableCell>)}
-                  <TableCell className={stickyMenu}><Button size="icon" variant="ghost" aria-label={`Abrir usuário ${u.name}`} onClick={event => { event.stopPropagation(); navigate(`/usuarios/${u.id}`); }}><Menu className="size-4" /></Button></TableCell>
+                  <TableCell className={stickyMenu} onClick={event => event.stopPropagation()}>
+                    {u.profile === "TECNICO" ? (
+                      <div className="flex justify-end items-center gap-2">
+                        {menuId === u.id && <>
+                          <Button size="sm" variant="outline" onClick={() => navigate(`/usuarios/${u.id}`, { state: { editProfile: true } })}>Editar</Button>
+                          <UserSuspendAction compact user={u} onUserUpdated={() => { setMenuId(null); reloadInspectors(n => n + 1); }} />
+                        </>}
+                        <Button size="icon" variant="ghost" aria-expanded={menuId === u.id} aria-label={`Menu de ${u.name}`}
+                          onClick={() => setMenuId(menuId === u.id ? null : u.id)}><Menu className="size-4" /></Button>
+                      </div>
+                    ) : <Button size="icon" variant="ghost" aria-label={`Abrir usuário ${u.name}`} onClick={event => { event.stopPropagation(); navigate(`/usuarios/${u.id}`); }}><Menu className="size-4" /></Button>}</TableCell>
                 </TableRow>
               ))}
                 {(type === "PERITO" || page === 1) && inspectors.map(inspector => <TableRow key={`inspector-${inspector.id}`}>

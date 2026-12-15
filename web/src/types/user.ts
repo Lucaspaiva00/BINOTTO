@@ -1,3 +1,4 @@
+type AdditionalPhone = import("@/components/ui/phone-input").PhoneValue & { responsavel?: string | null };
 export type UserStatus = "ativo" | "desativado";
 export type PaymentTerms = "semanal" | "quinzenal" | "mensal" | "personalizado";
 
@@ -18,6 +19,7 @@ export interface AppUser {
   secondaryPhoneCountryCode?: string | null;
   secondaryPhoneCountryIso?: string | null;
   secondaryPhoneNumber?: string | null;
+  additionalPhones?: AdditionalPhone[];
   secondaryPhoneOwner?: string | null;
   secondaryEmail?: string | null;
   tradeName?: string | null;
@@ -85,6 +87,7 @@ export interface CreateUserPayload {
   banco_nome?: string | null; banco_iban?: string | null; banco_swift?: string | null; banco_endereco?: string | null;
   prazo_pagamento?: string | null;
   codigo_pais_telefone_secundario?: string | null; iso_pais_telefone_secundario?: string | null;
+  telefones_adicionais?: AdditionalPhone[];
   telefone_secundario_titular?: string | null;
 }
 
@@ -106,6 +109,7 @@ export interface UpdateUserPayload {
   telefone_titular?: string | null;
   iso_pais_telefone?: string | null;
   telefone_secundario?: string | null;
+  telefones_adicionais?: AdditionalPhone[];
   telefone_secundario_titular?: string | null;
   codigo_pais_telefone_secundario?: string | null;
   iso_pais_telefone_secundario?: string | null;

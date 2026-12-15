@@ -16,7 +16,9 @@ class ContaReceberController extends Controller
 {
     public function index(Request $request)
     {
-        $date = 'DATE(COALESCE((SELECT COALESCE(data_servico, data_inicio, servicos.created_at) FROM servicos WHERE servicos.id = contas_receber.servico_id), data_emissao, data_lancamento, data_vencimento))';
+        $date = $request->boolean('somente_faturas')
+            ? 'DATE(COALESCE(data_emissao, (SELECT COALESCE(data_servico, data_inicio, servicos.created_at) FROM servicos WHERE servicos.id = contas_receber.servico_id), data_lancamento, data_vencimento))'
+            : 'DATE(COALESCE((SELECT COALESCE(data_servico, data_inicio, servicos.created_at) FROM servicos WHERE servicos.id = contas_receber.servico_id), data_emissao, data_lancamento, data_vencimento))';
         $payments = ContaPagar::query()->whereColumn('contas_pagar.servico_id', 'contas_receber.servico_id')
             ->whereNotNull('contas_pagar.tecnico_id')->where('status', '!=', 'cancelado')->where('valor_a_pagar', '>', 0);
         $query = ContaReceber::query()->select(array_diff(\Illuminate\Support\Facades\Schema::getColumnListing('contas_receber'), ['fatura_conteudo']))->with(['oficina', 'tecnico', 'servico.primeiroVeiculo'])
@@ -94,6 +96,8 @@ class ContaReceberController extends Controller
             ->when($request->input('busca'), function ($query, $busca) {
                 $query->where('descricao', 'like', "%{$busca}%");
             })
+            ->when($request->filled('ordem_data'), fn ($query) =>
+                $query->orderByRaw($date.($request->input('ordem_data') === 'asc' ? ' ASC' : ' DESC')))
             ->orderByDesc('id');
 
         $summaryQuery = (clone $query)->reorder()->select([

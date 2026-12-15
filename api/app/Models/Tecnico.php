@@ -20,6 +20,7 @@ class Tecnico extends Model
         'disponibilidade_geografica',
         'telefone_secundario',
         'telefone_secundario_titular',
+        'telefones_adicionais',
         'codigo_pais_telefone_secundario',
         'iso_pais_telefone_secundario',
         'data_nascimento',
@@ -43,6 +44,7 @@ class Tecnico extends Model
     ];
 
     protected $casts = [
+        'telefones_adicionais' => 'array',
         'disponibilidade_geografica' => 'array',
         'idiomas' => 'array',
     ];

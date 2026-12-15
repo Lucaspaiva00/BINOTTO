@@ -1,3 +1,4 @@
+import { DateFilter } from "@/components/ui/date-filter";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ColumnFilter } from "@/components/ui/column-filter";
 import { getServiceColumns, getWorkshopReference, SERVICE_COLUMNS, type ServiceColumn } from "@/constants/servicePreferences";
@@ -11,7 +12,6 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { DateInput } from "@/components/ui/date-input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -231,11 +231,7 @@ export default function ServicosList() {
   }
 
   const headers: Partial<Record<ServiceColumn, ReactNode>> = {
-    date: filterColumn("Data", ["data_inicial", "data_final", "ordem_data"], <>
-                <div className="space-y-1"><Label htmlFor="service-date-order">Ordem</Label><select id="service-date-order" name="ordem_data" defaultValue={filters.ordem_data ?? ""} className="h-10 w-full rounded-md border bg-background px-2"><option value="">Mais recentes primeiro</option><option value="asc">Data crescente</option><option value="desc">Data decrescente</option></select></div>
-                <div className="space-y-1"><Label htmlFor="filter-start">Data inicial</Label><DateInput id="filter-start" name="data_inicial" defaultValue={filters.data_inicial} /></div>
-                <div className="space-y-1"><Label htmlFor="filter-end">Data final</Label><DateInput id="filter-end" name="data_final" defaultValue={filters.data_final} /></div>
-              </>),
+    date: filterColumn("Data", ["data_inicial", "data_final", "ordem_data"], <DateFilter filters={filters} start="data_inicial" end="data_final" />),
     brand: filterColumn("Marca", ["marca"], <Input name="marca" aria-label="Marca" defaultValue={filters.marca} />),
     model: filterColumn("Modelo", ["modelo"], <Input name="modelo" aria-label="Modelo" defaultValue={filters.modelo} />),
     notes: filterColumn("Observação", ["observacoes"], <Input name="observacoes" aria-label="Observação" defaultValue={filters.observacoes} />),
