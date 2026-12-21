@@ -21,6 +21,7 @@ export interface ListReceivablesParams {
   page?: number;
   per_page?: number;
   somente_faturas?: boolean;
+  painel_faturas?: boolean;
 }
 
 export interface ReceivableSummary {
@@ -29,7 +30,7 @@ export interface ReceivableSummary {
   open_invoices: number;
 }
 
-export type ReceivablesResponse = PaginatedResponse<Receivable> & { summary: ReceivableSummary };
+export type ReceivablesResponse = PaginatedResponse<Receivable> & { invoiceTotals?: import("@/types/finance").InvoiceTotals; summary: ReceivableSummary };
 
 export const receivableService = {
   async list(params?: ListReceivablesParams): Promise<ReceivablesResponse> {

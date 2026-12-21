@@ -1,4 +1,3 @@
-import { InvoiceSettingsTable } from "./financeiro/InvoiceSettingsTable";
 import { InspectionSettings } from "./pericias/InspectionSettings";
 import { toast } from "sonner";
 import { INVOICE_STORAGE, INVOICE_COLUMNS, FINANCE_COLUMNS, PAYABLE_COLUMNS, PERICIA_COLUMNS, getTableColumns } from "@/constants/tablePreferences";
@@ -175,7 +174,6 @@ export default function Settings() {
         {activeSection === "pericias" && <div className="space-y-5"><InspectionSettings /><TableDisplaySettings storageKey="binotto-pericia-columns" labels={PERICIA_COLUMNS} /></div>}
         {activeSection === "fatura" && <div className="space-y-5">
           <TableDisplaySettings storageKey={INVOICE_STORAGE} labels={INVOICE_COLUMNS} title="Mostrador de Faturas" />
-          <InvoiceSettingsTable />
         </div>}
         {activeSection === "historico" && <AdminHistory />}
         {activeSection === "servico" && (

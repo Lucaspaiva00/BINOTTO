@@ -1,3 +1,4 @@
+import { clearListState } from "@/hooks/useListState";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { authService } from "@/services/authService";
@@ -56,6 +57,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
   function logout() {
     tokenStorage.remove();
     localStorage.removeItem(USER_KEY);
+    clearListState();
     setUser(null);
   }
 

@@ -1,3 +1,4 @@
+import { useListFilters } from "@/hooks/useListState";
 import { DateFilter } from "@/components/ui/date-filter";
 import { ColumnFilter } from "@/components/ui/column-filter";
 import { PERICIA_COLUMNS, getTableColumns } from "@/constants/tablePreferences";
@@ -27,10 +28,9 @@ function displayValue(pericia: Pericia): number | null {
 export default function PericiasList() {
   const navigate = useNavigate();
   const [columns] = useState(() => getTableColumns("binotto-pericia-columns", PERICIA_COLUMNS));
-  const [filters, setFilters] = useState<Record<string, string>>({});
+  const { filters, setFilters, page, setPage } = useListFilters<Record<string, string>>("pericias");
   const [pericias, setPericias] = useState<Pericia[]>([]);
   const [loading, setLoading] = useState(true);
-  const [page, setPage] = useState(1);
   const [lastPage, setLastPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [deleting, setDeleting] = useState<Pericia | null>(null);

@@ -22,12 +22,14 @@ type Props = {
   user: AppUser;
   onUserUpdated: (user: AppUser) => void;
   compact?: boolean;
+  dialogOnly?: boolean;
+  onClose?: () => void;
 };
 
-export default function UserSuspendAction({ user, onUserUpdated, compact = false }: Props) {
+export default function UserSuspendAction({ user, onUserUpdated, compact = false, dialogOnly = false, onClose }: Props) {
   const isActive = user.status === "ativo";
   const label = user.profile === "TECNICO" ? "técnico" : "oficina";
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(dialogOnly);
   const [adminPassword, setAdminPassword] = useState("");
   const [processing, setProcessing] = useState(false);
 
@@ -55,8 +57,8 @@ export default function UserSuspendAction({ user, onUserUpdated, compact = false
   }
 
   return (
-    <div className={compact ? "" : "mt-8 pt-6 border-t border-border"}>
-      {!compact && <>
+    <div className={dialogOnly ? "contents" : compact ? "" : "mt-8 pt-6 border-t border-border"}>
+      {!dialogOnly && !compact && <>
         <h3 className="font-semibold">Acesso ao sistema</h3>
         <p className="text-xs text-muted-foreground mt-1 mb-4">
           {isActive
@@ -64,7 +66,7 @@ export default function UserSuspendAction({ user, onUserUpdated, compact = false
             : `O ${label} está suspenso. A reativação exige a senha do administrador.`}
         </p>
       </>}
-      <Button
+      {!dialogOnly && <Button
         type="button"
         variant={isActive ? "destructive" : "outline"}
         onClick={() => setOpen(true)}
@@ -75,13 +77,13 @@ export default function UserSuspendAction({ user, onUserUpdated, compact = false
           <ShieldCheck className="w-4 h-4 mr-2" />
         )}
         {isActive ? "Suspender" : "Reativar"}
-      </Button>
+      </Button>}
 
       <AlertDialog
         open={open}
         onOpenChange={(next) => {
           setOpen(next);
-          if (!next) setAdminPassword("");
+          if (!next) { setAdminPassword(""); onClose?.(); }
         }}
       >
         <AlertDialogContent>

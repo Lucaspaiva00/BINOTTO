@@ -3,7 +3,7 @@ import { CircleDollarSign, Send, Users } from "lucide-react";
 import { TableCell, TableHead } from "@/components/ui/table";
 import { INVOICE_COLUMNS } from "@/constants/tablePreferences";
 import type { Payable, Receivable } from "@/types/finance";
-import { formatCurrency } from "@/utils/currency";
+import { amount } from "./InvoiceFooter";
 import { formatDate } from "@/utils/date";
 import { InvoiceAttachment } from "./InvoiceAttachment";
 
@@ -57,11 +57,12 @@ export function InvoiceData({ record, columns }: {
   columns: (keyof typeof INVOICE_COLUMNS)[];
 }) {
   const incoming = "amountDue" in record;
+  const formatCurrency = (value: number) => amount(record.currency || "EUR", Math.round(value * 100));
   const values = {
     date: formatDate(record.issueDate ?? record.serviceDate ?? record.launchDate ?? record.dueDate),
     number: record.invoiceAttachment
       ? <InvoiceAttachment kind={incoming ? "pagar" : "receber"} id={record.id} attached label={record.invoiceNumber || "Anexo"} />
-      : record.invoiceNumber,
+      : record.invoiceNumber || (record.serviceId ? <span className="text-muted-foreground">Serviço #{record.serviceId}</span> : null),
     value: formatCurrency(incoming ? record.amountDue : record.serviceAmount) + " / " + (record.vat == null ? "—" : formatCurrency(record.vat)),
     technician: record.technician || (incoming && record.supplier),
     company: record.workshop || (!incoming && record.client),

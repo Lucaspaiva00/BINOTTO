@@ -53,6 +53,7 @@ export default function TecnicoProfileTab({ user, onUserUpdated, topActionsTarge
   const [phone, setPhone] = useState<PhoneValue>({ codigo_pais_telefone: user.phoneCountryCode ?? "+55", numero_telefone: user.phoneNumber ?? "", iso_pais_telefone: user.phoneCountryIso ?? "BR" });
   const [phoneOwner, setPhoneOwner] = useState(user.phoneOwner ?? "");
   const previousUser = useRef(user);
+  const [expanded, setExpanded] = useState(false);
   const [additional, setAdditional] = useState(() => extraPhones(user));
   const [languages, setLanguages] = useState(user.languages ?? []);
   const [street, setStreet] = useState(user.street ?? "");
@@ -86,7 +87,7 @@ export default function TecnicoProfileTab({ user, onUserUpdated, topActionsTarge
   useEffect(() => {
     setName(user.name ?? ""); setNickname(user.nickname ?? ""); setDocumentValue(user.document ?? ""); setEmail(user.email);
     setPhone({ codigo_pais_telefone: user.phoneCountryCode ?? "+55", numero_telefone: user.phoneNumber ?? "", iso_pais_telefone: user.phoneCountryIso ?? "BR" });
-    setPhoneOwner(user.phoneOwner ?? ""); setAdditional(extraPhones(user)); setLanguages(user.languages ?? []);
+    setPhoneOwner(user.phoneOwner ?? ""); setExpanded(false); setAdditional(extraPhones(user)); setLanguages(user.languages ?? []);
     setStreet(user.street ?? ""); setNumber(user.number ?? ""); setComplement(user.complement ?? ""); setCity(user.city ?? "");
     setState(user.state ?? ""); setZip(user.zip ?? ""); setCountryIso(user.country ?? "");
     setTradeName(user.tradeName ?? ""); setCompanyName(user.companyName ?? ""); setCompanyDocument(user.companyDocument ?? "");
@@ -102,7 +103,7 @@ export default function TecnicoProfileTab({ user, onUserUpdated, topActionsTarge
     if (!confirmDiscard()) return;
     setName(user.name ?? ""); setNickname(user.nickname ?? ""); setDocumentValue(user.document ?? ""); setEmail(user.email);
     setPhone({ codigo_pais_telefone: user.phoneCountryCode ?? "+55", numero_telefone: user.phoneNumber ?? "", iso_pais_telefone: user.phoneCountryIso ?? "BR" });
-    setPhoneOwner(user.phoneOwner ?? ""); setAdditional(extraPhones(user)); setLanguages(user.languages ?? []);
+    setPhoneOwner(user.phoneOwner ?? ""); setExpanded(false); setAdditional(extraPhones(user)); setLanguages(user.languages ?? []);
     setStreet(user.street ?? ""); setNumber(user.number ?? ""); setComplement(user.complement ?? ""); setCity(user.city ?? ""); setState(user.state ?? ""); setZip(user.zip ?? ""); setCountryIso(user.country ?? "");
     setTradeName(user.tradeName ?? ""); setCompanyName(user.companyName ?? ""); setCompanyDocument(user.companyDocument ?? ""); setCompanyAddress(user.companyAddress ?? "");
     setBankName(user.bankName ?? ""); setBankIban(user.bankIban ?? ""); setBankSwift(user.bankSwift ?? ""); setBankAddress(user.bankAddress ?? "");
@@ -167,16 +168,19 @@ export default function TecnicoProfileTab({ user, onUserUpdated, topActionsTarge
             <div className={fieldClass}><Label>Apelido</Label><Input disabled={!editing} value={nickname} onChange={(e) => setNickname(e.target.value)} />{errors.nickname && <p className="text-xs text-destructive">{errors.nickname}</p>}</div>
             <div className="flex items-center justify-between gap-2">
               <Label>Celular</Label>
-              {editing && <Button type="button" variant="ghost" size="sm" onClick={() => {
+              <Button type="button" variant="ghost" size="sm" className="ml-auto px-0" aria-expanded={expanded} onClick={() => {
+                if (!expanded && additional.length) { setExpanded(true); return; }
+                setExpanded(true);
+                if (!editing) setEditing(true);
                 setAdditional([...additional, { ...phone, numero_telefone: "", responsavel: "" }]);
                 markDirty();
-              }}><Plus className="size-4" />Adicionar número</Button>}
+              }}><Plus className="size-4" />Adicionar número</Button>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <PhoneInput disabled={!editing} label="" value={phone} onChange={setPhone} error={errors.phone} />
               <Input disabled={!editing} aria-label="Responsável pelo celular" placeholder="Responsável" value={phoneOwner} onChange={e => setPhoneOwner(e.target.value)} />
             </div>
-            {additional.map((item, index) => {
+            {expanded && additional.map((item, index) => {
               function update(next: typeof item) {
                 setAdditional(additional.map((old, i) => i === index ? next : old));
                 markDirty();
@@ -210,14 +214,14 @@ export default function TecnicoProfileTab({ user, onUserUpdated, topActionsTarge
             <div className={fieldClass}><Label>Nome da empresa</Label><Input disabled={!editing} value={tradeName} onChange={(e) => setTradeName(e.target.value)} /></div>
             <div className={fieldClass}><Label>Razão social</Label><Input disabled={!editing} value={companyName} onChange={(e) => setCompanyName(e.target.value)} /></div>
             <div className={fieldClass}><Label>CNPJ</Label><Input disabled={!editing} value={companyDocument} onChange={(e) => setCompanyDocument(e.target.value)} /></div>
-            <div className={fieldClass}><div className="flex flex-wrap items-center justify-between gap-2"><Label>Endereço da empresa</Label>{editing && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={sameCompanyAddress} onChange={(e) => { setSameCompanyAddress(e.target.checked); markDirty(); }} />Usar o mesmo do cadastro</label>}</div><Input disabled={!editing || sameCompanyAddress} value={displayedCompanyAddress} onChange={(e) => setCompanyAddress(e.target.value)} /></div>
+            <div className={fieldClass}><div className="flex flex-wrap items-center justify-between gap-2"><Label>Endereço da empresa</Label><label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!editing} checked={sameCompanyAddress} onChange={(e) => { setSameCompanyAddress(e.target.checked); markDirty(); }} />Usar mesmo do cadastro</label></div><Input disabled={!editing || sameCompanyAddress} value={displayedCompanyAddress} onChange={(e) => setCompanyAddress(e.target.value)} /></div>
           </ProfileSection>
           <div aria-hidden="true" className="h-4" />
           <ProfileSection title="Dados bancários">
             <div className={fieldClass}><Label>Titular da conta</Label><Input disabled={!editing} value={bankName} onChange={(e) => setBankName(e.target.value)} /></div>
             <div className={fieldClass}><Label>IBAN</Label><Input disabled={!editing} value={bankIban} onChange={(e) => setBankIban(e.target.value)} /></div>
             <div className={fieldClass}><Label>SWIFT/BIC</Label><Input disabled={!editing} value={bankSwift} onChange={(e) => setBankSwift(e.target.value)} /></div>
-            <div className={fieldClass}><div className="flex flex-wrap items-center justify-between gap-2"><Label>Endereço cadastrado no banco</Label>{editing && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={sameBankAddress} onChange={(e) => { setSameBankAddress(e.target.checked); markDirty(); }} />Usar o mesmo do cadastro empresarial</label>}</div><Input disabled={!editing || sameBankAddress} value={displayedBankAddress} onChange={(e) => setBankAddress(e.target.value)} /></div>
+            <div className={fieldClass}><div className="flex flex-wrap items-center justify-between gap-2"><Label>Endereço cadastrado no banco</Label><label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!editing} checked={sameBankAddress} onChange={(e) => { setSameBankAddress(e.target.checked); markDirty(); }} />Usar mesmo do cadastro empresarial</label></div><Input disabled={!editing || sameBankAddress} value={displayedBankAddress} onChange={(e) => setBankAddress(e.target.value)} /></div>
           </ProfileSection>
         </div>
       </div>

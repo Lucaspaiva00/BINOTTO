@@ -16,7 +16,7 @@ class ContaPagarController extends Controller
 {
     public function index(Request $request)
     {
-        $date = $request->boolean('somente_faturas')
+        $date = ($request->boolean('somente_faturas') || $request->boolean('painel_faturas'))
             ? 'DATE(COALESCE(data_emissao, (SELECT COALESCE(data_servico, data_inicio, servicos.created_at) FROM servicos WHERE servicos.id = contas_pagar.servico_id), data_lancamento, data_vencimento))'
             : 'DATE(COALESCE((SELECT COALESCE(data_servico, data_inicio, servicos.created_at) FROM servicos WHERE servicos.id = contas_pagar.servico_id), data_emissao, data_lancamento, data_vencimento))';
         $query = ContaPagar::query()->select(array_diff(\Illuminate\Support\Facades\Schema::getColumnListing('contas_pagar'), ['fatura_conteudo']))->with(['oficina', 'tecnico', 'servico.primeiroVeiculo'])
@@ -28,6 +28,17 @@ class ContaPagarController extends Controller
             })
             ->when($request->input('tecnico_id'), function ($query, $tecnicoId) {
                 $query->where('tecnico_id', $tecnicoId);
+            })
+            ->when($request->boolean('painel_faturas'), fn ($query) => $query->where(function ($rows) {
+                $rows->whereNotNull('servico_id')->orWhere('numero_fatura', '<>', '')
+                    ->orWhere('fatura', '<>', '')->orWhere('fatura_nome', '<>', '');
+            }))
+            ->when($request->filled('empresa'), function ($query) use ($request) {
+                $term = '%'.mb_strtolower(trim((string) $request->input('empresa'))).'%';
+                $query->where(function ($rows) use ($term) {
+                    $rows->whereHas('oficina', fn ($shop) => $shop->whereRaw('LOWER(nome_fantasia) LIKE ?', [$term])
+                        ->orWhereRaw('LOWER(razao_social) LIKE ?', [$term]));
+                });
             })
             ->when($request->boolean('somente_faturas'), fn ($query) => $query->where(function ($invoice) {
                 $invoice->where('numero_fatura', '<>', '')->orWhere('fatura', '<>', '')->orWhere('fatura_nome', '<>', '');
@@ -63,6 +74,18 @@ class ContaPagarController extends Controller
         $today = Carbon::today()->toDateString();
         $nextMonthStart = Carbon::today()->startOfMonth()->addMonth()->toDateString();
         $monthAfterNextStart = Carbon::today()->startOfMonth()->addMonths(2)->toDateString();
+        $invoiceTotals = [];
+        if ($request->boolean('painel_faturas')) {
+            $totals = (clone $query)->reorder()->withoutEagerLoads()
+                ->select(['servico_id', 'valor_a_pagar', 'iva'])->with('servico:id,moeda')
+                ->where('status', '!=', 'cancelado')->get();
+            foreach ($totals as $row) {
+                $code = $row->servico?->moeda ?: 'EUR';
+                $invoiceTotals[$code] ??= ['value' => 0, 'vat' => 0];
+                $invoiceTotals[$code]['value'] += (int) round($row->valor_a_pagar * 100);
+                $invoiceTotals[$code]['vat'] += (int) round(($row->iva ?? 0) * 100);
+            }
+        }
         $summaryQuery = (clone $query)->reorder()->select(['status', 'valor_a_pagar', 'valor_pago', 'data_vencimento']);
         $summaryRows = $summaryQuery->get();
         $summary = ['overdue' => 0.0, 'next_month' => 0.0, 'total_to_pay' => 0.0];
@@ -78,7 +101,7 @@ class ContaPagarController extends Controller
 
         $contasPagar = (clone $query)->paginate($request->integer('per_page', 20));
 
-        return ContaPagarResource::collection($contasPagar)->additional(['summary' => $summary]);
+        return ContaPagarResource::collection($contasPagar)->additional(['summary' => $summary, 'invoiceTotals' => (object) $invoiceTotals]);
     }
 
     public function store(StoreUpdateContaPagarRequest $request)

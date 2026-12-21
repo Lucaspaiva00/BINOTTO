@@ -21,6 +21,8 @@ class ServicoResource extends JsonResource
 
         return [
             'id' => $this->id,
+            'received' => $this->received,
+            'paid' => $this->paid,
             'status' => $this->status?->value,
             'previousStatusBeforeCancellation' => $this->status_anterior_cancelamento,
             'statusLabel' => $this->status?->label(),

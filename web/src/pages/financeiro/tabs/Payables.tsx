@@ -1,3 +1,6 @@
+import { InvoiceFooter, useSelection, eligible } from "./InvoiceFooter";
+import type { InvoiceTotals } from "@/types/finance";
+import { useListFilters } from "@/hooks/useListState";
 import { SelectPage, StatusHeaders, InvoiceData, IncomingStatus } from "./InvoiceColumns";
 import { INVOICE_COLUMNS, INVOICE_STORAGE } from "@/constants/tablePreferences";
 import { DateFilter } from "@/components/ui/date-filter";
@@ -58,13 +61,13 @@ const FIELD_MAP: Record<string, string> = {
 
 export function Payables({ invoicesOnly = false }: { invoicesOnly?: boolean } = {}) {
   const [invoiceColumns] = useState(() => getTableColumns(INVOICE_STORAGE, INVOICE_COLUMNS));
-  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [totals, setTotals] = useState<InvoiceTotals>({});
   const navigate = useNavigate();
   const [columns] = useState(() => getTableColumns("binotto-payable-columns", PAYABLE_COLUMNS));
-  const [filters, setFilters] = useState<Record<string, string>>({});
-  const [page, setPage] = useState(1);
+  const { filters, setFilters, page, setPage } = useListFilters<Record<string, string>>(invoicesOnly ? "faturas:entrada" : "financeiro:pagar");
 
   const [items, setItems] = useState<Payable[]>([]);
+  const { selection, selectedIds, setSelectedIds } = useSelection(items);
   const [summary, setSummary] = useState({ overdue: 0, next_month: 0, total_to_pay: 0 });
   const [loading, setLoading] = useState(true);
   const [lastPage, setLastPage] = useState(1);
@@ -113,7 +116,7 @@ export function Payables({ invoicesOnly = false }: { invoicesOnly?: boolean } = 
       try {
         const response = await payableService.list({
           page,
-          somente_faturas: invoicesOnly || undefined,
+          painel_faturas: invoicesOnly || undefined,
           per_page: PAGE_SIZE,
           ...filters,
           status: filters.status as FinanceStatus | undefined,
@@ -127,6 +130,7 @@ export function Payables({ invoicesOnly = false }: { invoicesOnly?: boolean } = 
         if (cancelled) return;
 
         setItems(response.data);
+        setTotals(response.invoiceTotals ?? {});
         setLastPage(response.meta.last_page);
         setSummary(response.summary);
       } catch (error) {
@@ -202,6 +206,7 @@ export function Payables({ invoicesOnly = false }: { invoicesOnly?: boolean } = 
       if (next.data_de && next.data_ate && next.data_de > next.data_ate) return "A data final não pode ser anterior à inicial.";
       if (next.valor_de && next.valor_ate && Number(next.valor_de) > Number(next.valor_ate)) return "O valor máximo deve ser maior ou igual ao mínimo.";
       setPage(1);
+      setSelectedIds([]);
       setFilters(next);
     }}>{children}</ColumnFilter>;
   }
@@ -251,7 +256,7 @@ export function Payables({ invoicesOnly = false }: { invoicesOnly?: boolean } = 
         <Table className="min-w-max">
           <TableHeader>
             <TableRow>
-              <SelectPage items={loading ? [] : items} selected={selectedIds} setSelected={setSelectedIds} />
+              <SelectPage items={loading ? [] : invoicesOnly ? items.filter(eligible) : items} selected={selectedIds} setSelected={setSelectedIds} />
               {invoicesOnly ? <>
                 {invoiceColumns.map(id => <TableHead key={id}>
                   {id === "date" ? headers.date :
@@ -259,7 +264,12 @@ export function Payables({ invoicesOnly = false }: { invoicesOnly?: boolean } = 
                     id === "country" ? textFilter(INVOICE_COLUMNS.country, "pais") :
                     id === "accounting" ? textFilter(INVOICE_COLUMNS.accounting, "contabilidade") :
                     id === "technician" ? headers.workshop :
-                    INVOICE_COLUMNS[id]}
+                    id === "company" ? textFilter(INVOICE_COLUMNS.company, "empresa") :
+                    filterColumn(INVOICE_COLUMNS.value, ["valor_de", "valor_ate", "iva"], <>
+                      <Input name="valor_de" aria-label="Valor mínimo" placeholder="Valor mínimo" type="number" min="0" step="0.01" defaultValue={filters.valor_de} />
+                      <Input name="valor_ate" aria-label="Valor máximo" placeholder="Valor máximo" type="number" min="0" step="0.01" defaultValue={filters.valor_ate} />
+                      <Input name="iva" aria-label="IVA" placeholder="IVA" type="number" min="0" step="0.01" defaultValue={filters.iva} />
+                    </>)}
                 </TableHead>)}
               </> : <>
                 {columns.map(id => <TableHead key={id}>{headers[id]}</TableHead>)}
@@ -289,7 +299,7 @@ export function Payables({ invoicesOnly = false }: { invoicesOnly?: boolean } = 
                 <TableRow key={p.id} onClick={(e) => { if (!(e.target as HTMLElement).closest("button, a")) { if (p.serviceId) navigate(`/financeiro/servicos/${p.serviceId}`, { state: { fromInvoices: invoicesOnly, payableId: p.id } }); else setViewing(p); } }} className="cursor-pointer hover:bg-accent/50">
                   <TableCell onClick={(event) => event.stopPropagation()}>
                     <input type="checkbox" aria-label={`Selecionar lançamento ${p.id}`}
-                      checked={selectedIds.includes(p.id)} onChange={(event) => {
+                      disabled={invoicesOnly && !eligible(p)} checked={selectedIds.includes(p.id)} onChange={(event) => {
                         const checked = event.target.checked;
                         setSelectedIds((ids) => checked ? [...ids, p.id] : ids.filter((id) => id !== p.id));
                       }} />
@@ -342,6 +352,8 @@ export function Payables({ invoicesOnly = false }: { invoicesOnly?: boolean } = 
             </div>
           </div>
         )}
+        {invoicesOnly && <InvoiceFooter kind="entrada" totals={totals} selection={selection} loading={loading}
+          clear={() => setSelectedIds([])} />}
       </div>
 
       <FinanceRecordDetails kind="pagar" record={viewing} workshops={workshops} technicians={technicians}

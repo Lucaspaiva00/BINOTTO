@@ -48,6 +48,8 @@ export interface ServiceVehicleRepair {
 }
 
 export interface Service {
+  received?: boolean | null;
+  paid?: boolean | null;
   id: number;
   status: ServiceStatus | null;
   previousStatusBeforeCancellation?: ServiceStatus | null;

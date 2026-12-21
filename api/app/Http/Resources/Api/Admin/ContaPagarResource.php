@@ -14,6 +14,7 @@ class ContaPagarResource extends JsonResource
         return [
             'id' => $this->id,
             'origin' => $this->origem,
+            'currency' => $this->servico?->moeda ?: 'EUR',
             'serviceId' => $this->servico_id,
             'serviceDate' => ($this->servico?->data_servico ?? $this->servico?->data_inicio ?? $this->servico?->created_at)?->format('Y-m-d'),
             'brand' => $veiculo?->marca,

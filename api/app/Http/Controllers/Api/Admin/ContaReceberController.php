@@ -16,7 +16,7 @@ class ContaReceberController extends Controller
 {
     public function index(Request $request)
     {
-        $date = $request->boolean('somente_faturas')
+        $date = ($request->boolean('somente_faturas') || $request->boolean('painel_faturas'))
             ? 'DATE(COALESCE(data_emissao, (SELECT COALESCE(data_servico, data_inicio, servicos.created_at) FROM servicos WHERE servicos.id = contas_receber.servico_id), data_lancamento, data_vencimento))'
             : 'DATE(COALESCE((SELECT COALESCE(data_servico, data_inicio, servicos.created_at) FROM servicos WHERE servicos.id = contas_receber.servico_id), data_emissao, data_lancamento, data_vencimento))';
         $payments = ContaPagar::query()->whereColumn('contas_pagar.servico_id', 'contas_receber.servico_id')
@@ -36,6 +36,18 @@ class ContaReceberController extends Controller
             ->when(is_numeric($request->input('iva')), fn ($query) => $query->where('iva', (float) $request->input('iva')))
             ->when($request->filled('contabilidade'), fn ($query) =>
                 $query->whereRaw('LOWER(contabilidade) LIKE ?', ['%'.mb_strtolower($request->contabilidade).'%']))
+            ->when($request->boolean('painel_faturas'), fn ($query) => $query->where(function ($rows) {
+                $rows->whereNotNull('servico_id')->orWhere('numero_fatura', '<>', '')
+                    ->orWhere('fatura', '<>', '')->orWhere('fatura_nome', '<>', '');
+            }))
+            ->when($request->filled('empresa'), function ($query) use ($request) {
+                $term = '%'.mb_strtolower(trim((string) $request->input('empresa'))).'%';
+                $query->where(function ($rows) use ($term) {
+                    $rows->whereHas('oficina', fn ($shop) => $shop->whereRaw('LOWER(nome_fantasia) LIKE ?', [$term])
+                        ->orWhereRaw('LOWER(razao_social) LIKE ?', [$term]));
+                    $rows->orWhereRaw('LOWER(cliente) LIKE ?', [$term]);
+                });
+            })
             ->when($request->boolean('somente_faturas'), fn ($query) => $query->where(function ($invoice) {
                 $invoice->where('numero_fatura', '<>', '')->orWhere('fatura', '<>', '')->orWhere('fatura_nome', '<>', '');
             }))
@@ -100,6 +112,18 @@ class ContaReceberController extends Controller
                 $query->orderByRaw($date.($request->input('ordem_data') === 'asc' ? ' ASC' : ' DESC')))
             ->orderByDesc('id');
 
+        $invoiceTotals = [];
+        if ($request->boolean('painel_faturas')) {
+            $totals = (clone $query)->reorder()->withoutEagerLoads()
+                ->select(['servico_id', 'valor_servico', 'iva'])->with('servico:id,moeda')
+                ->where('status', '!=', 'cancelado')->get();
+            foreach ($totals as $row) {
+                $code = $row->servico?->moeda ?: 'EUR';
+                $invoiceTotals[$code] ??= ['value' => 0, 'vat' => 0];
+                $invoiceTotals[$code]['value'] += (int) round($row->valor_servico * 100);
+                $invoiceTotals[$code]['vat'] += (int) round(($row->iva ?? 0) * 100);
+            }
+        }
         $summaryQuery = (clone $query)->reorder()->select([
             'id', 'status', 'valor_servico', 'parcelas', 'data_vencimento', 'numero_fatura', 'fatura_nome', 'fatura',
         ]);
@@ -131,7 +155,7 @@ class ContaReceberController extends Controller
 
         $contasReceber = (clone $query)->paginate($request->integer('per_page', 20));
 
-        return ContaReceberResource::collection($contasReceber)->additional(['summary' => $summary]);
+        return ContaReceberResource::collection($contasReceber)->additional(['summary' => $summary, 'invoiceTotals' => (object) $invoiceTotals]);
     }
 
     public function store(StoreUpdateContaReceberRequest $request)

@@ -20,6 +20,7 @@ class ContaReceberResource extends JsonResource
             'country' => $this->oficina?->pais,
             'technicianId' => $this->tecnico_id,
             'technician' => $this->tecnico?->nome_completo ?? $this->servico?->tecnico_nome_manual,
+            'currency' => $this->servico?->moeda ?: 'EUR',
             'serviceId' => $this->servico_id,
             'serviceDate' => ($this->servico?->data_servico ?? $this->servico?->data_inicio ?? $this->servico?->created_at)?->format('Y-m-d'),
             'brand' => $veiculo?->marca,

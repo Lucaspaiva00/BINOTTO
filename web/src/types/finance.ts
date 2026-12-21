@@ -1,3 +1,4 @@
+export type InvoiceTotals = Record<string, { value: number; vat: number }>;
 export type FinanceStatus =
   | "pendente"
   | "confirmado"
@@ -21,6 +22,7 @@ export interface Receivable {
   technicianId?: number | null;
   technician?: string | null;
   serviceId: number | null;
+  currency?: string | null;
   serviceDate?: string | null;
   brand?: string | null;
   vehicleModel?: string | null;
@@ -89,6 +91,7 @@ export interface Payable {
   id: number;
   origin: FinanceOrigin;
   serviceId: number | null;
+  currency?: string | null;
   serviceDate?: string | null;
   brand?: string | null;
   vehicleModel?: string | null;

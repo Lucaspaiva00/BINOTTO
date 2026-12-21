@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import * as FilterDialog from "@radix-ui/react-dialog";
-import { Filter } from "lucide-react";
+import { Filter, ListFilterPlus } from "lucide-react";
 import { Button } from "./button";
 
 export function ColumnFilter({ label, active, onApply, children, triggerContent }: {
@@ -43,7 +43,9 @@ export function ColumnFilter({ label, active, onApply, children, triggerContent 
     <FilterDialog.Root open={open} onOpenChange={changeOpen} modal={false}>
       <FilterDialog.Trigger ref={trigger} type="button" aria-label={`Filtrar ${label}${active ? " (ativo)" : ""}`}
         className={`inline-flex items-center gap-1.5 rounded px-1.5 py-1 hover:bg-accent ${active ? "bg-primary/15 text-primary" : ""}`}>
-        {triggerContent ?? label}<Filter className={`h-3.5 w-3.5 shrink-0 ${active ? "fill-current" : ""}`} aria-hidden="true" />
+        {triggerContent ?? label}{active
+          ? <ListFilterPlus className="size-5 shrink-0 rounded bg-amber-400 p-0.5 text-black" aria-hidden />
+          : <Filter className="size-3.5 shrink-0" aria-hidden />}
       </FilterDialog.Trigger>
       <FilterDialog.Portal>
         <FilterDialog.Content aria-describedby={undefined} style={position} className="fixed z-50 overflow-y-auto rounded-lg border bg-popover p-4 text-left text-popover-foreground shadow-lg">

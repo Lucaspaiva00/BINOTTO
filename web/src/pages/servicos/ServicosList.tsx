@@ -1,3 +1,4 @@
+import { useListFilters } from "@/hooks/useListState";
 import { DateFilter } from "@/components/ui/date-filter";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ColumnFilter } from "@/components/ui/column-filter";
@@ -6,7 +7,7 @@ import { downloadServicePdf } from "./servicePdf";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { Plus, FileText, ClipboardList, Menu, Pencil, Trash2 } from "lucide-react";
+import { CircleDollarSign, Users, Plus, FileText, ClipboardList, Menu, Pencil, Trash2 } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -116,15 +117,41 @@ function WorkshopFilterOptions({ workshops, selected }: { workshops: UserSelecti
   </>;
 }
 
+function billedValue(service: Service) {
+  return (service.calculatedPrices?.carro?.oficina ?? service.totalAmount) + (service.calculatedPrices?.desmontagem?.oficina ?? 0);
+}
+
+function paymentMark(value: boolean | null | undefined, label: string) {
+  const description = label + (value == null ? " sem registro" : value ? " integralmente" : " pendente");
+  return <TableCell className="text-center"><span title={description} aria-label={description} role="img"
+    className={value ? "text-emerald-500" : "text-muted-foreground"}>{value == null ? "—" : value ? "●" : "○"}</span></TableCell>;
+}
+
 export default function ServicosList() {
   const navigate = useNavigate();
   const [columns] = useState(() => getServiceColumns().filter(column => column.visible));
   const [workshopReference] = useState(getWorkshopReference);
-  const [filters, setFilters] = useState<Partial<Record<FilterKey, string>>>({});
+  const { filters, setFilters, page, setPage } = useListFilters<Partial<Record<FilterKey, string>>>("servicos");
   const [workshops, setWorkshops] = useState<UserSelectionItem[]>([]);
   const [services, setServices] = useState<Service[]>([]);
+  const [selected, setSelected] = useState<Map<number, Service>>(new Map());
+  const checkedCount = services.filter(service => selected.has(service.id)).length;
+  function toggle(rows: Service[], checked: boolean) {
+    setSelected(current => {
+      const next = new Map(current);
+      for (const row of rows) {
+        if (checked) next.set(row.id, row);
+        else next.delete(row.id);
+      }
+      return next;
+    });
+  }
+  const selectedTotals: Record<string, number> = {};
+  for (const row of selected.values()) {
+    const currency = row.currency || "EUR";
+    selectedTotals[currency] = (selectedTotals[currency] ?? 0) + Math.round(billedValue(row) * 100);
+  }
   const [loading, setLoading] = useState(true);
-  const [page, setPage] = useState(1);
   const [lastPage, setLastPage] = useState(1);
   const [billedTotals, setBilledTotals] = useState<Record<string, number> | null>(null);
   const [total, setTotal] = useState(0);
@@ -217,6 +244,7 @@ export default function ServicosList() {
         return "O preço máximo deve ser maior ou igual ao mínimo.";
       }
       setPage(1);
+      setSelected(new Map());
       setFilters(next);
     }}>{children}</ColumnFilter>;
   }
@@ -261,7 +289,7 @@ export default function ServicosList() {
   function columnValue(service: Service, id: ServiceColumn): ReactNode {
     const car = service.calculatedPrices?.carro;
     const disassembly = service.calculatedPrices?.desmontagem;
-    const billed = (car?.oficina ?? service.totalAmount) + (disassembly?.oficina ?? 0);
+    const billed = billedValue(service);
     const technician = car?.tecnico ?? service.technicianAmount;
     const amount = (value: number | null | undefined) => value == null ? "—" : money(value, service.currency);
     const values: Record<ServiceColumn, ReactNode> = {
@@ -309,20 +337,28 @@ export default function ServicosList() {
         <Table className="min-w-245">
           <TableHeader>
             <TableRow>
+              <TableHead><label className="flex items-center gap-2">
+                <input type="checkbox" aria-label="Selecionar todos os serviços visíveis"
+                  ref={el => { if (el) el.indeterminate = checkedCount > 0 && checkedCount < services.length; }}
+                  checked={services.length > 0 && checkedCount === services.length} disabled={loading || !services.length}
+                  onChange={e => toggle(services, e.target.checked)} />Selecionar
+              </label></TableHead>
               {columns.map(({ id }) => <TableHead key={id}>{headers[id] ?? SERVICE_COLUMNS[id]}</TableHead>)}
+              <TableHead><span role="img" title="Recebida" aria-label="Recebida"><CircleDollarSign className="mx-auto size-5" /></span></TableHead>
+              <TableHead><span role="img" title="Paga" aria-label="Paga"><Users className="mx-auto size-5" /></span></TableHead>
               <TableHead className="w-14 sticky right-0 z-10 border-l bg-card text-right">Menu</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={columns.length + 1} className="text-center py-10">
+                <TableCell colSpan={columns.length + 4} className="text-center py-10">
                   <Spinner className="w-6 h-6 mx-auto" />
                 </TableCell>
               </TableRow>
             ) : services.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={columns.length + 1} className="text-center py-10 text-muted-foreground">
+                <TableCell colSpan={columns.length + 4} className="text-center py-10 text-muted-foreground">
                   <ClipboardList className="w-8 h-8 mx-auto mb-2 opacity-60" />
                   Nenhum serviço encontrado.
                 </TableCell>
@@ -330,7 +366,13 @@ export default function ServicosList() {
             ) : (
               services.map((s) => (
                 <TableRow key={s.id} onClick={() => navigate(`/servicos/${s.id}`)} className="cursor-pointer hover:bg-accent/50">
+                  <TableCell onClick={e => e.stopPropagation()}>
+                    <input type="checkbox" aria-label={`Selecionar serviço ${s.id}`} checked={selected.has(s.id)}
+                      onChange={e => toggle([s], e.target.checked)} />
+                  </TableCell>
                   {columns.map(({ id }) => <TableCell key={id} className={`whitespace-nowrap ${["billed", "technicianPrice", "disassembly", "commission"].includes(id) ? "text-right tabular-nums" : ""}`}>{columnValue(s, id)}</TableCell>)}
+                  {paymentMark(s.received, "Recebida")}
+                  {paymentMark(s.paid, "Paga")}
                   <TableCell className="sticky right-0 z-10 border-l bg-card text-right" onClick={(event) => event.stopPropagation()}>
                     <ServiceActions
                       service={s}
@@ -345,13 +387,14 @@ export default function ServicosList() {
               ))
             )}
             {!loading && services.length > 0 && billedTotals && <TableRow aria-label="Total selecionado" className="border-t-2 bg-muted/40 font-semibold">
+              <TableCell>{selected.size > 0 && <Button size="sm" variant="ghost" onClick={() => setSelected(new Map())}>Limpar ({selected.size})</Button>}</TableCell>
               {columns.map(({ id }) => id === "billed"
                 ? <TableCell key={id} className="whitespace-nowrap text-right tabular-nums">
-                    <div>Total selecionado</div>
-                    <div>{Object.entries(billedTotals).map(([currency, amount]) => money(amount, currency)).join(" · ") || money(0, null)}</div>
+                    <div>{selected.size ? "Total selecionado" : "Total filtrado"}</div>
+                    <div>{selected.size ? Object.entries(selectedTotals).map(([code, cents]) => money(cents / 100, code)).join(" · ") : Object.entries(billedTotals).map(([currency, amount]) => money(amount, currency)).join(" · ") || money(0, null)}</div>
                   </TableCell>
                 : <TableCell key={id} />)}
-              <TableCell />
+              <TableCell colSpan={3} />
             </TableRow>}
           </TableBody>
         </Table>

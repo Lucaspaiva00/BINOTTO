@@ -1,3 +1,4 @@
+import { useListState } from "@/hooks/useListState";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -13,7 +14,7 @@ import { Reports } from "./tabs/Reports";
 import { FINANCE_TABS, getFinanceTabs } from "@/constants/financeTabPreferences";
 
 export default function Financeiro() {
-  const [tab, setTab] = useState<string>(() => getFinanceTabs()[0] ?? "receber");
+  const [tab, setTab] = useListState<string>("financeiro:tab", getFinanceTabs()[0] ?? "receber");
   const [tabOrder] = useState(getFinanceTabs);
   const [reportData, setReportData] = useState<{receivables: Receivable[]; payables: Payable[]; complete: boolean} | null>(null);
   const [reportLoading, setReportLoading] = useState(false);

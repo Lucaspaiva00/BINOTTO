@@ -155,6 +155,22 @@ class ServicoController extends Controller
             ->orderBy('id', $ordem)
             ->paginate($request->integer('per_page', 20));
 
+        $ids = $servicos->getCollection()->modelKeys();
+        $receipts = \App\Models\ContaReceber::whereIn('servico_id', $ids)->where('status', '<>', 'cancelado')
+            ->get(['servico_id', 'status', 'status_fatura', 'valor_servico', 'parcelas'])->groupBy('servico_id');
+        $payments = \App\Models\ContaPagar::whereIn('servico_id', $ids)->where('status', '<>', 'cancelado')
+            ->whereNotNull('tecnico_id')->where('valor_a_pagar', '>', 0)
+            ->get(['servico_id', 'status', 'valor_pago', 'valor_a_pagar'])->groupBy('servico_id');
+        foreach ($servicos as $service) {
+            $in = $receipts->get($service->id, collect());
+            $out = $payments->get($service->id, collect());
+            $service->received = $in->isEmpty() ? null : $in->every(fn ($row) =>
+                in_array($row->status?->value, ['recebido', 'pago'], true) || $row->status_fatura === 'paga'
+                || ($row->valor_servico > 0 && collect($row->parcelas)->sum('valor_pago') >= $row->valor_servico));
+            $service->paid = $out->isEmpty() ? null : $out->every(fn ($row) =>
+                $row->status?->value === 'pago' || $row->valor_pago >= $row->valor_a_pagar);
+        }
+
         return ServicoResource::collection($servicos)->additional([
             'billedTotals' => (object) array_map(fn (int $cents) => $cents / 100, $billedTotals),
         ]);

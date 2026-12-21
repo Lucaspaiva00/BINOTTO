@@ -1,3 +1,4 @@
+import { clearListState } from "@/hooks/useListState";
 import { NavLink, useNavigate } from "react-router-dom";
 import { LayoutDashboard, Users, Wallet, ReceiptText, ClipboardList, ShieldCheck, LogOut, X, ScanSearch, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -30,7 +31,11 @@ export function AppSidebar({ open, onClose }: AppSidebarProps) {
         <button onClick={onClose} aria-label="Fechar menu" className="lg:hidden w-8 h-8 rounded-full flex items-center justify-center text-black hover:bg-black/10"><X className="w-4 h-4" /></button>
       </div>
       <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
-        {items.map((item) => <NavLink key={item.to} to={item.to} onClick={onClose} className={({ isActive }) => cn("flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors", isActive ? "bg-[hsl(var(--app-accent))] text-black" : "text-muted-foreground hover:text-foreground hover:bg-accent")}><item.icon className="w-4 h-4" />{item.label}</NavLink>)}
+        {items.map((item) => <NavLink key={item.to} to={item.to} onClick={event => {
+          if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+          if (item.to === "/servicos") clearListState("servicos:");
+          onClose();
+        }} className={({ isActive }) => cn("flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors", isActive ? "bg-[hsl(var(--app-accent))] text-black" : "text-muted-foreground hover:text-foreground hover:bg-accent")}><item.icon className="w-4 h-4" />{item.label}</NavLink>)}
       </nav>
       <div className="p-3 border-t border-border shrink-0"><button onClick={handleLogout} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-accent"><LogOut className="w-4 h-4" />{labels.logout}</button></div>
     </aside>

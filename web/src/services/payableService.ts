@@ -23,6 +23,7 @@ export interface ListPayablesParams {
   page?: number;
   per_page?: number;
   somente_faturas?: boolean;
+  painel_faturas?: boolean;
 }
 
 export interface PayableSummary {
@@ -31,7 +32,7 @@ export interface PayableSummary {
   total_to_pay: number;
 }
 
-export type PayablesResponse = PaginatedResponse<Payable> & { summary: PayableSummary };
+export type PayablesResponse = PaginatedResponse<Payable> & { invoiceTotals?: import("@/types/finance").InvoiceTotals; summary: PayableSummary };
 
 export const payableService = {
   async list(params?: ListPayablesParams): Promise<PayablesResponse> {

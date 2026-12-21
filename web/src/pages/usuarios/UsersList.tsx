@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import UserSuspendAction from "./components/UserSuspendAction";
 import { InspectorProfileDialog, inspectorFields } from "./components/InspectorProfileDialog";
 import { ColumnFilter } from "@/components/ui/column-filter";
@@ -26,8 +27,21 @@ const userFilters = { id: "id", responsible: "responsavel", legalName: "razao_so
 const stickyMenu = "sticky right-0 z-10 border-l bg-card text-right";
 
 export default function UsersList() {
+  const [suspending, setSuspending] = useState<AppUser | null>(null);
+  const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0, transform: "none" });
   const [menuId, setMenuId] = useState<AppUser["id"] | null>(null);
   const navigate = useNavigate();
+  function showActions(id: AppUser["id"], element: HTMLElement) {
+    const rect = element.getBoundingClientRect();
+    setMenuPosition({ top: rect.bottom + 106 > window.innerHeight ? rect.top : rect.bottom, transform: rect.bottom + 106 > window.innerHeight ? "translateY(-100%)" : "none", left: Math.max(4, rect.right - 160) });
+    setMenuId(id);
+  }
+  useEffect(() => {
+    const close = () => setMenuId(null);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => { window.removeEventListener("scroll", close, true); window.removeEventListener("resize", close); };
+  }, []);
   const [type, setType] = useState<TypeFilter>("TECNICO");
   const [status, setStatus] = useState<StatusFilter>("all");
   const [country, setCountry] = useState<string>("all");
@@ -147,13 +161,21 @@ export default function UsersList() {
                   {columns.map((column) => <TableCell key={column}>{renderUserColumn(u, column)}</TableCell>)}
                   <TableCell className={stickyMenu} onClick={event => event.stopPropagation()}>
                     {u.profile === "TECNICO" ? (
-                      <div className="flex justify-end items-center gap-2">
-                        {menuId === u.id && <>
-                          <Button size="sm" variant="outline" onClick={() => navigate(`/usuarios/${u.id}`, { state: { editProfile: true } })}>Editar</Button>
-                          <UserSuspendAction compact user={u} onUserUpdated={() => { setMenuId(null); reloadInspectors(n => n + 1); }} />
-                        </>}
+                      <div className="inline-block text-left" onMouseLeave={() => setMenuId(null)}
+                        onKeyDown={e => { if (e.key === "Escape") setMenuId(null); }}
+                        onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget) && !e.relatedTarget?.closest("[data-tech-actions]")) setMenuId(null); }}>
                         <Button size="icon" variant="ghost" aria-expanded={menuId === u.id} aria-label={`Menu de ${u.name}`}
-                          onClick={() => setMenuId(menuId === u.id ? null : u.id)}><Menu className="size-4" /></Button>
+                          onMouseEnter={e => showActions(u.id, e.currentTarget)}
+                          onClick={e => showActions(u.id, e.currentTarget)}><Menu className="size-4" /></Button>
+                        {menuId === u.id && createPortal(
+                          <div data-tech-actions className="fixed z-50 w-40 py-1" style={menuPosition}>
+                            <div className="rounded-md border bg-popover p-1 text-popover-foreground shadow-lg">
+                              <Button className="w-full justify-start" size="sm" variant="ghost" onClick={() => navigate(`/usuarios/${u.id}`, { state: { editProfile: true } })}>Editar</Button>
+                              <Button className="w-full justify-start" variant="ghost" size="sm" onClick={() => { setMenuId(null); setSuspending(u); }}>
+                                {u.status === "ativo" ? "Suspender" : "Reativar"}
+                              </Button>
+                            </div>
+                          </div>, document.body)}
                       </div>
                     ) : <Button size="icon" variant="ghost" aria-label={`Abrir usuário ${u.name}`} onClick={event => { event.stopPropagation(); navigate(`/usuarios/${u.id}`); }}><Menu className="size-4" /></Button>}</TableCell>
                 </TableRow>
@@ -179,6 +201,8 @@ export default function UsersList() {
       </div>
       {editingInspector && <InspectorProfileDialog key={editingInspector.id} inspector={editingInspector}
         onClose={() => setEditingInspector(null)} onSaved={() => { setEditingInspector(null); reloadInspectors((value) => value + 1); }} />}
+    {suspending && <UserSuspendAction user={suspending} dialogOnly onClose={() => setSuspending(null)}
+        onUserUpdated={() => { setSuspending(null); reloadInspectors(n => n + 1); }} />}
     </AppLayout>
   );
 }
