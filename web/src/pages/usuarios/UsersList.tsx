@@ -5,7 +5,7 @@ import { ColumnFilter } from "@/components/ui/column-filter";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { Menu, Plus } from "lucide-react";
+import { Menu, Plus, Pencil, CirclePause, CirclePlay } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -170,9 +170,9 @@ export default function UsersList() {
                         {menuId === u.id && createPortal(
                           <div data-tech-actions className="fixed z-50 w-40 py-1" style={menuPosition}>
                             <div className="rounded-md border bg-popover p-1 text-popover-foreground shadow-lg">
-                              <Button className="w-full justify-start" size="sm" variant="ghost" onClick={() => navigate(`/usuarios/${u.id}`, { state: { editProfile: true } })}>Editar</Button>
-                              <Button className="w-full justify-start" variant="ghost" size="sm" onClick={() => { setMenuId(null); setSuspending(u); }}>
-                                {u.status === "ativo" ? "Suspender" : "Reativar"}
+                              <Button className="w-full justify-start" size="sm" variant="ghost" onClick={() => navigate(`/usuarios/${u.id}`, { state: { editProfile: true } })}><Pencil className="size-4" />Editar</Button>
+                              <Button className={u.status === "ativo" ? "w-full justify-start text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300" : "w-full justify-start"} variant="ghost" size="sm" onClick={() => { setMenuId(null); setSuspending(u); }}>
+                                {u.status === "ativo" ? <><CirclePause className="size-4" />Suspender</> : <><CirclePlay className="size-4" />Reativar</>}
                               </Button>
                             </div>
                           </div>, document.body)}

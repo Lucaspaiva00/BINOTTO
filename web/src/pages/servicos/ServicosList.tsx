@@ -121,9 +121,15 @@ function billedValue(service: Service) {
   return (service.calculatedPrices?.carro?.oficina ?? service.totalAmount) + (service.calculatedPrices?.desmontagem?.oficina ?? 0);
 }
 
-function paymentMark(value: boolean | null | undefined, label: string) {
+const fixedServiceCells = {
+  Recebida: "sticky right-28 z-10 w-14 min-w-14 max-w-14 border-l bg-card px-1 text-center",
+  Paga: "sticky right-14 z-10 w-14 min-w-14 max-w-14 border-l bg-card px-1 text-center",
+  Menu: "sticky right-0 z-10 w-14 min-w-14 max-w-14 border-l bg-card px-1 text-center",
+};
+
+function paymentMark(value: boolean | null | undefined, label: "Recebida" | "Paga") {
   const description = label + (value == null ? " sem registro" : value ? " integralmente" : " pendente");
-  return <TableCell className="text-center"><span title={description} aria-label={description} role="img"
+  return <TableCell className={fixedServiceCells[label]}><span title={description} aria-label={description} role="img"
     className={value ? "text-emerald-500" : "text-muted-foreground"}>{value == null ? "—" : value ? "●" : "○"}</span></TableCell>;
 }
 
@@ -344,9 +350,9 @@ export default function ServicosList() {
                   onChange={e => toggle(services, e.target.checked)} />Selecionar
               </label></TableHead>
               {columns.map(({ id }) => <TableHead key={id}>{headers[id] ?? SERVICE_COLUMNS[id]}</TableHead>)}
-              <TableHead><span role="img" title="Recebida" aria-label="Recebida"><CircleDollarSign className="mx-auto size-5" /></span></TableHead>
-              <TableHead><span role="img" title="Paga" aria-label="Paga"><Users className="mx-auto size-5" /></span></TableHead>
-              <TableHead className="w-14 sticky right-0 z-10 border-l bg-card text-right">Menu</TableHead>
+              <TableHead className={fixedServiceCells.Recebida}><span role="img" title="Recebida" aria-label="Recebida"><CircleDollarSign className="mx-auto size-5" /></span></TableHead>
+              <TableHead className={fixedServiceCells.Paga}><span role="img" title="Paga" aria-label="Paga"><Users className="mx-auto size-5" /></span></TableHead>
+              <TableHead className={fixedServiceCells.Menu}>Menu</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -373,7 +379,7 @@ export default function ServicosList() {
                   {columns.map(({ id }) => <TableCell key={id} className={`whitespace-nowrap ${["billed", "technicianPrice", "disassembly", "commission"].includes(id) ? "text-right tabular-nums" : ""}`}>{columnValue(s, id)}</TableCell>)}
                   {paymentMark(s.received, "Recebida")}
                   {paymentMark(s.paid, "Paga")}
-                  <TableCell className="sticky right-0 z-10 border-l bg-card text-right" onClick={(event) => event.stopPropagation()}>
+                  <TableCell className={fixedServiceCells.Menu} onClick={(event) => event.stopPropagation()}>
                     <ServiceActions
                       service={s}
                       open={openActionsId === s.id}
