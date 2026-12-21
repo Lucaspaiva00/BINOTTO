@@ -1,4 +1,4 @@
-﻿import React, { useCallback, useEffect, useState } from "react";
+﻿import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -125,9 +125,10 @@ export default function TechnicianDashboardScreen() {
   ];
 
   // filter completed
+  const completedRequest = useRef(0);
   const [completedFilter, setCompletedFilter] = useState<
-    "7" | "15" | "30" | "custom"
-  >("7");
+    "7" | "15" | "30" | "custom" | null
+  >(null);
   const [customWorkshopPlate, setCustomWorkshopPlate] = useState("");
   const [customDateRange, setCustomDateRange] = useState<DateRangeValue>({
     start: null,
@@ -151,7 +152,7 @@ export default function TechnicianDashboardScreen() {
       label: t("technicianDashboardScreen.filterCompleted.custom"),
       value: "custom",
     },
-  ];
+  ] as const;
 
   // modal
   const handleOpenAcceptModal = (
@@ -352,6 +353,7 @@ export default function TechnicianDashboardScreen() {
     append = false,
     filter = completedFilter,
   ) => {
+    const requestId = ++completedRequest.current;
     try {
       if (page === 1) {
         setLoadingCompleted(true);
@@ -361,9 +363,9 @@ export default function TechnicianDashboardScreen() {
 
       let params: any = {};
 
-      if (filter !== "custom") {
+      if (filter && filter !== "custom") {
         params.dias = Number(filter);
-      } else {
+      } else if (filter === "custom") {
         params.oficinaPlaca = customWorkshopPlate;
         params.data_inicial = customDateRange.start;
         params.data_final = customDateRange.end;
@@ -376,6 +378,7 @@ export default function TechnicianDashboardScreen() {
 
       const newData = res.data.data;
 
+      if (requestId !== completedRequest.current) return;
       setCompletedLastPage(res.data.last_page);
       setCompletedPage(page);
 
@@ -387,8 +390,10 @@ export default function TechnicianDashboardScreen() {
     } catch (err) {
       console.log("Erro ao carregar histórico", err);
     } finally {
-      setLoadingCompleted(false);
-      setLoadingMoreCompleted(false);
+      if (requestId === completedRequest.current) {
+        setLoadingCompleted(false);
+        setLoadingMoreCompleted(false);
+      }
     }
   };
 
@@ -400,7 +405,7 @@ export default function TechnicianDashboardScreen() {
   };
 
   const loadMoreCompleted = () => {
-    if (loadingMoreCompleted) return;
+    if (loadingCompleted || loadingMoreCompleted) return;
     if (completedPage >= completedLastPage) return;
 
     loadCompleted(completedPage + 1, true);
@@ -470,7 +475,7 @@ export default function TechnicianDashboardScreen() {
     }, 500);
 
     return () => clearTimeout(timeout);
-  }, [customWorkshopPlate]);
+  }, [customWorkshopPlate, completedFilter]);
 
   return (
     <View
@@ -649,17 +654,11 @@ export default function TechnicianDashboardScreen() {
                       styles.filterButtonActive,
                   ]}
                   onPress={async () => {
-                    if (
-                      completedFilter === "custom" &&
-                      completedFilter === filter.value
-                    ) {
-                      return;
-                    }
-
+                    const next = completedFilter === filter.value ? null : filter.value;
                     setCustomWorkshopPlate("");
                     setCustomDateRange({ start: null, end: null });
-                    setCompletedFilter(filter.value as any);
-                    await loadCompleted(1, false, filter.value as any);
+                    setCompletedFilter(next);
+                    if (next !== "custom") await loadCompleted(1, false, next);
                   }}
                 >
                   <Text

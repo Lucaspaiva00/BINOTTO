@@ -1,3 +1,4 @@
+import { useAppSettings, workshopOptionsFor } from "@/hooks/useAppSettings";
 import { useCallback, useRef, useState } from "react";
 import {
   View,
@@ -72,6 +73,7 @@ export default function TechnicianNewInspectionScreen() {
   const navigation = useNavigation<any>();
   const { locale } = useLanguage();
   const { t } = useTranslation();
+  const settings = useAppSettings();
 
   // states
   const [workshops, setWorkshops] = useState<any>(null);
@@ -137,11 +139,8 @@ export default function TechnicianNewInspectionScreen() {
     chassis: t("technicianNewServiceScreen.photosInpectionLabels.chassis"),
   };
 
-  const workshopOptions =
-    workshops?.map((workshop: any) => ({
-      label: workshop.nome_fantasia?.trim() || workshop.razao_social,
-      value: workshop.id,
-    })) ?? [];
+  const allowPrice = settings?.precos?.[inspectionData.periciaCompleta ? "oficina_carro" : "tecnico_sugestao_carro"] === true;
+  const workshopOptions = workshopOptionsFor(workshops, settings);
 
 
 
@@ -265,14 +264,14 @@ export default function TechnicianNewInspectionScreen() {
     formData.append("marca_modelo", [marca, modelo].filter(Boolean).join(" "));
     formData.append("tipo", periciaCompleta ? "completa" : "simples");
 
-    if (!periciaCompleta && inspectionData.inserirValor) {
+    if (!periciaCompleta && allowPrice && inspectionData.inserirValor) {
       formData.append(
         "preco_sugerido",
         String((Number(inspectionData.precoSugerido) / 100).toFixed(2)),
       );
     }
 
-    if (periciaCompleta && inspectionData.inserirValor) {
+    if (periciaCompleta && allowPrice && inspectionData.inserirValor) {
       formData.append(
         "valor_pericia",
         String((Number(inspectionData.valorPericia) / 100).toFixed(2)),
@@ -465,6 +464,7 @@ export default function TechnicianNewInspectionScreen() {
 
   const loadWorkshops = async () => {
     try {
+      setWorkshops(null);
       setWorkshopLoading(true);
       setError(null);
 
@@ -560,6 +560,11 @@ export default function TechnicianNewInspectionScreen() {
               }}
               style={styles.input}
             />
+            {settings && workshops && !workshopOptions.length && (
+              <Text style={{ color: colors.textMuted, marginTop: 8 }}>
+                {t("technicianNewServiceScreen.noAuthorizedClients", "Nenhuma oficina autorizada. Consulte o administrador.")}
+              </Text>
+            )}
           </View>
 
           <View style={styles.surfaceSection}>
@@ -733,9 +738,9 @@ export default function TechnicianNewInspectionScreen() {
           </View>
 
           {/* RESUMO DAS ALTERAÇÕES */}
-          <InspectionSummary parts={partsState} onSelectPart={openPartModal} />
+          <InspectionSummary visible={settings?.resumo ?? {}} parts={partsState} onSelectPart={openPartModal} />
 
-          <View style={styles.surfaceSection}>
+          {allowPrice && <View style={styles.surfaceSection}>
             <Text style={[styles.switchLabel, { marginBottom: 12 }]}>{t("accountEntry.manualPrice")}</Text>
             <Input
               keyboardType="decimal-pad"
@@ -752,7 +757,7 @@ export default function TechnicianNewInspectionScreen() {
               }}
               style={{ minHeight: 44, fontSize: 14 }}
             />
-          </View>
+          </View>}
 
           <View style={styles.submitActions}>
             <TouchableOpacity

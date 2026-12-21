@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -46,14 +46,18 @@ export default function ServicePriceSection({
   const [error, setError] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
 
+  const generation = useRef(0);
   const load = useCallback(async () => {
+    const current = ++generation.current;
+    setPrices(null);
+    setDrafts({});
     try {
       setLoading(true);
       setError(null);
       const response = await ServicePricingService.getPrices(profile, serviceId);
-      setPrices(response.data);
+      if (generation.current === current) setPrices(response.data);
     } catch (err: any) {
-      if (err?.response?.status !== 404) {
+      if (generation.current === current && err?.response?.status !== 404) {
         setError(
           err?.response?.data?.message ||
             err?.message ||
@@ -61,13 +65,14 @@ export default function ServicePriceSection({
         );
       }
     } finally {
-      setLoading(false);
+      if (generation.current === current) setLoading(false);
     }
   }, [profile, serviceId, t]);
 
   useFocusEffect(
     useCallback(() => {
-      load();
+      void load();
+      return () => { generation.current++; setPrices(null); };
     }, [load]),
   );
 
@@ -111,21 +116,20 @@ export default function ServicePriceSection({
   const renderEntry = (
     item: PricingItem,
     entry: PriceEntry | null | undefined,
-    field: "price" | "suggestion" = "price",
+    field: "price" | "suggestion" | "other" = "price",
   ) => {
     if (!entry) return null;
     const key = `${field}-${item}`;
-    const editable =
-      field === "suggestion"
-        ? profile === "TECNICO" && entry.habilitado_preenchimento_app === true
-        : entry.habilitado_preenchimento_app === true;
+    const side = field === "other" ? otherPrefix : ownPrefix;
+    const editable = field !== "other" && (field !== "suggestion" || profile === "TECNICO")
+      && entry.habilitado_preenchimento_app === true;
     const value = drafts[key] ?? String(entry.valor ?? "");
 
     return (
       <View style={styles.entry} key={key}>
         <View style={styles.entryHeader}>
           <Text style={styles.entryTitle}>
-            {field === "suggestion" ? "Sugestão do técnico" : "Valor"}
+            {field === "suggestion" ? "Sugestão do técnico" : side === "tecnico" ? "Preço para o técnico" : "Preço da oficina"}
           </Text>
           <Text style={styles.entryValue}>
             {entry.tipo === "porcentagem"
@@ -136,7 +140,7 @@ export default function ServicePriceSection({
         {entry.tipo === "porcentagem" && prices?.precos_calculados?.[item] && (
           <Text style={styles.calculated}>
             {formatMoneyOrDash(
-              prices.precos_calculados[item][profile === "TECNICO" ? "tecnico" : "oficina"],
+              prices.precos_calculados[item][side],
               moeda || "BRL",
               locale,
             )}
@@ -156,7 +160,7 @@ export default function ServicePriceSection({
             />
             <Pressable
               style={styles.saveButton}
-              onPress={() => save(item, entry, field)}
+              onPress={() => save(item, entry, field === "suggestion" ? "suggestion" : "price")}
               disabled={saving === key}
             >
               {saving === key ? (
@@ -200,24 +204,25 @@ export default function ServicePriceSection({
           `tecnico_sugestao_${item}` as keyof typeof prices.precos_detalhados
         ] as PriceEntry | null | undefined;
 
+        if (!own && !other && !suggestion) return null;
         return (
           <View style={styles.item} key={item}>
             <Text style={styles.itemTitle}>{itemLabels[item]}</Text>
             {renderEntry(item, own)}
-            {renderEntry(item, other)}
+            {renderEntry(item, other, "other")}
             {renderEntry(item, suggestion, "suggestion")}
-            <Text style={styles.total}>
+            {own && prices.precos_calculados?.[item]?.[ownPrefix] != null && <Text style={styles.total}>
               Total:{" "}
               {formatMoneyOrDash(
                 prices.precos_calculados?.[item]?.[profile === "TECNICO" ? "tecnico" : "oficina"],
                 moeda || prices.moeda || "BRL",
                 locale,
               )}
-            </Text>
+            </Text>}
           </View>
         );
       })}
-      <View style={styles.totalBox}>
+      {prices.precos_totais?.[ownPrefix] != null && <View style={styles.totalBox}>
         <Text style={styles.totalTitle}>Total geral</Text>
         <Text style={styles.totalAmount}>
           {formatMoneyOrDash(
@@ -226,7 +231,7 @@ export default function ServicePriceSection({
             locale,
           )}
         </Text>
-      </View>
+      </View>}
     </View>
   );
 }

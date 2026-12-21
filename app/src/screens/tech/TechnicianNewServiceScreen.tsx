@@ -1,3 +1,4 @@
+import { useAppSettings, workshopOptionsFor } from "@/hooks/useAppSettings";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   View,
@@ -72,6 +73,7 @@ export default function TechnicianNewServiceScreen() {
   const route = useRoute();
   const { locale } = useLanguage();
   const { t } = useTranslation();
+  const settings = useAppSettings();
 
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -148,11 +150,8 @@ export default function TechnicianNewServiceScreen() {
   const [serviceModalVisible, setServiceModalVisible] = useState(false);
   const isSubmitting = loadingStartCar || loadingSaveInspection;
 
-  const workshopOptions =
-    workshops?.map((workshop: any) => ({
-      label: workshop.nome_fantasia?.trim() || workshop.razao_social,
-      value: workshop.id,
-    })) ?? [];
+  const allowPrice = settings?.precos?.[inspectionData.periciaCompleta ? "oficina_carro" : "tecnico_sugestao_carro"] === true;
+  const workshopOptions = workshopOptionsFor(workshops, settings);
 
   const changedParts = useMemo(() => {
     return Object.entries(partsState)
@@ -433,14 +432,14 @@ export default function TechnicianNewServiceScreen() {
     formData.append("marca_modelo", [marca, modelo].filter(Boolean).join(" "));
     formData.append("tipo", periciaCompleta ? "completa" : "simples");
 
-    if (!periciaCompleta && inspectionData.inserirValor) {
+    if (!periciaCompleta && allowPrice && inspectionData.inserirValor) {
       formData.append(
         "preco_sugerido",
         String((Number(inspectionData.precoSugerido) / 100).toFixed(2)),
       );
     }
 
-    if (periciaCompleta && inspectionData.inserirValor) {
+    if (periciaCompleta && allowPrice && inspectionData.inserirValor) {
       formData.append(
         "valor_pericia",
         String((Number(inspectionData.valorPericia) / 100).toFixed(2)),
@@ -590,6 +589,7 @@ export default function TechnicianNewServiceScreen() {
 
   const loadWorkshops = async () => {
     try {
+      setWorkshops(null);
       setWorkshopLoading(true);
       setError(null);
 
@@ -727,6 +727,11 @@ export default function TechnicianNewServiceScreen() {
               }}
               style={{ backgroundColor: "#141414" }}
             />
+            {settings && workshops && !workshopOptions.length && (
+              <Text style={{ color: colors.textMuted, marginTop: 8 }}>
+                {t("technicianNewServiceScreen.noAuthorizedClients", "Nenhuma oficina autorizada. Consulte o administrador.")}
+              </Text>
+            )}
           </View>
 
           {simultaneousServices?.length > 0 && serviceDecision === null && (
@@ -1100,7 +1105,7 @@ export default function TechnicianNewServiceScreen() {
             </View>
           )}
 
-          <View style={styles.surfaceSection}>
+          {allowPrice && <View style={styles.surfaceSection}>
             <View style={{ ...styles.switchRow, marginBottom: 16 }}>
               <Text style={styles.switchLabel}>
                 {inspectionData.periciaCompleta
@@ -1150,7 +1155,7 @@ export default function TechnicianNewServiceScreen() {
                   : t("technicianNewServiceScreen.noSuggestedPrice")}
               </Text>
             )}
-          </View>
+          </View>}
 
           <View style={{ gap: 12 }}>
             <TouchableOpacity

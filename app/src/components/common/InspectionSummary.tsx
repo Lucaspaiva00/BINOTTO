@@ -7,11 +7,13 @@ import { CAR_PARTS } from "@/utils/carParts";
 
 type Props = {
   parts: Record<string, PartInspection>;
+  visible?: Record<string, boolean>;
   onSelectPart?: (id: string) => void;
 };
 
-export default function InspectionSummary({ parts, onSelectPart }: Props) {
-  const { t } = useTranslation();
+export default function InspectionSummary({ parts, onSelectPart, visible }: Props) {
+  const { t, i18n } = useTranslation();
+  const show = (key: string) => visible === undefined || visible[key] === true;
   const order = ["capo", "paralama_dianteiro_esq", "porta_dianteira_esq", "porta_traseira_esq", "lateral_esq", "coluna_esq",
     "tampa_superior", "tampa_inferior", "lateral_dir", "porta_traseira_dir", "porta_dianteira_dir", "paralama_dianteiro_dir", "coluna_dir", "teto"];
   const labels = new Map(CAR_PARTS.map(({ id, labelKey }) => [id, labelKey]));
@@ -19,21 +21,22 @@ export default function InspectionSummary({ parts, onSelectPart }: Props) {
   if (!rows.length) return null;
 
   return <View style={styles.panel}>
-    <Text style={styles.title}>{t("technicianNewServiceScreen.changeSummary")}</Text>
+    <Text style={styles.title}>{({ pt: "Resumo", en: "Summary", it: "Riepilogo", fr: "Résumé" } as Record<string, string>)[i18n.language.slice(0, 2)] ?? "Resumo"}</Text>
     <ScrollView horizontal showsHorizontalScrollIndicator nestedScrollEnabled>
       <View>
         <View style={[styles.row, styles.header]}>
           <Text style={styles.piece}>{t("inspectionSummary.piece")}</Text>
           <Text style={styles.repair}>{t("inspectionModal.repairType")}</Text>
-          <Text style={styles.metric}>{t("inspectionSummary.smallImpacts")}</Text>
-          <Text style={styles.metric}>25–50 mm</Text>
-          <Text style={styles.metric}>&gt;50 mm</Text>
-          <Text style={styles.metric}>{t("inspectionSummary.glue")}</Text>
-          <Text style={styles.metric}>{t("inspectionSummary.aluminum")}</Text>
-          <Text style={styles.metric}>{t("repairTypes.PINTURA")}</Text>
-          <Text style={styles.metric}>%</Text>
-          <Text style={styles.metric}>UT</Text>
-          <Text style={styles.metric}>{t("inspectionSummary.total")}</Text>
+          {show("amassados") && <Text style={styles.metric}>{t("inspectionSummary.dents", "Amassados")}</Text>}
+          {show("menor_25") && <Text style={styles.metric}>{t("inspectionSummary.smallImpacts")}</Text>}
+          {show("de_25_a_50") && <Text style={styles.metric}>25–50 mm</Text>}
+          {show("maior_50") && <Text style={styles.metric}>&gt;50 mm</Text>}
+          {show("cola") && <Text style={styles.metric}>{t("inspectionSummary.glue")}</Text>}
+          {show("aluminio") && <Text style={styles.metric}>{t("inspectionSummary.aluminum")}</Text>}
+          {show("pintura") && <Text style={styles.metric}>{t("repairTypes.PINTURA")}</Text>}
+          {show("porcentagem") && <Text style={styles.metric}>%</Text>}
+          {show("ut") && <Text style={styles.metric}>UT</Text>}
+          {show("valor_peca") && <Text style={styles.metric}>{t("inspectionSummary.total")}</Text>}
           <Text style={styles.metric}>{t("inspectionModal.photos")}</Text>
         </View>
         {rows.map(id => {
@@ -48,15 +51,16 @@ export default function InspectionSummary({ parts, onSelectPart }: Props) {
               <View style={[styles.dot, { backgroundColor: REPAIR_COLORS[part.tipoReparo] }]} />
               <Text style={styles.text}>{t(`repairTypes.${part.tipoReparo}`)}</Text>
             </View>
-            <Text style={styles.metric}>{part.especificacoes?.amassadosMenor25 ?? part.quantidadeImpactosMenor25 ?? "—"}</Text>
-            <Text style={styles.metric}>{part.especificacoes?.amassados25a50 ?? "—"}</Text>
-            <Text style={styles.metric}>{part.especificacoes?.amassadosMaior50 ?? "—"}</Text>
-            <Text style={styles.metric}>{part.especificacoes?.cola ? "✓" : "—"}</Text>
-            <Text style={styles.metric}>{(part.especificacoes?.aluminio ?? part.tipoReparo.startsWith("ALUMINIO_")) ? "✓" : "—"}</Text>
-            <Text style={styles.metric}>{["PINTURA", "ALUMINIO_PINTURA"].includes(part.tipoReparo) ? "✓" : "—"}</Text>
-            <Text style={styles.metric}>{part.especificacoes?.percentual == null ? "—" : `${part.especificacoes.percentual}%`}</Text>
-            <Text style={styles.metric}>{part.especificacoes?.ut ?? "—"}</Text>
-            <Text style={styles.metric}>{part.tipoReparo === "TROCA" ? t("inspectionSummary.newPart") : part.especificacoes?.total ?? "—"}</Text>
+            {show("amassados") && <Text style={styles.metric}>{part.quantidadeAmassados || ((part.especificacoes?.amassadosMenor25 ?? part.quantidadeImpactosMenor25 ?? 0) + (part.especificacoes?.amassados25a50 ?? 0) + (part.especificacoes?.amassadosMaior50 ?? 0))}</Text>}
+            {show("menor_25") && <Text style={styles.metric}>{part.especificacoes?.amassadosMenor25 ?? part.quantidadeImpactosMenor25 ?? "—"}</Text>}
+            {show("de_25_a_50") && <Text style={styles.metric}>{part.especificacoes?.amassados25a50 ?? "—"}</Text>}
+            {show("maior_50") && <Text style={styles.metric}>{part.especificacoes?.amassadosMaior50 ?? "—"}</Text>}
+            {show("cola") && <Text style={styles.metric}>{part.especificacoes?.cola ? "✓" : "—"}</Text>}
+            {show("aluminio") && <Text style={styles.metric}>{(part.especificacoes?.aluminio ?? part.tipoReparo.startsWith("ALUMINIO_")) ? "✓" : "—"}</Text>}
+            {show("pintura") && <Text style={styles.metric}>{["PINTURA", "ALUMINIO_PINTURA"].includes(part.tipoReparo) ? "✓" : "—"}</Text>}
+            {show("porcentagem") && <Text style={styles.metric}>{part.especificacoes?.percentual == null ? "—" : `${part.especificacoes.percentual}%`}</Text>}
+            {show("ut") && <Text style={styles.metric}>{part.especificacoes?.ut ?? "—"}</Text>}
+            {show("valor_peca") && <Text style={styles.metric}>{part.tipoReparo === "TROCA" ? t("inspectionSummary.newPart") : part.especificacoes?.total ?? "—"}</Text>}
             <Text style={styles.metric}>{part.fotos?.length ?? 0}</Text>
           </View>;
         })}

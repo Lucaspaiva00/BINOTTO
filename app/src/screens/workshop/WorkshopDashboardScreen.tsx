@@ -1,3 +1,4 @@
+import { useAppSettings } from "@/hooks/useAppSettings";
 import { getVehicleName } from "@/utils/vehicle";
 import React, { useRef, useCallback, useEffect, useState } from "react";
 import {
@@ -56,6 +57,7 @@ function vehicleCard(service: any) {
 
 export default function WorkshopDashboardScreen() {
   const { locale } = useLanguage();
+  const contacts = useAppSettings()?.dashboard;
   const { authData } = useAuth();
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
@@ -353,8 +355,8 @@ export default function WorkshopDashboardScreen() {
         </TouchableOpacity>
 
         {/* CONTATOS */}
-        <View style={styles.contactRow}>
-          <TouchableOpacity
+        {(contacts?.whatsapp || contacts?.telefone) && <View style={styles.contactRow}>
+          {contacts.whatsapp && <TouchableOpacity
             style={styles.whatsappBtn}
             onPress={() => Linking.openURL(`https://wa.me/${whatsappSuporte}`)}
           >
@@ -362,8 +364,8 @@ export default function WorkshopDashboardScreen() {
             <Text style={styles.whatsappText}>
               {t("workshopDashboardScreen.whatsapp")}
             </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
+          </TouchableOpacity>}
+          {contacts.telefone && <TouchableOpacity
             style={styles.phoneBtn}
             onPress={() => Linking.openURL(`tel:${phoneSuporte}`)}
           >
@@ -371,8 +373,8 @@ export default function WorkshopDashboardScreen() {
             <Text style={styles.phoneText}>
               {t("workshopDashboardScreen.phone")}
             </Text>
-          </TouchableOpacity>
-        </View>
+          </TouchableOpacity>}
+        </View>}
 
         {/* TABS */}
         <View style={styles.tabs}>
