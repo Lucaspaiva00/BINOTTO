@@ -127,6 +127,12 @@ final class ServicoPrecos
             $permitido = $proprio
                 ? (bool) ($config['habilitado_preenchimento_app'] ?? false)
                 : (bool) ($config['visivel_app'] ?? false);
+            if ($perfil === 'TECNICO' && function_exists('request') && app()->bound('request')) {
+                $flags = request()->attributes->get('precos_tecnico');
+                if (is_array($flags)) {
+                    $permitido = $permitido && ($flags[$key] ?? false);
+                }
+            }
             $resultado[$key] = $permitido ? $config : null;
         }
         return $resultado;

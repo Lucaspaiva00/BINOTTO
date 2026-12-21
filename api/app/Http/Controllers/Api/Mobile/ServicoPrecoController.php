@@ -84,6 +84,9 @@ final class ServicoPrecoController extends Controller
 
         $side = $perfil === 'TECNICO' ? 'tecnico' : 'oficina';
         $key = $isSuggestion ? "tecnico_sugestao_{$data['item']}" : "{$side}_{$data['item']}";
+        if ($perfil === 'TECNICO') {
+            abort_unless($request->attributes->get('precos_tecnico')[$key] ?? false, 403);
+        }
         DB::transaction(function () use ($request, $id, $perfil, $key, $data, $isSuggestion) {
             $servico = Servico::whereKey($id)->lockForUpdate()->firstOrFail();
             abort_unless($this->autorizado($request, $servico, $perfil), 404);

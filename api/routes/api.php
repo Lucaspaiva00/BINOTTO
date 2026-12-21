@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\ConfiguracoesAppController;
 use App\Http\Controllers\Api\Admin\AdminController;
 use App\Http\Controllers\Api\Admin\ContaPagarController;
 use App\Http\Controllers\Api\Admin\ContaReceberController;
@@ -46,6 +47,8 @@ Route::prefix('admin')->middleware(['locale'])->group(function () {
             Route::get('/', [AdminUsuarioController::class, 'index']);
             Route::post('/', [AdminUsuarioController::class, 'store']);
             Route::get('/{id}', [AdminUsuarioController::class, 'show']);
+            Route::get('/{id}/configuracoes-app', [ConfiguracoesAppController::class, 'show']);
+            Route::put('/{id}/configuracoes-app', [ConfiguracoesAppController::class, 'update']);
             Route::get('/{id}/configuracoes-pericia', [ConfiguracaoPericiaController::class, 'show']);
             Route::put('/{id}/configuracoes-pericia', [ConfiguracaoPericiaController::class, 'update']);
             Route::put('/{id}', [AdminUsuarioController::class, 'update']);
@@ -147,6 +150,7 @@ Route::prefix('mobile')->middleware(['locale'])->group(function () {
     Route::post('/auth/password/resetar', [PasswordController::class, 'resetPassword']);
 
     Route::middleware(['auth:api'])->group(function () {
+        Route::get('/configuracoes-app', [ConfiguracoesAppController::class, 'mine']);
         Route::get('/me', [AuthController::class, 'me']);
         Route::delete('/me', [UsuarioController::class, 'deleteAccount']);
         Route::post('/logout', [AuthController::class, 'logout']);
@@ -210,7 +214,7 @@ Route::prefix('mobile')->middleware(['locale'])->group(function () {
             });
         });
 
-        Route::middleware(['permission:tecnico'])->prefix('tecnico')->group(function () {
+        Route::middleware(['permission:tecnico', \App\Http\Middleware\Api\AplicarAcessoTecnico::class])->prefix('tecnico')->group(function () {
             Route::get('/configuracoes/referencia-veiculo', [\App\Http\Controllers\Api\Admin\ReferenciaVeiculoController::class, 'show']);
             Route::prefix('perfil')->group(function () {
                 Route::get('/', [TecnicoPerfilController::class, 'index']);

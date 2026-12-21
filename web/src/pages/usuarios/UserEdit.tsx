@@ -1,3 +1,4 @@
+import AppSettings from "./components/AppSettings";
 import { InspectionSettings } from "../pericias/InspectionSettings";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -72,7 +73,7 @@ export default function UserEdit() {
         </div>
         <TabsContent value="perfil" className="mt-6">{isTech ? <TecnicoProfileTab user={user} onUserUpdated={setUser} topActionsTarget={profileActions} /> : <OficinaProfileTab user={user} onUserUpdated={setUser} topActionsTarget={profileActions} />}</TabsContent>
         <TabsContent value="documentos" className="mt-6">{isTech ? <TecnicoDocumentsTab userId={user.id} /> : <OficinaDocumentsTab userId={user.id} />}</TabsContent>
-        <TabsContent value="configuracoes" className="mt-6 space-y-4"><InspectionSettings key={user.id} userId={user.id} />{!isTech && <OficinaSettingsTab userId={user.id} />}</TabsContent>
+        <TabsContent value="configuracoes" className="mt-6 space-y-4"><AppSettings key={"app-" + user.id} userId={user.id} technician={isTech} /><InspectionSettings key={user.id} userId={user.id} />{!isTech && <OficinaSettingsTab userId={user.id} />}</TabsContent>
       </Tabs>
     </div>
   </AppLayout>;

@@ -91,6 +91,16 @@ class Pericia extends Model
     {
         $data = parent::toArray();
         $user = auth()->user();
+        $flags = request()->attributes->get('precos_tecnico');
+        if ($user?->perfil === 'TECNICO' && is_array($flags)) {
+            if (!$flags['oficina_carro']) $data['valor_pericia'] = null;
+            if (!$flags['oficina_desmontagem']) $data['valor_desmontagem'] = null;
+            if (!$flags['oficina_carro'] || !$flags['oficina_desmontagem']) $data['valor_total'] = null;
+            if (!$flags['tecnico_sugestao_carro']) {
+                $data['valor_sugerido_tecnico'] = null;
+                $data['preco_sugerido'] = null;
+            }
+        }
         $visibility = $this->visibilidade_valores;
         $perfil = $user?->perfil;
         if ($perfil === 'TECNICO' && is_array($visibility)) {

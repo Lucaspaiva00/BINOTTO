@@ -1329,8 +1329,9 @@ class TecnicoServicoController extends Controller
             }
 
             $config = $servico->precos_detalhados;
-            $allowed = ! is_array($config)
-                || (\App\Support\ServicoPrecos::paraPerfil($config, 'TECNICO')['oficina_carro'] ?? null) !== null;
+            $allowed = (request()->attributes->get('precos_tecnico')['oficina_carro'] ?? false)
+                && (! is_array($config)
+                || (\App\Support\ServicoPrecos::paraPerfil($config, 'TECNICO')['oficina_carro'] ?? null) !== null);
             $pdf = Pdf::loadView('pdf.executado', ['servico' => $servico, 'podeVerValor' => $allowed]);
 
             return $pdf->download("relatorio-executado-{$servico->id}.pdf");

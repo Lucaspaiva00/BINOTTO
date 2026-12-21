@@ -73,6 +73,20 @@ class Servico extends Model
         $data = parent::toArray();
         $user = auth()->user();
         $perfil = $user?->perfil;
+        $flags = request()->attributes->get('precos_tecnico');
+        if ($perfil === 'TECNICO' && is_array($flags)) {
+            if (!$flags['tecnico_carro']) {
+                $data['preco_tecnico'] = null;
+                $data['percentual_tecnico'] = null;
+            }
+            if (!$flags['oficina_carro']) {
+                $data['valor_total'] = null;
+                if (isset($data['primeiro_veiculo'])) $data['primeiro_veiculo']['preco_total'] = null;
+                foreach (array_keys($data['veiculos'] ?? []) as $i) {
+                    $data['veiculos'][$i]['preco_total'] = null;
+                }
+            }
+        }
         if (! is_array($this->precos_detalhados) || ! in_array($perfil, ServicoPrecos::PERFIS, true)) {
             return $data; // Serviços antigos continuam funcionando com o contrato legado.
         }
