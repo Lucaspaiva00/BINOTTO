@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from "react";
+import { getVehicleName } from "@/utils/vehicle";
+import React, { useRef, useCallback, useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -39,6 +40,19 @@ import {
 import { colorStatus } from "@/services/ColorStatusService";
 import { DateRangeValue, SearchDateRangeInput } from "@/components/common/SearchDateRangeInput";
 import { SearchInput } from "@/components/common/SearchInput";
+
+function vehicleCard(service: any) {
+  const vehicle = service.primeiro_veiculo;
+  const inspection = service.ultima_pericia;
+  const model = getVehicleName(vehicle, inspection ?? service);
+  const plate = vehicle?.placa || inspection?.placa || service.placa;
+  const technician = service.tecnico?.nome_completo || service.tecnico_nome_manual;
+  const date = service.data_inicio || service.created_at;
+  return {
+    title: [model === "--" ? null : model, plate].filter(Boolean).join(" · ") || service.oficina_label || "#"+service.id,
+    subtitle: [technician, date && formatDate(date)].filter(Boolean).join(" · "),
+  };
+}
 
 export default function WorkshopDashboardScreen() {
   const { locale } = useLanguage();
@@ -92,10 +106,10 @@ export default function WorkshopDashboardScreen() {
     });
   };
 
-  const handleOpenDetails = (serviceId: number) => {
-    navigation.navigate("ServiceDetail", {
-      serviceId: serviceId,
-    });
+  const handleOpenDetails = (service: any) => {
+    const inspectionId = service.ultima_pericia?.id;
+    if (inspectionId) navigation.navigate("InspectionDetails", { inspectionId });
+    else navigation.navigate("ServiceDetail", { serviceId: service.id });
   };
 
   const handleOpenServiceConfirm = async (serviceId: number) => {
@@ -117,14 +131,11 @@ export default function WorkshopDashboardScreen() {
   };
 
   // requests
+  const requesting = useRef(false);
   const handleCreateService = async () => {
+    if (requesting.current) return;
+    requesting.current = true;
     try {
-      if (!authData?.canRequestTechnician) {
-        setShowAddressRequiredModal(true);
-        return;
-      }
-
-      if (creatingService) return;
       setError(null);
       setServiceCreatedId(null);
       setCreatingService(true);
@@ -143,8 +154,13 @@ export default function WorkshopDashboardScreen() {
       void loadPendentes(1, false);
     } catch (err: any) {
       setShowModal(false);
+      if (err?.response?.data?.address_required) {
+        setShowAddressRequiredModal(true);
+        return;
+      }
       setError(err?.response?.data?.message || err?.message || "Não foi possível salvar a solicitação. Tente novamente.");
     } finally {
+      requesting.current = false;
       setCreatingService(false);
     }
   };
@@ -327,6 +343,7 @@ export default function WorkshopDashboardScreen() {
         {/* BOTÃO PRINCIPAL*/}
         <TouchableOpacity
           style={styles.requestTechnicianButton}
+          disabled={creatingService}
           onPress={handleCreateService}
         >
           <MaterialCommunityIcons name="plus" size={24} color={colors.black} />
@@ -426,13 +443,13 @@ export default function WorkshopDashboardScreen() {
               return (
                 <ListCard
                   onPress={() =>
-                    isFinalizado?{}:
+                    service.ultima_pericia?.id ? handleOpenDetails(service) :
                     service.status === "em_breve" || (service.status === "aguardando" && !service.data_inicio)
                       ? handleOpenServiceUpdate(Number(service.id))
-                      : handleOpenDetails(Number(service.id))
+                      : handleOpenDetails(service)
                   }
                   leftContent={<Wrench size={18} color={colors.primary} />}
-                  title={service.oficina_label ?? null}
+                  {...vehicleCard(service)}
                   rightContent={ <View
                     style={[
                                           styles.badge,
@@ -457,7 +474,7 @@ export default function WorkshopDashboardScreen() {
                                       </View>
                   }
                   metaItems={
-                    isFinalizado
+                    isFinalizado || service.primeiro_veiculo || service.ultima_pericia
                     ?[]:
                     [
                     {
@@ -635,36 +652,13 @@ export default function WorkshopDashboardScreen() {
             }
             renderItem={({ item: service }) => (
               <ListCard
-                onPress={() => handleOpenDetails(Number(service.id))}
+                onPress={() => handleOpenDetails(service)}
                 leftContent={<Wrench size={18} color={colors.primary} />}
-                title={formatDate(service.data_inicio)}
-                subtitle={service.placa || ""}
+                {...vehicleCard(service)}
                 rightContent={
                   <Text style={styles.historyPrice}>
                     {formatMoneyOrDash(service.valor_total, service.moeda, locale)}
                   </Text>
-                }
-                body={
-                  <View style={styles.historyBody}>
-                    <View style={styles.historyLeft}>
-                      <Wrench size={18} color={colors.primary} />
-                      <View>
-                        <Text style={styles.historyDate}>
-                          {formatDate(service.data_inicio)}
-                        </Text>
-                      </View>
-                      <Text style={styles.historyPlate}>
-                        {service.placa || ""}
-                      </Text>
-                    </View>
-                    <Text style={styles.historyPrice}>
-                      {formatMoneyOrDash(
-                        service.valor_total,
-                        service.moeda,
-                        locale,
-                      )}
-                    </Text>
-                  </View>
                 }
               />
             )}

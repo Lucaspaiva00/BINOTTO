@@ -110,13 +110,24 @@ class OficinaServicoController extends Controller
         ]);
     }
 
-    public function listPendentes(Request $request)
+    private function workshopServices()
     {
         $user = auth()->user();
         $oficina = $user->oficina;
+        abort_unless($oficina, 403, __('main.oficina_not_found'));
 
-        $query = Servico::with(['tecnico', 'primeiroVeiculo'])
-            ->where('oficina_id', $oficina?->id)
+        return Servico::with([
+            'tecnico', 'primeiroVeiculo',
+            'ultimaPericia' => fn ($inspection) => $inspection
+                ->where('pericias.oficina_id', $oficina->id)
+                ->select(['pericias.id', 'pericias.servico_id', 'pericias.placa', 'pericias.marca_modelo', 'pericias.created_at', 'pericias.concluida_em']),
+        ])
+            ->where('oficina_id', $oficina->id);
+    }
+
+    public function listPendentes(Request $request)
+    {
+        $query = $this->workshopServices()
             ->whereNotIn('status', [
                 ServicoStatusEnum::CONCLUIDO,
                 ServicoStatusEnum::CANCELADO,
@@ -137,10 +148,7 @@ class OficinaServicoController extends Controller
 
     public function listHistorico(Request $request)
     {
-        $user = auth()->user();
-        $oficina = $user->oficina;
-
-        $query = Servico::with(['tecnico', 'primeiroVeiculo'])->where('oficina_id', $oficina?->id)
+        $query = $this->workshopServices()
             ->whereIn('status', [
                 ServicoStatusEnum::CONCLUIDO,
                 ServicoStatusEnum::CANCELADO,
@@ -265,6 +273,7 @@ class OficinaServicoController extends Controller
 
             $resultado = $this->criarServicoService->criar($oficina, $user, [
                 'moeda' => $request->moeda ?? 'EUR',
+                'quantidade_tipo' => 'carros',
             ]);
 
             return response()->json([
@@ -276,6 +285,7 @@ class OficinaServicoController extends Controller
         } catch (ValidationException $e) {
             return response()->json([
                 'success' => false,
+                'address_required' => isset($e->errors()['oficina_id']),
                 'message' => collect($e->errors())->flatten()->first() ?: __('main.service_address_required'),
             ], 422);
         } catch (Exception $e) {

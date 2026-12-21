@@ -116,6 +116,8 @@ export default function WorkshopInspectionDetailsScreen() {
   const loadInspection = async () => {
     try {
       setLoading(true);
+      setError(null);
+      setInspection(null);
       const res = await WorkshopManagementService.getInspectionServiceById(inspectionId);
      
       setInspection(res.data);
@@ -232,24 +234,14 @@ export default function WorkshopInspectionDetailsScreen() {
           </View>
         </View>
 
-        <View style={styles.card}>
-          <Text style={styles.detailTitle}>{t("technicianNewServiceScreen.modelLabel")}</Text>
-          <View style={{ justifyContent: "space-between", flexDirection: "row" }}>
-            <View style={styles.detailItem}>
-              <Text style={styles.detailLabel}>{t("technicianNewServiceScreen.plateLabel")}</Text>
-              <Text style={styles.detailValue}>{inspection?.placa ?? "--"}</Text>
-            </View>
-            {inspection?.chassi && (
+        {(!!inspection?.chassi || !!inspection?.prazo) && (
+          <View style={styles.card}>
+            {!!inspection?.chassi && (
               <View style={styles.detailItem}>
                 <Text style={styles.detailLabel}>Chassi</Text>
                 <Text style={styles.detailValue}>{inspection.chassi}</Text>
               </View>
             )}
-          </View>
-          <View style={styles.detailItem}>
-            <Text style={styles.detailLabel}>{t("technicianNewServiceScreen.modelLabel")}</Text>
-            <Text style={styles.detailValue}>{getVehicleName(inspection, inspection)}</Text>
-          </View>
           {!!inspection?.prazo && (
             <View style={styles.detailItem}>
               <Text style={styles.detailLabel}>Prazo</Text>
@@ -257,6 +249,7 @@ export default function WorkshopInspectionDetailsScreen() {
             </View>
           )}
         </View>
+        )}
 
         {photosPericia && photosPericia.length > 0 && (
           <InfiniteImageCarousel
