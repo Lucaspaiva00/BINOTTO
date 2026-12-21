@@ -274,6 +274,7 @@ export function Receivables({ invoicesOnly = false }: { invoicesOnly?: boolean }
       try {
         const response = await receivableService.list({
           page,
+          somente_faturas: invoicesOnly || undefined,
           painel_faturas: invoicesOnly || undefined,
           per_page: PAGE_SIZE,
           ...filters,
@@ -399,7 +400,7 @@ export function Receivables({ invoicesOnly = false }: { invoicesOnly?: boolean }
         <Table className="min-w-max [&_td]:px-2 [&_th]:px-2">
           <TableHeader>
             <TableRow>
-              <SelectPage items={loading ? [] : invoicesOnly ? items.filter(eligible) : items} selected={selectedIds} setSelected={setSelectedIds} />
+              <SelectPage items={loading ? [] : invoicesOnly ? items : items.filter(eligible)} selected={selectedIds} setSelected={setSelectedIds} />
                 {invoicesOnly ? <>
                 {invoiceColumns.map(id => <TableHead key={id}>
                   {id === "date" ? filter("Data", ["servico_de", "servico_ate", "ordem_data"], <DateFilter filters={filters} start="servico_de" end="servico_ate" />) :
@@ -408,10 +409,10 @@ export function Receivables({ invoicesOnly = false }: { invoicesOnly?: boolean }
                     id === "accounting" ? textFilter(INVOICE_COLUMNS.accounting, "contabilidade") :
                     id === "technician" ? textFilter(INVOICE_COLUMNS.technician, "tecnico") :
                     id === "company" ? textFilter(INVOICE_COLUMNS.company, "empresa") :
-                    filter(INVOICE_COLUMNS.value, ["valor_de", "valor_ate", "iva"], <>
+                    id === "vat" ? filter(INVOICE_COLUMNS.vat, ["iva"], <Input name="iva" aria-label="IVA" placeholder="IVA" type="number" min="0" step="0.01" defaultValue={filters.iva} />) :
+                    filter(INVOICE_COLUMNS.value, ["valor_de", "valor_ate"], <>
                       <Input name="valor_de" aria-label="Valor mínimo" placeholder="Valor mínimo" type="number" min="0" step="0.01" defaultValue={filters.valor_de} />
                       <Input name="valor_ate" aria-label="Valor máximo" placeholder="Valor máximo" type="number" min="0" step="0.01" defaultValue={filters.valor_ate} />
-                      <Input name="iva" aria-label="IVA" placeholder="IVA" type="number" min="0" step="0.01" defaultValue={filters.iva} />
                     </>)}
                 </TableHead>)}
               </> : <>
@@ -467,7 +468,7 @@ export function Receivables({ invoicesOnly = false }: { invoicesOnly?: boolean }
                 <TableRow key={r.id} onClick={(e) => { if (!(e.target as HTMLElement).closest("button, a")) { if (r.serviceId) navigate(`/financeiro/servicos/${r.serviceId}`, { state: { fromInvoices: invoicesOnly } }); else setViewing(r); } }} className="cursor-pointer whitespace-nowrap hover:bg-accent/50">
                   <TableCell onClick={(event) => event.stopPropagation()}>
                     <input type="checkbox" aria-label={`Selecionar lançamento ${r.id}`}
-                      disabled={invoicesOnly && !eligible(r)} checked={selectedIds.includes(r.id)} onChange={(event) => {
+                      disabled={!invoicesOnly && !eligible(r)} checked={selectedIds.includes(r.id)} onChange={(event) => {
                         const checked = event.target.checked;
                         setSelectedIds((ids) => checked ? [...ids, r.id] : ids.filter((id) => id !== r.id));
                       }} />
@@ -526,8 +527,8 @@ export function Receivables({ invoicesOnly = false }: { invoicesOnly?: boolean }
             </div>
           </div>
         )}
-        {invoicesOnly && <InvoiceFooter kind="saida" totals={totals} selection={selection} loading={loading}
-          clear={() => setSelectedIds([])} />}
+        <InvoiceFooter invoicesOnly={invoicesOnly} kind="saida" totals={totals} selection={selection} loading={loading}
+          clear={() => setSelectedIds([])} />
       </div>
 
       <FinanceRecordDetails kind="receber" record={viewing} workshops={workshops}

@@ -62,8 +62,9 @@ export function InvoiceData({ record, columns }: {
     date: formatDate(record.issueDate ?? record.serviceDate ?? record.launchDate ?? record.dueDate),
     number: record.invoiceAttachment
       ? <InvoiceAttachment kind={incoming ? "pagar" : "receber"} id={record.id} attached label={record.invoiceNumber || "Anexo"} />
-      : record.invoiceNumber || (record.serviceId ? <span className="text-muted-foreground">Serviço #{record.serviceId}</span> : null),
-    value: formatCurrency(incoming ? record.amountDue : record.serviceAmount) + " / " + (record.vat == null ? "—" : formatCurrency(record.vat)),
+      : record.invoiceNumber,
+    value: formatCurrency(incoming ? record.amountDue : record.serviceAmount),
+    vat: record.vat == null ? "—" : formatCurrency(record.vat),
     technician: record.technician || (incoming && record.supplier),
     company: record.workshop || (!incoming && record.client),
     country: record.country,

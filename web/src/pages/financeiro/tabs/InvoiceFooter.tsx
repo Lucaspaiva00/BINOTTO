@@ -1,5 +1,6 @@
-import { useState, type SetStateAction } from "react";
-import { FileDown } from "lucide-react";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { useEffect, useState, type SetStateAction } from "react";
+import { FileText } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { api } from "@/services/api/client";
@@ -32,7 +33,8 @@ export function amount(code: string, cents: number) {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: /^[A-Z]{3}$/.test(code) ? code : "EUR" }).format(cents / 100);
 }
 
-export function InvoiceFooter({ selection, totals, kind, loading, clear }: {
+export function InvoiceFooter({ invoicesOnly, selection, totals, kind, loading, clear }: {
+  invoicesOnly: boolean;
   selection: Selection;
   totals: InvoiceTotals;
   kind: "entrada" | "saida";
@@ -40,6 +42,8 @@ export function InvoiceFooter({ selection, totals, kind, loading, clear }: {
   clear: () => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<string>();
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
   const selected: InvoiceTotals = {};
   for (const item of selection.values()) {
     const code = item.currency || "EUR";
@@ -55,18 +59,13 @@ export function InvoiceFooter({ selection, totals, kind, loading, clear }: {
         tipo: kind, ids: [...selection.keys()],
       }, { responseType: "blob" });
       if ((await data.slice(0, 5).text()) !== "%PDF-") throw new Error();
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(data);
-      link.download = `fatura-${kind}-${new Date().toISOString().slice(0, 10)}.pdf`;
-      link.click();
-      window.setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-      toast.success("PDF gerado sem alterar os pagamentos.");
+      setPreview(URL.createObjectURL(new Blob([data], { type: "application/pdf" })));
     } catch {
       toast.error("Não foi possível gerar o PDF. Atualize a lista e confira a seleção.");
     } finally { setBusy(false); }
   }
   return <div className="flex flex-wrap items-center justify-between gap-4 border-t-2 bg-muted/40 p-4">
-    <div aria-live="polite">
+    {(invoicesOnly || selection.size > 0) && <div aria-live="polite">
       <strong>{selection.size ? `Total selecionado (${selection.size})` : "Total filtrado"}</strong>
       {Object.entries(selection.size ? selected : totals).map(([code, sum]) =>
         <div key={code} className="flex flex-wrap gap-4 tabular-nums">
@@ -74,12 +73,24 @@ export function InvoiceFooter({ selection, totals, kind, loading, clear }: {
           <strong>Total {amount(code, sum.value + sum.vat)}</strong>
         </div>)}
       {!selection.size && !Object.keys(totals).length && !loading && <div>—</div>}
-    </div>
+    </div>}
     <div className="ml-auto flex items-center gap-2">
       {selection.size > 0 && <Button variant="ghost" onClick={clear}>Limpar seleção</Button>}
-      <Button onClick={generate} disabled={loading || busy || selection.size === 0}>
-        <FileDown className="size-4" />{busy ? "Gerando PDF…" : "Gerar fatura"}
-      </Button>
+      {!invoicesOnly && <Button onClick={generate} disabled={loading || busy || selection.size === 0}>
+        <FileText className="size-4" />{busy ? "Gerando PDF…" : "Gerar fatura"}
+      </Button>}
+      <Dialog open={!!preview} onOpenChange={open => { if (!open) setPreview(undefined); }}>
+        <DialogContent className="flex h-[90dvh] w-[95vw] max-w-5xl flex-col sm:max-w-5xl">
+          <DialogTitle>Prévia da fatura</DialogTitle>
+          <DialogDescription>Confira os serviços e valores. Esta prévia não registra emissão nem baixa.</DialogDescription>
+          {preview && <>
+            <iframe title="Prévia da fatura" className="min-h-0 w-full flex-1 rounded border" src={preview} />
+            <Button asChild className="self-end">
+              <a href={preview} download={`fatura-${kind}-${new Date().toISOString().slice(0, 10)}.pdf`}>Baixar PDF</a>
+            </Button>
+          </>}
+        </DialogContent>
+      </Dialog>
     </div>
   </div>;
 }
