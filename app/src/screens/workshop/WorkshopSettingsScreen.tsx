@@ -1,3 +1,4 @@
+import ChangeProfile from "@/components/common/ChangeProfile";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   Alert,
@@ -666,7 +667,9 @@ export default function WorkshopSettingsScreen({ navigation }: any) {
         cancelText={t("common.cancel")}
         onConfirm={handleConfirmLogout}
         onCancel={handleCancelLogout}
-      />
+      >
+        <ChangeProfile close={handleCancelLogout} />
+      </ConfirmModal>
 
       <DeleteAccountModal
         visible={deleteAccountVisible}

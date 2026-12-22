@@ -56,6 +56,13 @@ class User extends Authenticatable implements JWTSubject
         'social_data_temporario' => 'array'
     ];
 
+    public ?string $perfilMobile = null;
+
+    public function getPerfilAttribute($value)
+    {
+        return $this->perfilMobile ?? $value;
+    }
+
     public function tecnico(): HasOne
     {
         return $this->hasOne(Tecnico::class, 'usuario_id');

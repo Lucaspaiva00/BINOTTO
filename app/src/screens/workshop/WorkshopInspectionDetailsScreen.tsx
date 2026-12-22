@@ -1,3 +1,4 @@
+import PdfActionModal from "@/components/common/PdfActionModal";
 import { useCallback, useState } from "react";
 import {
   View,
@@ -34,11 +35,8 @@ import {
   normalizeReparos,
 } from "@/utils/carParts";
 import InspectionModalVisualizer from "@/components/common/InspectionModalVisualizer";
-import * as FileSystem from "expo-file-system/legacy";
-import * as Sharing from "expo-sharing";
 import { FileText, Wrench } from "lucide-react-native";
 import WorkshopManagementService from "@/services/WorkshopManagementService";
-import SecureStorageService from "../../services/SecureStorageService";
 import { getVehicleName } from "@/utils/vehicle";
 
 const storage = GLOBAL.storage;
@@ -65,7 +63,8 @@ export default function WorkshopInspectionDetailsScreen() {
   const [inspection, setInspection] = useState<any>(null);
   const [partsState, setPartsState] = useState(() => createInitialPartsState());
   const [loading, setLoading] = useState<boolean>(false);
-  const [loadingGeneratePdf, setLoadingGeneratePdf] = useState<boolean>(false);
+  const [pdfModalVisible, setPdfModalVisible] = useState(false);
+  const loadingGeneratePdf = pdfModalVisible;
   const [error, setError] = useState<string | null>(null);
   const [viewerVisible, setViewerVisible] = useState(false);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
@@ -93,25 +92,16 @@ export default function WorkshopInspectionDetailsScreen() {
     setViewerVisible(true);
   };
 
-  const handleSharePdf = async () => {
-    try {
-      setLoadingGeneratePdf(true);
-      const token = await SecureStorageService.getToken();
-      const url = `${GLOBAL.baseURL}/oficina/pericias/${inspectionId}/pdf?token=${token}`;
-      const fileUri = `${FileSystem.cacheDirectory}pericia-${inspectionId}.pdf`;
-      const result = await FileSystem.downloadAsync(url, fileUri);
-      if (!(await Sharing.isAvailableAsync())) throw new Error("Sharing not available");
-      await Sharing.shareAsync(result.uri, {
-        mimeType: "application/pdf",
-        dialogTitle: t("workshopInspectionDetailsScreen.sharePdf"),
-        UTI: "com.adobe.pdf",
-      });
-    } catch (error) {
-      setError(t("workshopInspectionDetailsScreen.pdfGenerateError"));
-    } finally {
-      setLoadingGeneratePdf(false);
+  const handleSharePdf = () => setPdfModalVisible(true);
+
+  useFocusEffect(useCallback(() => {
+    if (route.params?.previewPdf) {
+      setPdfModalVisible(true);
+      navigation.setParams({ previewPdf: false });
     }
-  };
+    return () => {};
+  }, [route.params?.previewPdf, navigation]));
+  useFocusEffect(useCallback(() => () => setPdfModalVisible(false), [inspectionId]));
 
   const loadInspection = async () => {
     try {
@@ -225,7 +215,7 @@ export default function WorkshopInspectionDetailsScreen() {
               </View>
               <Text style={styles.summaryCardInspectionPrice}>
                 {formatMoneyOrDash(
-                  inspection?.valor_pericia ?? inspection?.preco_sugerido,
+                  inspection?.valor_total ?? inspection?.valor_pericia ?? inspection?.preco_sugerido,
                   inspection?.moeda,
                   locale
                 )}
@@ -308,7 +298,7 @@ export default function WorkshopInspectionDetailsScreen() {
           <View style={{ ...styles.summaryAlterationsCard, flexDirection: "row", justifyContent: "space-between" }}>
             <Text style={styles.alterationValueLabel}>{t("workshopInspectionDetailsScreen.inspectionValueLabel")}</Text>
             <Text style={styles.alterationValue}>
-              {formatMoneyOrDash(inspection?.valor_pericia, inspection?.moeda, locale)}
+              {formatMoneyOrDash(inspection?.valor_total ?? inspection?.valor_pericia ?? inspection?.preco_sugerido, inspection?.moeda, locale)}
             </Text>
           </View>
         </View>
@@ -366,6 +356,7 @@ export default function WorkshopInspectionDetailsScreen() {
           onClose={handleClosePartModal}
         />
       )}
+      {pdfModalVisible && <PdfActionModal role="oficina" inspectionId={inspectionId} onClose={() => setPdfModalVisible(false)} />}
     </View>
   );
 }

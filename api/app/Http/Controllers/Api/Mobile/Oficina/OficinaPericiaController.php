@@ -16,12 +16,25 @@ use Illuminate\Support\Facades\Storage;
 class OficinaPericiaController extends Controller
 {
 
+    private function amounts(array $data, string $type, ?Pericia $existing = null): array
+    {
+        $key = $type === 'completa' ? 'valor_pericia' : 'preco_sugerido';
+        $repair = $data[$key] ?? $existing?->{$key};
+        $disassembly = $data['valor_desmontagem'] ?? $existing?->valor_desmontagem;
+        $cents = (int) round((float) $repair * 100) + (int) round((float) $disassembly * 100);
+        return [
+            'valor_desmontagem' => $disassembly,
+            'valor_total' => $repair === null && $disassembly === null ? null : $cents / 100,
+        ];
+    }
+
     public function store(Request $request)
     {
         $data = $request->validate([
             'servico_id' => ['nullable', 'exists:servicos,id'],
             'placa' => ['required', 'string'],
             'chassi' => ['required', 'string'],
+            'valor_desmontagem' => ['nullable', 'numeric', 'min:0', 'max:99999999.99', 'decimal:0,2'],
             'marca_modelo' => ['required', 'string', 'max:255'],
             'valor_pericia' => ['nullable', 'numeric', 'min:0']
         ]);
@@ -42,6 +55,7 @@ class OficinaPericiaController extends Controller
                 'placa' => $data['placa'],
                 'chassi' => $data['chassi'],
                 'marca_modelo' => $data['marca_modelo'],
+                ...$this->amounts($data, 'completa'),
                 'tipo' => "completa",
                 'status' => PericiaStatusEnum::ABERTA->value,
                 'moeda' => 'EUR',
@@ -143,6 +157,7 @@ class OficinaPericiaController extends Controller
             'servico_id' => ['nullable', 'exists:servicos,id'],
             'placa' => ['required', 'string'],
             'chassi' => ['required', 'string'],
+            'valor_desmontagem' => ['nullable', 'numeric', 'min:0', 'max:99999999.99', 'decimal:0,2'],
             'marca_modelo' => ['required', 'string', 'max:255'],
             'preco_sugerido' => ['nullable', 'numeric', 'min:0']
         ]);
@@ -162,6 +177,7 @@ class OficinaPericiaController extends Controller
                 'placa' => $data['placa'],
                 'chassi' => $data['chassi'],
                 'marca_modelo' => $data['marca_modelo'],
+                ...$this->amounts($data, 'simples'),
                 'tipo' => "simples",
                 'status' => PericiaStatusEnum::ABERTA->value,
                 'moeda' => 'EUR',
@@ -325,6 +341,7 @@ class OficinaPericiaController extends Controller
         $data = $request->validate([
             'placa' => ['sometimes', 'string'],
             'chassi' => ['sometimes', 'string'],
+            'valor_desmontagem' => ['nullable', 'numeric', 'min:0', 'max:99999999.99', 'decimal:0,2'],
             'marca_modelo' => ['sometimes', 'string', 'max:255'],
             'preco_sugerido' => ['nullable', 'numeric', 'min:0'],
             'valor_pericia' => ['nullable', 'numeric', 'min:0'],
@@ -350,6 +367,7 @@ class OficinaPericiaController extends Controller
                 'placa' => $data['placa'] ?? $pericia->placa,
                 'chassi' => $data['chassi'] ?? $pericia->chassi,
                 'marca_modelo' => $data['marca_modelo'] ?? $pericia->marca_modelo,
+                ...$this->amounts($data, $data['tipo'] ?? (string) $pericia->tipo, $pericia),
                 'tipo' => $data['tipo'] ?? $pericia->tipo,
                 'preco_sugerido' => $data['preco_sugerido'] ?? $pericia->preco_sugerido,
                 'valor_pericia' => $data['valor_pericia'] ?? $pericia->valor_pericia,

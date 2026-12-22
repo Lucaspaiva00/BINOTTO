@@ -1,3 +1,4 @@
+import PdfActionModal from "@/components/common/PdfActionModal";
 import { useCallback, useEffect, useState } from "react";
 import {
   View,
@@ -47,9 +48,6 @@ import { colorStatus } from "@/services/ColorStatusService";
 import AppHeader from "@/components/common/AppHeader";
 import { ScreenContainer } from "@/components/common/ScreenContainer";
 import ConfirmModal from "@/components/common/ConfirmModal";
-import SecureStorageService from "@/services/SecureStorageService";
-import * as FileSystem from "expo-file-system/legacy";
-import * as Sharing from "expo-sharing";
 import ServicePriceSection from "@/components/common/ServicePriceSection";
 import { getVehicleName, resolveMediaUrl } from "@/utils/vehicle";
 
@@ -76,7 +74,6 @@ export default function WorkshopServiceDetailsScreen() {
   const [selectedPartId, setSelectedPartId] = useState<string | null>(null);
   const [modalInspectionVisible, setModalInspectionVisible] = useState(false);
   const [visualizePartId, setVisualizePartId] = useState<string | null>(null);
-  const [loadingGeneratePdf, setLoadingGeneratePdf] = useState<boolean>(false);
 
     const [rejectVisible, setRejectVisible] = useState(false);
 
@@ -146,36 +143,10 @@ export default function WorkshopServiceDetailsScreen() {
     });
   };
 
-  const handleShareServicePdf = async (serviceId: number) => {
-    try {
-      setLoadingGeneratePdf(true);
+  const [preview, setPreview] = useState<{ id: number; service: boolean } | null>(null);
+  const loadingGeneratePdf = preview !== null;
+  const handleShareServicePdf = (id: number) => setPreview({ id, service: true });
 
-      const token = await SecureStorageService.getToken();
-
-      const url = `${GLOBAL.baseURL}/oficina/servicos/${serviceId}/pdf?token=${token}`;
-
-      const fileUri = `${FileSystem.cacheDirectory}servico-${serviceId}.pdf`;
-
-      const result = await FileSystem.downloadAsync(url, fileUri);
-
-      if (!(await Sharing.isAvailableAsync())) {
-        throw new Error("Sharing not available");
-      }
-
-      await Sharing.shareAsync(result.uri, {
-        mimeType: "application/pdf",
-        dialogTitle: t("workshopServiceDetailsScreen.sharePdf"),
-        UTI: "com.adobe.pdf", // iOS
-      });
-    } catch (error) {
-      console.log(error);
-      setError(t("workshopServiceDetailsScreen.pdfGenerateError"));
-    } finally {
-      setLoadingGeneratePdf(false);
-    }
-  };
-
-  // requests
   const handleCancelService = async (id: number) => {
     try {
       setError("");
@@ -637,6 +608,7 @@ export default function WorkshopServiceDetailsScreen() {
         onConfirm={handleConfirmService}
         onCancel={handleConfirmNotService}
       />
+      {preview && <PdfActionModal role="oficina" service={preview.service} inspectionId={preview.id} onClose={() => setPreview(null)} />}
     </ScreenContainer>
   );
 }

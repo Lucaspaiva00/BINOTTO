@@ -36,12 +36,9 @@ import {
 } from "@/utils/carParts";
 import InspectionModalVisualizer from "@/components/common/InspectionModalVisualizer";
 import TechnicianInspectionService from "@/services/TechnicianInspectionService";
-import * as FileSystem from "expo-file-system/legacy";
-import * as Sharing from "expo-sharing";
 import { Car, Eye, FileText, Wrench } from "lucide-react-native";
 import TechnicianManagementService from "@/services/TechnicianManagementService";
 import PdfActionModal from "@/components/common/PdfActionModal";
-import SecureStorageService from "../../services/SecureStorageService";
 import InfiniteImageCarousel from "@/components/common/InfiniteImageCarousel";
 
 const storage = GLOBAL.storage;
@@ -77,15 +74,14 @@ export default function TechnicianInspectionDetailsScreen() {
   const [inspection, setInspection] = useState<any>(null);
   const [partsState, setPartsState] = useState(() => createInitialPartsState());
   const [loading, setLoading] = useState<boolean>(false);
-  const [loadingGeneratePdf, setLoadingGeneratePdf] = useState<boolean>(false);
+  const [pdfModalVisible, setPdfModalVisible] = useState(false);
+  const loadingGeneratePdf = pdfModalVisible;
   const [error, setError] = useState<string | null>(null);
   const [viewerVisible, setViewerVisible] = useState(false);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [selectedPartId, setSelectedPartId] = useState<string | null>(null);
   const [modalInspectionVisible, setModalInspectionVisible] = useState(false);
   const [visualizePartId, setVisualizePartId] = useState<string | null>(null);
-  const [pdfModalVisible, setPdfModalVisible] = useState(false);
-  const [pdfFileUri, setPdfFileUri] = useState<string | null>(null);
 
   // const photosBase = Object.values(
   //   (inspection?.fotos ?? {}) as Record<string, string>
@@ -119,34 +115,16 @@ export default function TechnicianInspectionDetailsScreen() {
     setViewerVisible(true);
   };
 
-  const handleSharePdf = async () => {
-    try {
-      setLoadingGeneratePdf(true);
+  const handleSharePdf = () => setPdfModalVisible(true);
 
-      const token = await SecureStorageService.getToken();
-
-      const url = `${GLOBAL.baseURL}/tecnico/pericias/${inspectionId}/pdf?token=${token}`;
-
-      const fileUri = `${FileSystem.cacheDirectory}pericia-${inspectionId}.pdf`;
-
-      const result = await FileSystem.downloadAsync(url, fileUri);
-
-      if (!(await Sharing.isAvailableAsync())) {
-        throw new Error("Sharing not available");
-      }
-
-      await Sharing.shareAsync(result.uri, {
-        mimeType: "application/pdf",
-        dialogTitle: t("technicianInspectionDetailsScreen.sharePdf"),
-        UTI: "com.adobe.pdf", // iOS
-      });
-    } catch (error) {
-      console.log(error);
-      setError(t("technicianInspectionDetailsScreen.pdfGenerateError"));
-    } finally {
-      setLoadingGeneratePdf(false);
+  useFocusEffect(useCallback(() => {
+    if (route.params?.previewPdf) {
+      setPdfModalVisible(true);
+      navigation.setParams({ previewPdf: false });
     }
-  };
+    return () => {};
+  }, [route.params?.previewPdf, navigation]));
+  useFocusEffect(useCallback(() => () => setPdfModalVisible(false), [inspectionId]));
 
   const handleStartCarFromInspection = async (inspectionId: number) => {
     try {
@@ -558,17 +536,8 @@ const displayOrder: RepairType[] = [
         />
       )}
 
-      <PdfActionModal
-        navigation={navigation}
-        visible={pdfModalVisible}
-        pdfFileUri={pdfFileUri}
-        onClose={() => {
-          setPdfModalVisible(false);
-          setPdfFileUri(null);
-        }}
-        loading={loadingGeneratePdf}
-        setError={setError}
-      />
+
+      {pdfModalVisible && <PdfActionModal role="tecnico" inspectionId={inspectionId} onClose={() => setPdfModalVisible(false)} />}
     </View>
   );
 }

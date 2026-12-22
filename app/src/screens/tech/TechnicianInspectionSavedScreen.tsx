@@ -39,17 +39,8 @@ export default function TechnicianInspectionSavedScreen() {
   const [error, setError] = useState<string | null>(null);
 
   // requests
-  const handleViewInspectionPdf = async () => {
-    try {
-      setError("");
-    } catch (error: any) {
-      const message =
-        error?.response?.data?.message ||
-        error?.response?.data?.error ||
-        t("technicianInspectionSavedScreen.startCarError");
-
-      setError(message);
-    }
+  const handleViewInspectionPdf = () => {
+    navigation.navigate("InspectionDetail", { inspectionId, previewPdf: true });
   };
 
   const handleStartCarFromInspection = async () => {

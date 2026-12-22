@@ -11,6 +11,7 @@ import { colors } from "@/theme/colors";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 
 type Props = {
+  children?: React.ReactNode;
   visible: boolean;
   title: string;
   subtitle?: string;
@@ -44,6 +45,7 @@ const iconConfig = {
 } as const;
 
 export default function ConfirmModal({
+  children,
   visible,
   title,
   subtitle,
@@ -77,6 +79,7 @@ export default function ConfirmModal({
             <Text style={[styles.subtitle, { textAlign }]}>{subtitle}</Text>
           )}
 
+          {children}
           <View style={styles.actions}>
             {variant === "double" && (
               <Pressable 

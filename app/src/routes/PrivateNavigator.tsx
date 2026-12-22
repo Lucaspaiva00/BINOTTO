@@ -1,3 +1,5 @@
+import ChangeProfile from "@/components/common/ChangeProfile";
+import { Linking } from "react-native";
 import React from "react";
 import { View, Text, TouchableOpacity } from "react-native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
@@ -420,6 +422,10 @@ function UnsupportedProfileScreen(): JSX.Element {
       <Text style={{ color: colors.textMuted, lineHeight: 22 }}>
         O perfil {authData?.profile || "não identificado"} foi autenticado, mas ainda não possui uma área própria no aplicativo. Utilize o painel web ou entre em contato com o administrador.
       </Text>
+      {authData?.profile === "ADMIN" && <>
+        <TouchableOpacity onPress={() => Linking.openURL("https://binotto-web.onrender.com")}><Text style={{ color: colors.primary }}>Abrir Painel Web</Text></TouchableOpacity>
+        <ChangeProfile />
+      </>}
       <TouchableOpacity onPress={() => { void signOut(); }} style={{ backgroundColor: colors.primary, padding: 16, borderRadius: 12, alignItems: "center" }}>
         <Text style={{ color: colors.black, fontWeight: "700" }}>Sair da conta</Text>
       </TouchableOpacity>

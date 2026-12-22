@@ -11,7 +11,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
-  Linking,
   ScrollView,
 } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
@@ -27,7 +26,6 @@ import dayjs from "dayjs";
 import { Car, FileDown, Search } from "lucide-react-native";
 import ListCard from "@/components/common/ListCard";
 import TechnicianManagementService from "@/services/TechnicianManagementService";
-import SecureStorageService from "../../services/SecureStorageService";
 import PdfActionModal from "@/components/common/PdfActionModal";
 import { GLOBAL } from "@/constants/global";
 import { DateRangeValue, SearchDateRangeInput } from "@/components/common/SearchDateRangeInput";
@@ -42,10 +40,7 @@ export default function TechnicianInspectionsScreen() {
   const [inspections, setInspections] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingStartCar, setLoadingStartCar] = useState<boolean>(false);
-  const [loadingGeneratePdf, setLoadingGeneratePdf] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
-  const [pdfModalVisible, setPdfModalVisible] = useState(false);
-  const [pdfFileUri, setPdfFileUri] = useState<string | null>(null);
 
   // filters
   const [statusFilter, setStatusFilter] = useState<
@@ -102,20 +97,7 @@ export default function TechnicianInspectionsScreen() {
   };
 
   // requests
-  const handleGeneratePdf = async (inspectionId: number) => {
-    try {
-      setLoadingGeneratePdf(true);
-
-      const token = await SecureStorageService.getToken();
-      Linking.openURL(
-        `${GLOBAL.baseURL}/tecnico/pericias/${inspectionId}/pdf?token=${token}`,
-      );
-    } catch (error) {
-      setError(t("technicianInspectionsScreen.pdfGenerateError"));
-    } finally {
-      setLoadingGeneratePdf(false);
-    }
-  };
+  const [previewId, handleGeneratePdf] = useState<number | null>(null);
 
   const handleStartCarFromInspection = async (inspectionId: number) => {
     try {
@@ -440,17 +422,7 @@ export default function TechnicianInspectionsScreen() {
         </View>
       </View>
 
-      <PdfActionModal
-        navigation={navigation}
-        visible={pdfModalVisible}
-        pdfFileUri={pdfFileUri}
-        onClose={() => {
-          setPdfModalVisible(false);
-          setPdfFileUri(null);
-        }}
-        loading={loadingGeneratePdf}
-        setError={setError}
-      />
+      {previewId != null && <PdfActionModal role="tecnico" inspectionId={previewId} onClose={() => handleGeneratePdf(null)} />}
     </KeyboardAvoidingView>
   );
 }

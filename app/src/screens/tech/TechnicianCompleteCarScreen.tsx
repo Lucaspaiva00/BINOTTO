@@ -1,3 +1,4 @@
+import PdfActionModal from "@/components/common/PdfActionModal";
 import { getVehicleName } from "@/utils/vehicle";
 import { VehicleRecordSummary } from "@/components/common/VehicleRecordSummary";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -37,11 +38,8 @@ import { REPAIR_COLORS } from "@/theme/repairColors";
 import ImageViewerModal from "@/components/common/ImageViewerModal";
 import { GLOBAL } from "@/constants/global";
 import LegendDot from "@/components/common/LegendDot";
-import SecureStorageService from "../../services/SecureStorageService";
 import { FileDown } from "lucide-react-native";
 import InspectionModalVisualizer from "@/components/common/InspectionModalVisualizer";
-import * as FileSystem from "expo-file-system/legacy";
-import * as Sharing from "expo-sharing";
 
 const storage = GLOBAL.storage;
 
@@ -67,7 +65,6 @@ export default function TechnicianCompleteCarScreen() {
   const [error, setError] = useState<string | null>(null);
   const [viewerVisible, setViewerVisible] = useState(false);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
-  const [loadingGeneratePdf, setLoadingGeneratePdf] = useState<boolean>(false);
   const [visualizeModalVisible, setVisualizeModalVisible] = useState(false);
   const [visualizePartId, setVisualizePartId] = useState<string | null>(null);
 
@@ -89,64 +86,10 @@ export default function TechnicianCompleteCarScreen() {
     setVisualizePartId(null);
   };
 
-  const handleShareInspectionPdf = async (inspectionId: number) => {
-    try {
-      setLoadingGeneratePdf(true);
-
-      const token = await SecureStorageService.getToken();
-
-      const url = `${GLOBAL.baseURL}/tecnico/pericias/${inspectionId}/pdf?token=${token}`;
-
-      const fileUri = `${FileSystem.cacheDirectory}pericia-${inspectionId}.pdf`;
-
-      const result = await FileSystem.downloadAsync(url, fileUri);
-
-      if (!(await Sharing.isAvailableAsync())) {
-        throw new Error("Sharing not available");
-      }
-
-      await Sharing.shareAsync(result.uri, {
-        mimeType: "application/pdf",
-        dialogTitle: t("technicianInspectionDetailsScreen.sharePdf"),
-        UTI: "com.adobe.pdf", // iOS
-      });
-    } catch (error) {
-      console.log(error);
-      setError(t("technicianInspectionDetailsScreen.pdfGenerateError"));
-    } finally {
-      setLoadingGeneratePdf(false);
-    }
-  };
-
-  const handleShareServicePdf = async (serviceId: number) => {
-    try {
-      setLoadingGeneratePdf(true);
-
-      const token = await SecureStorageService.getToken();
-
-      const url = `${GLOBAL.baseURL}/tecnico/servicos/${serviceId}/pdf?token=${token}`;
-
-      const fileUri = `${FileSystem.cacheDirectory}servico-${serviceId}.pdf`;
-
-      const result = await FileSystem.downloadAsync(url, fileUri);
-
-      if (!(await Sharing.isAvailableAsync())) {
-        throw new Error("Sharing not available");
-      }
-
-      await Sharing.shareAsync(result.uri, {
-        mimeType: "application/pdf",
-        dialogTitle: t("technicianInspectionDetailsScreen.sharePdf"),
-        UTI: "com.adobe.pdf", // iOS
-      });
-    } catch (error) {
-      console.log(error);
-      setError(t("technicianInspectionDetailsScreen.pdfGenerateError"));
-    } finally {
-      setLoadingGeneratePdf(false);
-    }
-  };
-
+  const [preview, setPreview] = useState<{ id: number; service: boolean } | null>(null);
+  const loadingGeneratePdf = preview !== null;
+  const handleShareServicePdf = (id: number) => setPreview({ id, service: true });
+  const handleShareInspectionPdf = (id: number) => setPreview({ id, service: false });
   const resetForm = () => {
     setPartsState(createInitialPartsState());
   };
@@ -492,6 +435,7 @@ export default function TechnicianCompleteCarScreen() {
         inspectionComplete={true}
         onClose={handleCloseVisualizeModal}
       />
+      {preview && <PdfActionModal role="tecnico" service={preview.service} inspectionId={preview.id} onClose={() => setPreview(null)} />}
     </KeyboardAvoidingView>
   );
 }

@@ -1,183 +1,104 @@
-import { SetStateAction } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  Modal,
-  Linking,
-} from "react-native";
-import { colors } from "@/theme/colors";
-import { FileText, Eye, Share2 } from "lucide-react-native";
-import { useTranslation } from "react-i18next";
+import React, { useEffect, useState } from "react";
+import { ActivityIndicator, Alert, Image, Modal, PermissionsAndroid, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { requireOptionalNativeModule } from "expo";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
+import { GLOBAL } from "@/constants/global";
+import { useAuth } from "@/contexts/AuthContext";
+import { colors } from "@/theme/colors";
 
-interface PdfActionModalProps {
-  navigation: any;
-  visible: boolean;
-  onClose: () => void;
-  loading?: boolean;
-  pdfFileUri?: any;
-  setError: (value: SetStateAction<string | null>) => void;
-}
+const nativePdf = requireOptionalNativeModule<{
+  pages(uri: string): Promise<string[]>;
+  save(uris: string[], photos: boolean): Promise<boolean>;
+}>("BinottoPdf");
 
-export default function PdfActionModal({
-  navigation,
-  visible,
-  onClose,
-  pdfFileUri,
-  setError,
-  loading = false,
-}: PdfActionModalProps) {
-  const { t } = useTranslation();
+type Props = { service?: boolean; inspectionId: number; role: "tecnico" | "oficina"; onClose: () => void };
 
-  const handleOpenPdf = async () => {
-    if (!pdfFileUri) return;
+export default function PdfActionModal({ service = false, inspectionId, role, onClose }: Props) {
+  const { authToken, authData } = useAuth();
+  const insets = useSafeAreaInsets();
+  const [document, setDocument] = useState<{ uri: string; pages: string[] }>();
+  const [index, setIndex] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
-    onClose();
-
-    navigation.navigate("PdfViewer", {
-      pdfUri: pdfFileUri,
-    });
-  };
-
-  const handleSharePdf = async () => {
-    if (!pdfFileUri) return;
-    try {
-      const canShare = await Sharing.isAvailableAsync();
-      if (canShare) {
-        await Sharing.shareAsync(pdfFileUri, {
-          mimeType: "application/pdf",
-        });
-      }
-    } catch (error) {
-      console.log(error);
-      setError(t("technicianInspectionDetailsScreen.pdfGenerateError"));
-    } finally {
-      onClose();
+  useEffect(() => {
+    let active = true;
+    const uri = FileSystem.cacheDirectory + "pericia-" + inspectionId + "-" + Date.now() + ".pdf";
+    let pages: string[] = [];
+    const cleanup = () => {
+      for (const file of [uri, ...pages]) void FileSystem.deleteAsync(file, { idempotent: true }).catch(() => {});
+    };
+    async function load() {
+      if (!nativePdf || !authToken || !authData || !FileSystem.cacheDirectory) throw new Error();
+      const result = await FileSystem.downloadAsync(GLOBAL.baseURL + "/" + role + (service ? "/servicos/" : "/pericias/") + inspectionId + "/pdf", uri, {
+        headers: { Authorization: "Bearer " + authToken, "X-Binotto-Perfil": authData.profile },
+      });
+      if (result.status !== 200 || !active) throw new Error();
+      pages = await nativePdf.pages(uri);
+      if (!pages.length) throw new Error();
+      if (active) setDocument({ uri, pages });
+      else cleanup();
     }
-  };
+    setIndex(0);
+    setDocument(undefined);
+    setError("");
+    load().catch(() => {
+      cleanup();
+      if (active) setError("Não foi possível abrir a prévia. Feche e tente novamente.");
+    });
+    return () => { active = false; cleanup(); };
+  }, [inspectionId, service, role, authToken, authData?.profile]);
 
-  return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
-    >
-      <TouchableOpacity
-        style={styles.overlay}
-        activeOpacity={1}
-        onPress={onClose}
-      >
-        <View style={styles.card}>
-          <View style={styles.header}>
-            <FileText size={28} color={colors.primary} />
-            <Text style={styles.title}>{t("pdfOptions.title")}</Text>
-          </View>
-          <Text style={styles.subtitle}>{t("pdfOptions.subtitle")}</Text>
+  async function run(action: "pdf" | "photos" | "share") {
+    if (!document || !nativePdf || busy) return;
+    setBusy(true);
+    try {
+      if (action === "share") {
+        if (!(await Sharing.isAvailableAsync())) throw new Error();
+        await Sharing.shareAsync(document.uri, { mimeType: "application/pdf", UTI: "com.adobe.pdf" });
+        return;
+      }
+      if (Platform.OS === "android" && Number(Platform.Version) < 29) {
+        const permission = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE);
+        if (permission !== PermissionsAndroid.RESULTS.GRANTED) throw new Error();
+      }
+      const photos = action === "photos";
+      const saved = await nativePdf.save(photos ? document.pages : [document.uri], photos);
+      if (saved) Alert.alert(photos ? "Páginas salvas na galeria" : Platform.OS === "android" ? "PDF salvo em Downloads/Binotto" : "PDF salvo");
+    } catch {
+      Alert.alert("Não foi possível concluir", "Confira as permissões e o espaço disponível no aparelho.");
+    } finally { setBusy(false); }
+  }
 
-          <View style={styles.buttonsContainer}>
-            <TouchableOpacity
-              style={[styles.button, styles.buttonOpen]}
-              onPress={handleOpenPdf}
-              disabled={loading}
-            >
-              <Eye size={20} color={colors.black} />
-              <Text style={styles.buttonText}>{t("pdfOptions.open")}</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.button, styles.buttonShare]}
-              onPress={handleSharePdf}
-              disabled={loading}
-            >
-              <Share2 size={20} color={colors.white} />
-              <Text style={[styles.buttonText, { color: colors.white }]}>
-                {t("pdfOptions.share")}
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          <TouchableOpacity style={styles.closeButton} onPress={onClose}>
-            <Text style={styles.closeText}>{t("close")}</Text>
-          </TouchableOpacity>
+  return <Modal visible onRequestClose={() => { if (!busy) onClose(); }} animationType="slide">
+    <View style={[styles.screen, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 12 }]}>
+      <View style={styles.row}>
+        <Text style={styles.title}>{service ? "Prévia do serviço" : "Prévia da perícia"}</Text>
+        <Pressable disabled={busy} onPress={onClose} hitSlop={10}><Text style={styles.text}>Fechar</Text></Pressable>
+      </View>
+      {error ? <Text style={styles.text}>{error}</Text> : !document ? <ActivityIndicator color={colors.primary} /> : <>
+        <Image source={{ uri: document.pages[index] }} resizeMode="contain" style={{ flex: 1, width: "100%" }} accessibilityLabel={"Página " + (index + 1)} />
+        <View style={styles.row}>
+          <Pressable disabled={!index} onPress={() => setIndex(index - 1)}><Text style={[styles.text, !index && styles.dim]}>Anterior</Text></Pressable>
+          <Text style={styles.text}>{index + 1} / {document.pages.length}</Text>
+          <Pressable disabled={index + 1 >= document.pages.length} onPress={() => setIndex(index + 1)}><Text style={[styles.text, index + 1 >= document.pages.length && styles.dim]}>Próxima</Text></Pressable>
         </View>
-      </TouchableOpacity>
-    </Modal>
-  );
+        {busy ? <ActivityIndicator color={colors.primary} /> : (["pdf", "photos", "share"] as const).map(action =>
+          <Pressable accessibilityRole="button" key={action} style={styles.button} onPress={() => run(action)}>
+            <Text style={{ color: colors.black, fontWeight: "700" }}>{{ pdf: "Salvar PDF", photos: "Salvar na galeria", share: "Compartilhar" }[action]}</Text>
+          </Pressable>)}
+      </>}
+    </View>
+  </Modal>;
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.7)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  card: {
-    backgroundColor: colors.card_item,
-    borderRadius: 24,
-    padding: 24,
-    width: "85%",
-    maxWidth: 360,
-    borderWidth: 1,
-    borderColor: colors.borderMutedCard,
-    alignItems: "center",
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    marginBottom: 8,
-  },
-  title: {
-    color: colors.white,
-    fontSize: 20,
-    fontWeight: "bold",
-  },
-  subtitle: {
-    color: colors.textMuted,
-    fontSize: 14,
-    textAlign: "center",
-    marginBottom: 24,
-  },
-  buttonsContainer: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    gap: 12,
-    width: "100%",
-  },
-  button: {
-    flex: 1,
-    height: 52,
-    borderRadius: 14,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-  },
-  buttonOpen: {
-    backgroundColor: colors.primary,
-  },
-  buttonShare: {
-    backgroundColor: colors.borderMuted,
-    borderWidth: 1,
-    borderColor: colors.borderMutedCard,
-  },
-  buttonText: {
-    color: colors.black,
-    fontWeight: "700",
-    fontSize: 15,
-  },
-  closeButton: {
-    marginTop: 16,
-    paddingVertical: 8,
-    paddingHorizontal: 20,
-  },
-  closeText: {
-    color: colors.textMuted,
-    fontSize: 14,
-    fontWeight: "600",
-  },
+  screen: { flex: 1, paddingHorizontal: 16, gap: 10, backgroundColor: colors.background },
+  row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 10 },
+  title: { color: colors.white, fontWeight: "700", fontSize: 18 },
+  text: { color: colors.white, fontSize: 15 },
+  button: { backgroundColor: colors.primary, alignItems: "center", borderRadius: 12, paddingVertical: 13 },
+  dim: { opacity: 0.4 },
 });

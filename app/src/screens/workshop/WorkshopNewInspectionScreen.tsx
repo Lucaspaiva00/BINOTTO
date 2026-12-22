@@ -1,6 +1,3 @@
-import * as FileSystem from "expo-file-system/legacy";
-import * as Sharing from "expo-sharing";
-import SecureStorageService from "@/services/SecureStorageService";
 import React, { useCallback, useRef, useState } from "react";
 import {
   View,
@@ -9,7 +6,6 @@ import {
   TouchableOpacity,
   ScrollView,
   ActivityIndicator,
-  Alert,
   ImageBackground,
   KeyboardAvoidingView,
   Platform,
@@ -101,6 +97,7 @@ export default function WorkshopNewInspectionScreen() {
     inserirValor: true,
     precoSugerido: "0",
     valorPericia: "0",
+      desmontagem: "0",
   });
   const [partsState, setPartsState] = useState(() => createInitialPartsState());
   const [technicianPhotos, setTechnicianPhotos] = useState<Record<string, Photo | null>>({
@@ -193,6 +190,7 @@ export default function WorkshopNewInspectionScreen() {
       inserirValor: true,
       precoSugerido: "0",
       valorPericia: "0",
+      desmontagem: "0",
     });
     setTechnicianPhotos({
       diagonalFrontDriver: null,
@@ -231,8 +229,9 @@ export default function WorkshopNewInspectionScreen() {
         marcaModelo: data.marca_modelo || "",
         periciaCompleta: data.tipo === "completa",
         inserirValor: true,
-        precoSugerido: String(Number(data.preco_sugerido) * 100 || "0"),
-        valorPericia: String(Number(data.valor_pericia) * 100 || "0"),
+        precoSugerido: String(Math.round(Number(data.preco_sugerido) * 100) || "0"),
+        valorPericia: String(Math.round(Number(data.valor_pericia) * 100) || 0),
+      desmontagem: String(Math.round(Number(data.valor_desmontagem) * 100) || 0),
       });
       setPartsState(normalizeReparos(data.reparos_necessarios ?? []));
       setTechnicianPhotos(normalizePhotos(data.fotos ?? {}));
@@ -257,8 +256,9 @@ export default function WorkshopNewInspectionScreen() {
       marcaModelo: inspection.marca_modelo ?? prev.marcaModelo,
       periciaCompleta: inspection.tipo === "completa",
       inserirValor: true,
-      precoSugerido: String(Number(inspection.preco_sugerido) * 100 || "0"),
-      valorPericia: String(Number(inspection.valor_pericia) * 100 || "0"),
+      precoSugerido: String(Math.round(Number(inspection.preco_sugerido) * 100) || "0"),
+      valorPericia: String(Math.round(Number(inspection.valor_pericia) * 100) || 0),
+      desmontagem: String(Math.round(Number(inspection.valor_desmontagem) * 100) || 0),
     }));
     setPartsState(normalizeReparos(inspection.reparos_necessarios ?? []));
     setTechnicianPhotos(normalizePhotos(inspection.fotos ?? {}));
@@ -279,6 +279,7 @@ export default function WorkshopNewInspectionScreen() {
       inserirValor: true,
       precoSugerido: "0",
       valorPericia: "0",
+      desmontagem: "0",
     });
     setPartsState(createInitialPartsState());
     setInspectionPhotos({
@@ -343,6 +344,7 @@ export default function WorkshopNewInspectionScreen() {
     formData.append("chassi", inspectionData.chassi?.trim() ?? "");
     formData.append("marca_modelo", inspectionData.marcaModelo?.trim() ?? "");
     formData.append("tipo", periciaCompleta ? "completa" : "simples");
+    formData.append("valor_desmontagem", (Number(inspectionData.desmontagem || 0) / 100).toFixed(2));
     if (!periciaCompleta && inspectionData.inserirValor) {
       // A API atual recebe o valor manual da perícia simples no campo preco_sugerido.
       formData.append("preco_sugerido", String((Number(inspectionData.precoSugerido) / 100).toFixed(2)));
@@ -420,20 +422,7 @@ export default function WorkshopNewInspectionScreen() {
         return;
       }
 
-      try {
-        if (!(await Sharing.isAvailableAsync())) throw new Error("PDF sharing is unavailable");
-        const token = await SecureStorageService.getToken();
-        const url = `${GLOBAL.baseURL}/oficina/pericias/${inspectionId}/pdf`;
-        const file = await FileSystem.downloadAsync(url, `${FileSystem.cacheDirectory}pericia-${inspectionId}.pdf`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (file.status !== 200) throw new Error("Could not download inspection PDF");
-        await Sharing.shareAsync(file.uri, { mimeType: "application/pdf", UTI: "com.adobe.pdf" });
-      } catch {
-        Alert.alert(t("workshopInspectionDetailsScreen.pdfGenerateError"));
-      } finally {
-        navigation.navigate("InspectionDetails", { inspectionId });
-      }
+      navigation.navigate("InspectionDetails", { inspectionId, previewPdf: true });
     } catch (error: any) {
       const message =
         error?.response?.data?.message ||
@@ -693,25 +682,29 @@ export default function WorkshopNewInspectionScreen() {
           <InspectionSummary parts={partsState} onSelectPart={openPartModal} />
 
           <View style={styles.surfaceSection}>
-            <Text style={[styles.switchLabel, { marginBottom: 12 }]}>{t("accountEntry.manualPrice")}</Text>
-              <Input
-                keyboardType="numeric"
-                value={formatCurrencyInput(
-                  inspectionData.periciaCompleta ? inspectionData.valorPericia : inspectionData.precoSugerido,
-                  locale
-                )}
-                onChangeText={(text) => {
-                  const value = parseCurrencyInput(text);
-                  setInspectionData((prev: any) => ({
-                    ...prev,
-                    inserirValor: true,
-                    ...(prev.periciaCompleta ? { valorPericia: value } : { precoSugerido: value }),
-                  }));
-                }}
-                style={{ minHeight: 44, fontSize: 14 }}
-                editable={canEdit}
-              />
-
+            <View style={{ flexDirection: "row", gap: 10 }}>
+              {[
+                { key: inspectionData.periciaCompleta ? "valorPericia" : "precoSugerido", label: t("inspectionAmounts.repair", "Preço do reparo") },
+                { key: "desmontagem", label: t("inspectionAmounts.disassembly", "Desmontagem") },
+              ].map(({ key, label }) => (
+                <View key={key} style={{ flex: 1, gap: 8 }}>
+                  <Text style={styles.switchLabel}>{label}</Text>
+                  <Input keyboardType="numeric" editable={canEdit}
+                    value={formatCurrencyInput(inspectionData[key] || "0", locale)}
+                    onChangeText={text => {
+                      const value = parseCurrencyInput(text);
+                      setInspectionData((prev: any) => ({ ...prev, inserirValor: true, [key]: value }));
+                    }}
+                    style={{ minHeight: 44, fontSize: 14 }} />
+                </View>
+              ))}
+            </View>
+            <View style={{ marginTop: 14, borderTopWidth: 1, borderColor: colors.border, paddingTop: 12, flexDirection: "row", justifyContent: "space-between" }}>
+              <Text style={styles.switchLabel}>Total</Text>
+              <Text style={{ color: colors.primary, fontSize: 18, fontWeight: "700" }}>
+                € {formatCurrencyInput(String(Number((inspectionData.periciaCompleta ? inspectionData.valorPericia : inspectionData.precoSugerido) || 0) + Number(inspectionData.desmontagem || 0)), locale)}
+              </Text>
+            </View>
           </View>
 
           <TouchableOpacity

@@ -2,7 +2,7 @@ import { Dispatch, SetStateAction, useContext, useEffect, createContext, useStat
 import i18n from "@/i18n";
 import AuthService from "../services/AuthService";
 import SecureStorageService from "../services/SecureStorageService";
-import { setUnauthorizedHandler } from "@/services/Api";
+import { api, setUnauthorizedHandler } from "@/services/Api";
 import { AuthResponse, User } from "@/types/auth";
 import { Platform } from "react-native";
 import { getPushToken } from "@/services/NotificationService";
@@ -13,7 +13,7 @@ type TAuthContextData = {
 	setAuthData?: Dispatch<SetStateAction<any | null>>;
 	signIn: (login: string, senha: string, idioma: string, workshopLogin?: boolean) => Promise<AuthResponse>;
 	signInSocial: (payload: SocialLoginRequest, workshopLogin?: boolean) => Promise<SocialLoginResponse>;
-	authenticatedWithoutSignIn: (data: any) => void;
+	authenticatedWithoutSignIn: (data: any) => Promise<void>;
 	signOut: () => Promise<void>;
 	authToken: string | null;
 	loading: boolean;
@@ -50,6 +50,7 @@ export const AuthProvider: React.FC<TProps> = ({ children }) => {
 			const user = await SecureStorageService.getUser();
 
 			if (token && user) {
+				api.defaults.headers.common["X-Binotto-Perfil"] = user.profile;
 				setAuthToken(token);
 				setAuthData(user);
 			} else {
@@ -77,7 +78,8 @@ export const AuthProvider: React.FC<TProps> = ({ children }) => {
 				await SecureStorageService.setToken(data.access_token);
 				await SecureStorageService.setUser(data.user);
 
-				setAuthToken(data.access_token);
+				api.defaults.headers.common["X-Binotto-Perfil"] = data.user.profile;
+			setAuthToken(data.access_token);
 				setAuthData(data.user);
 			}
 
@@ -100,7 +102,8 @@ export const AuthProvider: React.FC<TProps> = ({ children }) => {
 				await SecureStorageService.setToken(data.access_token);
 				await SecureStorageService.setUser(data.user);
 
-				setAuthToken(data.access_token);
+				api.defaults.headers.common["X-Binotto-Perfil"] = data.user.profile;
+			setAuthToken(data.access_token);
 				setAuthData(data.user);
 			}
 
@@ -114,6 +117,7 @@ export const AuthProvider: React.FC<TProps> = ({ children }) => {
 		try {
 			await SecureStorageService.setToken(data.access_token);
 			await SecureStorageService.setUser(data.user);
+			api.defaults.headers.common["X-Binotto-Perfil"] = data.user.profile;
 			setAuthToken(data.access_token);
 			setAuthData(data.user);
 		} catch (error) {
@@ -141,6 +145,7 @@ export const AuthProvider: React.FC<TProps> = ({ children }) => {
 		await SecureStorageService.clear();
 
 		setAuthData(null);
+		delete api.defaults.headers.common["X-Binotto-Perfil"];
 		setAuthToken(null);
 	}
 

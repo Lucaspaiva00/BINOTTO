@@ -39,6 +39,12 @@ export default function SettingsMenuTab({
       />
 
       <MenuItem
+        icon="cog-outline"
+        label={t("technicianSettingsScreen.menu.settings", "Configurações")}
+        onPress={() => onSelectMenu("settings")}
+      />
+
+      <MenuItem
         icon="headset"
         label={t("technicianSettingsScreen.menu.support")}
         onPress={() => onSelectMenu("support")}

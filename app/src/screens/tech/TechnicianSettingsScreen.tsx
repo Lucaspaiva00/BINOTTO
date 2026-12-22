@@ -1,5 +1,7 @@
+import ChangeProfile from "@/components/common/ChangeProfile";
 import React, { useCallback, useEffect, useState } from "react";
 import {
+  Text,
   Alert,
   KeyboardAvoidingView,
   Platform,
@@ -42,6 +44,7 @@ export type ViewType =
   | "password"
   | "support"
   | "documents"
+  | "settings"
   | "language";
 
 const storage = GLOBAL.storage;
@@ -108,6 +111,7 @@ export default function TechnicianSettingsScreen({ navigation }: any) {
 
   const getViewTitle = (currentView: ViewType) => {
     const mapTitle: Record<ViewType, string> = {
+      settings: t("technicianSettingsScreen.menu.settings", "Configurações"),
       menu: t("technicianSettingsScreen.title"),
       language: t("technicianSettingsScreen.menu.language"),
       profile: t("technicianSettingsScreen.menu.profile"),
@@ -589,6 +593,14 @@ export default function TechnicianSettingsScreen({ navigation }: any) {
             />
           )}
 
+          {view === "settings" && (
+            <View style={{ padding: 18, borderRadius: 14, backgroundColor: colors.backgroundSurface }}>
+              <Text style={{ color: colors.white, fontWeight: "700", fontSize: 18 }}>Configurações</Text>
+              <Text style={{ color: colors.textMuted, marginTop: 10, lineHeight: 21 }}>
+                As oficinas disponíveis, os campos do resumo e os preços visíveis são definidos pelo administrador no painel.
+              </Text>
+            </View>
+          )}
           {view === "language" && <LanguageTab />}
 
           {view === "profile" && (
@@ -664,7 +676,9 @@ export default function TechnicianSettingsScreen({ navigation }: any) {
         cancelText={t("common.cancel")}
         onConfirm={handleConfirmLogout}
         onCancel={handleCancelLogout}
-      />
+      >
+        <ChangeProfile close={handleCancelLogout} />
+      </ConfirmModal>
 
       <DeleteAccountModal
         visible={deleteAccountVisible}

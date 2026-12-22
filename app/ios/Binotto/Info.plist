@@ -64,6 +64,8 @@
 	<string>Permite usar a autenticação biométrica (Face ID) para acessar sua conta com segurança.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Permite acessar o microfone para gravação de áudio nos registros e relatórios dos serviços.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Salve as páginas da perícia na galeria.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Permite selecionar fotos dos veículos para anexar em serviços e orçamentos.</string>
 	<key>NSUserNotificationsUsageDescription</key>

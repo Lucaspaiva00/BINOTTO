@@ -2,7 +2,6 @@ import { useAppSettings, workshopOptionsFor } from "@/hooks/useAppSettings";
 import { useCallback, useRef, useState } from "react";
 import {
   View,
-  Alert,
   Text,
   StyleSheet,
   TouchableOpacity,
@@ -22,9 +21,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { colors } from "@/theme/colors";
 
-import { Buffer } from "buffer";
-import * as FileSystem from "expo-file-system/legacy";
-import * as Sharing from "expo-sharing";
 import * as ImagePicker from "expo-image-picker";
 import { ErrorAlert } from "@/components/common/ErrorAlert";
 import { useTranslation } from "react-i18next";
@@ -436,19 +432,7 @@ export default function TechnicianNewInspectionScreen() {
       }
 
       const inspectionId = Number(created.data.id);
-      try {
-        if (!(await Sharing.isAvailableAsync())) throw new Error("PDF sharing is unavailable");
-        const pdf = await TechnicianInspectionService.getInspectionPdf(inspectionId);
-        const fileUri = `${FileSystem.cacheDirectory}pericia-${inspectionId}.pdf`;
-        await FileSystem.writeAsStringAsync(fileUri, Buffer.from(pdf).toString("base64"), {
-          encoding: FileSystem.EncodingType.Base64,
-        });
-        await Sharing.shareAsync(fileUri, { mimeType: "application/pdf", UTI: "com.adobe.pdf" });
-      } catch {
-        Alert.alert(t("technicianInspectionDetailsScreen.pdfGenerateError"));
-      } finally {
-        navigation.navigate("InspectionDetail", { inspectionId });
-      }
+      navigation.navigate("InspectionDetail", { inspectionId, previewPdf: true });
     } catch (error: any) {
       const message =
         error?.response?.data?.message ||

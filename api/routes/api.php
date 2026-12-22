@@ -149,7 +149,8 @@ Route::prefix('mobile')->middleware(['locale'])->group(function () {
     Route::post('/auth/password/confirmar-codigo', [PasswordController::class, 'confirmRecoveryCode']);
     Route::post('/auth/password/resetar', [PasswordController::class, 'resetPassword']);
 
-    Route::middleware(['auth:api'])->group(function () {
+    Route::middleware(['auth:api', \App\Http\Middleware\Api\PerfilMobile::class])->group(function () {
+        Route::get('/perfis', [\App\Http\Controllers\Api\Mobile\PerfilMobileController::class, 'index']);
         Route::get('/configuracoes-app', [ConfiguracoesAppController::class, 'mine']);
         Route::get('/me', [AuthController::class, 'me']);
         Route::delete('/me', [UsuarioController::class, 'deleteAccount']);
