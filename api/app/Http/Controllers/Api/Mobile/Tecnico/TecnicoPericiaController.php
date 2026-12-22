@@ -32,6 +32,8 @@ class TecnicoPericiaController extends Controller
             'preco_sugerido',
             'valor_pericia',
             'visibilidade_valores',
+            'tecnico_id',
+            'precos_informados',
             'created_at',
             'oficina_id',
             'servico_id',
@@ -89,6 +91,7 @@ class TecnicoPericiaController extends Controller
             DB::beginTransaction();
 
             $pericia = Pericia::create([
+                'precos_informados' => $request->input('precos_informados'),
                 'tecnico_id' => $tecnico->id,
                 'oficina_id' => $oficina->id,
                 'servico_id' => $data['servico_id'] ?? null,
@@ -215,6 +218,7 @@ class TecnicoPericiaController extends Controller
             DB::beginTransaction();
 
             $pericia = Pericia::create([
+                'precos_informados' => $request->input('precos_informados'),
                 'tecnico_id' => $tecnico->id,
                 'oficina_id' => $oficina->id,
                 'servico_id' => $data['servico_id'] ?? null,
@@ -420,6 +424,9 @@ class TecnicoPericiaController extends Controller
             unset($reparo);
 
             $pericia->update([
+                ...($request->has('precos_informados') ? ['precos_informados' => array_replace(
+                    $pericia->precos_informados ?? [], $request->input('precos_informados')
+                )] : []),
                 'oficina_id' => $data['oficina_id'],
                 'servico_id' => $data['servico_id'] ?? null,
                 'tecnico_id' => $tecnico->id,

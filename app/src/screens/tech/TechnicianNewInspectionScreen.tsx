@@ -39,7 +39,7 @@ import InspectionModal from "@/components/common/InspectionModal";
 import { InspectionData } from "@/types/inspection";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Input } from "@/components/common/Input";
-import { formatCurrencyInput, parseCurrencyInput } from "@/utils/currency";
+import { InspectionPrices, appendPrices } from "@/components/common/InspectionPrices";
 import ImageViewerModal from "@/components/common/ImageViewerModal";
 import InfiniteImageCarousel from "@/components/common/InfiniteImageCarousel";
 import { InspectionLegend } from "@/components/common/InspectionLegend";
@@ -135,7 +135,7 @@ export default function TechnicianNewInspectionScreen() {
     chassis: t("technicianNewServiceScreen.photosInpectionLabels.chassis"),
   };
 
-  const allowPrice = settings?.precos?.[inspectionData.periciaCompleta ? "oficina_carro" : "tecnico_sugestao_carro"] === true;
+  const [prices, setPrices] = useState<Record<string, string>>({});
   const workshopOptions = workshopOptionsFor(workshops, settings);
 
 
@@ -260,19 +260,7 @@ export default function TechnicianNewInspectionScreen() {
     formData.append("marca_modelo", [marca, modelo].filter(Boolean).join(" "));
     formData.append("tipo", periciaCompleta ? "completa" : "simples");
 
-    if (!periciaCompleta && allowPrice && inspectionData.inserirValor) {
-      formData.append(
-        "preco_sugerido",
-        String((Number(inspectionData.precoSugerido) / 100).toFixed(2)),
-      );
-    }
-
-    if (periciaCompleta && allowPrice && inspectionData.inserirValor) {
-      formData.append(
-        "valor_pericia",
-        String((Number(inspectionData.valorPericia) / 100).toFixed(2)),
-      );
-    }
+    appendPrices(formData, settings?.precos, prices, periciaCompleta);
 
     Object.entries(photos).forEach(([type, photo]) => {
       if (!photo || photo.type !== "new") return;
@@ -325,6 +313,7 @@ export default function TechnicianNewInspectionScreen() {
   };
 
   const resetForm = () => {
+    setPrices({});
     setInspectionData({
       placa: "",
       chassi: "",
@@ -540,6 +529,7 @@ export default function TechnicianNewInspectionScreen() {
               value={selectedWorkshopId ?? null}
               options={workshopOptions}
               onChange={(value) => {
+                setPrices({});
                 setSelectedWorkshopId(value);
               }}
               style={styles.input}
@@ -724,24 +714,7 @@ export default function TechnicianNewInspectionScreen() {
           {/* RESUMO DAS ALTERAÇÕES */}
           <InspectionSummary visible={settings?.resumo ?? {}} parts={partsState} onSelectPart={openPartModal} />
 
-          {allowPrice && <View style={styles.surfaceSection}>
-            <Text style={[styles.switchLabel, { marginBottom: 12 }]}>{t("accountEntry.manualPrice")}</Text>
-            <Input
-              keyboardType="decimal-pad"
-              value={formatCurrencyInput(
-                inspectionData.periciaCompleta ? inspectionData.valorPericia : inspectionData.precoSugerido,
-                locale,
-              )}
-              onChangeText={(text) => {
-                const value = parseCurrencyInput(text);
-                setInspectionData((prev: any) => ({
-                  ...prev,
-                  ...(prev.periciaCompleta ? { valorPericia: value } : { precoSugerido: value }),
-                }));
-              }}
-              style={{ minHeight: 44, fontSize: 14 }}
-            />
-          </View>}
+          <InspectionPrices flags={settings?.precos} values={prices} locale={locale} onChange={setPrices} />
 
           <View style={styles.submitActions}>
             <TouchableOpacity

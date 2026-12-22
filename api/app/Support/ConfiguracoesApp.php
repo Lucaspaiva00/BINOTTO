@@ -22,7 +22,7 @@ final class ConfiguracoesApp
                 'oficina_carro', 'tecnico_carro', 'tecnico_sugestao_carro',
                 'oficina_desmontagem', 'tecnico_desmontagem', 'tecnico_sugestao_desmontagem',
             ], false),
-            'todas_oficinas' => true,
+            'todas_oficinas' => false,
             'oficinas' => [],
         ];
     }

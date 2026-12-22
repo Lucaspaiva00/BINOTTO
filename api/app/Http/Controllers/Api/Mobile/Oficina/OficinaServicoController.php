@@ -530,7 +530,7 @@ class OficinaServicoController extends Controller
     public function confirm(int $id, Request $request, ConfirmarServicoService $confirmacao)
     {
         $dados = $request->validate([
-            'avaliacao' => 'required|integer|min:1|max:5',
+            'avaliacao' => 'nullable|integer|min:1|max:5',
             'valor_final' => 'nullable|numeric|min:0',
         ]);
 

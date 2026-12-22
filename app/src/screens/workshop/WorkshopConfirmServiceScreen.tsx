@@ -56,12 +56,11 @@ export default function WorkshopConfirmServiceScreen() {
 
   async function confirm() {
     if (locked.current || service?.id !== serviceId || service?.status !== "finalizado") return;
-    if (!rating) return setError(t("workshopConfirmServiceScreen.ratingRequired"));
     locked.current = true;
     setSending(true);
     setError("");
     try {
-      const result = await WorkshopManagementService.confirmWorkshopService(serviceId, { avaliacao: rating });
+      const result = await WorkshopManagementService.confirmWorkshopService(serviceId, rating ? { avaliacao: rating } : {});
       if (!result?.success || result.data?.status !== "concluido") throw new Error();
       navigation.navigate("Dashboard", { tab: "pending" });
     } catch (err: any) {
@@ -95,10 +94,10 @@ export default function WorkshopConfirmServiceScreen() {
             </View>
           ))}
         </ScrollView>
-        <Text style={styles.text}>{t("workshopConfirmServiceScreen.rating")}</Text>
+        <Text style={styles.text}>{t("workshopConfirmServiceScreen.rating")} (opcional)</Text>
         <View style={styles.stars}>
           {[1, 2, 3, 4, 5].map(n => (
-            <TouchableOpacity key={n} disabled={sending} onPress={() => { setRating(n); setError(""); }}
+            <TouchableOpacity key={n} disabled={sending} onPress={() => { setRating(n === rating ? 0 : n); setError(""); }}
               accessibilityRole="button" accessibilityLabel={n + " / 5"} accessibilityState={{ selected: n === rating }}
               style={{ padding: 10 }}>
               <FontAwesome name={n <= rating ? "star" : "star-o"} size={26} color={colors.primary} />

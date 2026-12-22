@@ -1,3 +1,5 @@
+import { InspectionPrices, pricesFromInspection } from "@/components/common/InspectionPrices";
+import { useAppSettings } from "@/hooks/useAppSettings";
 import { VehicleRecordSummary } from "@/components/common/VehicleRecordSummary";
 import { SetStateAction, useCallback, useEffect, useState } from "react";
 import {
@@ -25,7 +27,6 @@ import { useTranslation } from "react-i18next";
 import { useLanguage } from "@/contexts/LanguageContext";
 import AppHeader from "@/components/common/AppHeader";
 import EmptyState from "@/components/common/EmptyState";
-import { formatMoneyOrDash } from "@/utils/currency";
 import LegendDot from "@/components/common/LegendDot";
 import { REPAIR_COLORS } from "@/theme/repairColors";
 import CarDiagram from "@/components/common/CarDiagram";
@@ -64,6 +65,7 @@ const getRepairColor = (key: string) => {
 
 export default function TechnicianInspectionDetailsScreen() {
   const navigation = useNavigation<any>();
+  const settings = useAppSettings();
   const { locale } = useLanguage();
   const { t } = useTranslation();
   const route = useRoute<any>();
@@ -410,24 +412,8 @@ const displayOrder: RepairType[] = [
               })}
             </View>
 
-            <View
-              style={{
-                ...styles.summaryAlterationsCard,
-                flexDirection: "row",
-                justifyContent: "space-between",
-              }}
-            >
-              <Text style={styles.alterationValueLabel}>
-                {t("technicianInspectionDetailsScreen.inspectionValueLabel")}
-              </Text>
-              <Text style={styles.alterationValue}>
-                {formatMoneyOrDash(
-                  inspection?.valor_pericia,
-                  inspection?.moeda,
-                  locale,
-                )}
-              </Text>
-            </View>
+            <InspectionPrices flags={settings?.precos} values={pricesFromInspection(inspection)}
+              onChange={() => {}} locale={locale} editable={false} />
 
             {/* AÇÕES */}
             { inspection.status !== "em_execucao" && (

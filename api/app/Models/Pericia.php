@@ -14,7 +14,10 @@ class Pericia extends Model
 
     protected $table = 'pericias';
 
+    protected $hidden = ['precos_informados'];
+
     protected $fillable = [
+        'precos_informados',
         'tecnico_id',
         'oficina_id',
         'servico_id',
@@ -42,6 +45,7 @@ class Pericia extends Model
     ];
 
     protected $casts = [
+        'precos_informados' => 'array',
         'reparos_necessarios' => 'array',
         'fotos_pericia_completa' => 'array',
         'fotos' => 'array',
@@ -144,6 +148,13 @@ class Pericia extends Model
                     $data['valor_desmontagem'] = null;
                 }
             }
+        }
+        // As estimativas pertencem ao técnico que preencheu a perícia.
+        if ($perfil === 'TECNICO' && is_array($flags) && $user->tecnico?->id
+            && (int) $this->tecnico_id === (int) $user->tecnico->id) {
+            $data['precos_informados'] = array_intersect_key(
+                $this->precos_informados ?? [], array_filter($flags)
+            );
         }
         return $data;
     }

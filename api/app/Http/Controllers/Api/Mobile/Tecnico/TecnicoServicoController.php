@@ -631,7 +631,7 @@ class TecnicoServicoController extends Controller
                     'pericia_completa' => 0,
                     'quantidade_tipo' => 'carros',
                     'quantidade' => 1,
-                    'valor_total' => $data['valor_pericia'] ?? $data['preco_sugerido'] ?? 0,
+                    'valor_total' => $data['valor_pericia'] ?? ($request->has('precos_informados') ? null : ($data['preco_sugerido'] ?? null)) ?? 0,
                     'data_prevista_chegada' => now()->toDateString(),
                     'horario_previsto_chegada' => now()->format('H:i'),
                     'moeda' => 'EUR',
@@ -664,7 +664,7 @@ class TecnicoServicoController extends Controller
                 ]);
             }
 
-            $this->setInitialWorkshopPrice($servico, $data['valor_pericia'] ?? $data['preco_sugerido'] ?? null);
+            $this->setInitialWorkshopPrice($servico, $data['valor_pericia'] ?? ($request->has('precos_informados') ? null : ($data['preco_sugerido'] ?? null)) ?? null);
 
             $veiculo = ServicoVeiculo::create([
                 'servico_id' => $servico->id,
@@ -752,6 +752,8 @@ class TecnicoServicoController extends Controller
                 }
 
                 $pericia->update([
+                    ...($request->has('precos_informados') && (int) $pericia->tecnico_id === (int) $tecnico->id
+                        ? ['precos_informados' => array_replace($pericia->precos_informados ?? [], $request->input('precos_informados'))] : []),
                     'placa' => $data['placa'] ?? null,
                     'chassi' => $data['chassi'] ?? null,
                     'marca_modelo' => $data['marca_modelo'],
@@ -766,6 +768,7 @@ class TecnicoServicoController extends Controller
                 ]);
             } else {
                 $pericia = Pericia::create([
+                    'precos_informados' => $request->input('precos_informados'),
                     'tecnico_id' => $tecnico->id,
                     'oficina_id' => $oficina->id,
                     'servico_id' => $servico->id,
@@ -947,7 +950,7 @@ class TecnicoServicoController extends Controller
                     'pericia_completa' => 1,
                     'quantidade_tipo' => 'carros',
                     'quantidade' => 1,
-                    'valor_total' => $pericia->valor_pericia ?? $pericia->preco_sugerido ?? 0,
+                    'valor_total' => $pericia->valor_pericia ?? ($pericia->precos_informados ? null : $pericia->preco_sugerido) ?? 0,
                     'data_prevista_chegada' => now()->toDateString(),
                     'horario_previsto_chegada' => now()->format('H:i'),
                     'moeda' => 'EUR',
@@ -969,7 +972,7 @@ class TecnicoServicoController extends Controller
                 ]);
             }
 
-            $this->setInitialWorkshopPrice($servico, $pericia->valor_pericia ?? $pericia->preco_sugerido);
+            $this->setInitialWorkshopPrice($servico, $pericia->valor_pericia ?? ($pericia->precos_informados ? null : $pericia->preco_sugerido));
 
             ServicoLog::create([
                 'servico_id' => $servico->id,
