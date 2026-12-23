@@ -201,11 +201,10 @@ export default function WorkshopInspectionsScreen() {
     return (
       <ListCard
         onPress={() => navigation.navigate("InspectionDetails", { inspectionId: item.id })}
-        body={<VehicleRecordSummary
+        body={<VehicleRecordSummary compact
           client={item.oficina?.nome_fantasia ?? item.tecnico?.nome_completo}
           model={getVehicleName(item, item)} plate={item.placa} date={item.created_at}
-          amount={item.valor_pericia ?? item.preco_sugerido} currency={item.moeda}
-          status={{ label: statusLabel, color: statusColor }} />}
+                    status={{ label: statusLabel, color: statusColor }} />}
         leftContent={undefined}
         title={undefined}
       />
