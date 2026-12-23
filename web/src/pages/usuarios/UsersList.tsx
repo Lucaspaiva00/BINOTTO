@@ -3,7 +3,7 @@ import UserSuspendAction from "./components/UserSuspendAction";
 import { InspectorProfileDialog, inspectorFields } from "./components/InspectorProfileDialog";
 import { ColumnFilter } from "@/components/ui/column-filter";
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Menu, Plus, Pencil, CirclePause, CirclePlay } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -42,7 +42,9 @@ export default function UsersList() {
     window.addEventListener("resize", close);
     return () => { window.removeEventListener("scroll", close, true); window.removeEventListener("resize", close); };
   }, []);
-  const [type, setType] = useState<TypeFilter>("TECNICO");
+  const [params, setParams] = useSearchParams();
+  const requestedType = params.get("tipo");
+  const type: TypeFilter = requestedType === "OFICINA" || requestedType === "PERITO" || requestedType === "all" ? requestedType : "TECNICO";
   const [status, setStatus] = useState<StatusFilter>("all");
   const [country, setCountry] = useState<string>("all");
   const [city, setCity] = useState("");
@@ -122,7 +124,7 @@ export default function UsersList() {
         <Tabs
           value={type}
           onValueChange={(v) => {
-            setType(v as TypeFilter);
+            setParams({ tipo: v }, { replace: true });
             setFields({});
             setQuery("");
             setStatus("all");
@@ -157,10 +159,10 @@ export default function UsersList() {
               <TableRow><TableCell colSpan={columns.length + 1} className="text-center py-10 text-muted-foreground">Nenhum usuário encontrado.</TableCell></TableRow>
             ) : (
               <>{users.map((u) => (
-                <TableRow key={u.id} onClick={() => navigate(`/usuarios/${u.id}`)} className="cursor-pointer hover:bg-accent/50">
+                <TableRow key={u.id} onClick={() => navigate(`/usuarios/${u.id}`, { state: { returnType: type } })} className="cursor-pointer hover:bg-accent/50">
                   {columns.map((column) => <TableCell key={column}>{renderUserColumn(u, column)}</TableCell>)}
                   <TableCell className={stickyMenu} onClick={event => event.stopPropagation()}>
-                    {u.profile === "TECNICO" ? (
+                    {(u.profile === "TECNICO" || u.profile === "OFICINA") ? (
                       <div className="inline-block text-left" onMouseLeave={() => setMenuId(null)}
                         onKeyDown={e => { if (e.key === "Escape") setMenuId(null); }}
                         onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget) && !e.relatedTarget?.closest("[data-tech-actions]")) setMenuId(null); }}>
@@ -170,14 +172,14 @@ export default function UsersList() {
                         {menuId === u.id && createPortal(
                           <div data-tech-actions className="fixed z-50 w-40 py-1" style={menuPosition}>
                             <div className="rounded-md border bg-popover p-1 text-popover-foreground shadow-lg">
-                              <Button className="w-full justify-start" size="sm" variant="ghost" onClick={() => navigate(`/usuarios/${u.id}`, { state: { editProfile: true } })}><Pencil className="size-4" />Editar</Button>
+                              <Button className="w-full justify-start" size="sm" variant="ghost" onClick={() => navigate(`/usuarios/${u.id}`, { state: { editProfile: true, returnType: type } })}><Pencil className="size-4" />Editar</Button>
                               <Button className={u.status === "ativo" ? "w-full justify-start text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300" : "w-full justify-start"} variant="ghost" size="sm" onClick={() => { setMenuId(null); setSuspending(u); }}>
                                 {u.status === "ativo" ? <><CirclePause className="size-4" />Suspender</> : <><CirclePlay className="size-4" />Reativar</>}
                               </Button>
                             </div>
                           </div>, document.body)}
                       </div>
-                    ) : <Button size="icon" variant="ghost" aria-label={`Abrir usuário ${u.name}`} onClick={event => { event.stopPropagation(); navigate(`/usuarios/${u.id}`); }}><Menu className="size-4" /></Button>}</TableCell>
+                    ) : <Button size="icon" variant="ghost" aria-label={`Abrir usuário ${u.name}`} onClick={event => { event.stopPropagation(); navigate(`/usuarios/${u.id}`, { state: { returnType: type } }); }}><Menu className="size-4" /></Button>}</TableCell>
                 </TableRow>
               ))}
                 {(type === "PERITO" || page === 1) && inspectors.map(inspector => <TableRow key={`inspector-${inspector.id}`}>

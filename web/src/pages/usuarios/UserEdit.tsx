@@ -1,7 +1,7 @@
 import AppSettings from "./components/AppSettings";
 import { InspectionSettings } from "../pericias/InspectionSettings";
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useLocation } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Badge } from "@/components/ui/badge";
@@ -18,6 +18,7 @@ import TecnicoDocumentsTab from "./components/TecnicoDocumentsTab";
 
 export default function UserEdit() {
   const navigate = useNavigate();
+  const { state } = useLocation();
   const { id = "" } = useParams();
   const [user, setUser] = useState<AppUser | null>(null);
   const [loading, setLoading] = useState(true);
@@ -32,8 +33,11 @@ export default function UserEdit() {
     return () => { cancelled = true; };
   }, [id]);
 
+  const returnType = state?.returnType ?? user?.profile ?? "TECNICO";
+  const backToUsers = () => navigate(`/usuarios?tipo=${encodeURIComponent(returnType)}`);
+
   if (loading) return <AppLayout title="Usuário"><div className="flex justify-center py-16"><Spinner className="w-8 h-8" /></div></AppLayout>;
-  if (notFound || !user) return <AppLayout title="Usuário não encontrado"><Button variant="outline" onClick={() => navigate("/usuarios")}><ArrowLeft className="w-4 h-4 mr-2" />Voltar</Button></AppLayout>;
+  if (notFound || !user) return <AppLayout title="Usuário não encontrado"><Button variant="outline" onClick={backToUsers}><ArrowLeft className="w-4 h-4 mr-2" />Voltar</Button></AppLayout>;
 
   const isTech = user.profile === "TECNICO";
   const displayName = user.name || user.tradeName || user.nickname || user.email;
@@ -41,7 +45,7 @@ export default function UserEdit() {
 
   return <AppLayout title="Usuário" subtitle={displayName}>
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-    <Button variant="ghost" size="sm" onClick={() => navigate("/usuarios")} ><ArrowLeft className="w-4 h-4 mr-2" />Voltar para usuários</Button>
+    <Button variant="ghost" size="sm" onClick={backToUsers} ><ArrowLeft className="w-4 h-4 mr-2" />Voltar para usuários</Button>
     {isTech && tab === "perfil" && <div ref={setProfileActions} className="ml-auto" />}
     </div>
     <div className={`bg-card border border-border rounded-2xl p-4 sm:p-6 ${!isTech && tab === "documentos" ? "lg:w-1/2" : ""}`}>

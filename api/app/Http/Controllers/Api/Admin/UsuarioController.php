@@ -44,6 +44,7 @@ class UsuarioController extends Controller
                 ]);
         } else {
             $itens = Oficina::query()
+                ->when($request->boolean('somente_ativos'), fn ($query) => $query->whereHas('user', fn ($user) => $user->where('ativo', true)))
                 ->select('id', 'usuario_id', 'nome_fantasia', 'razao_social', 'rua', 'numero', 'cidade', 'cep', 'estado', 'pais')
                 ->orderByRaw("COALESCE(NULLIF(TRIM(nome_fantasia), ''), razao_social) ASC")
                 ->get()

@@ -24,3 +24,9 @@ export const INVOICE_COLUMNS = {
   company: "Empresa", country: "País da fatura", accounting: "Contabilidade",
 };
 export const INVOICE_STORAGE = "binotto-invoice-columns-v2";
+
+// Display value and IVA together while preserving each independent preference.
+export function groupValueVat<T extends string>(visible: T[]) {
+  const combineVat = visible.some(id => id === "value") && visible.some(id => id === "vat");
+  return { columns: visible.filter(id => !combineVat || id !== "vat"), combineVat };
+}

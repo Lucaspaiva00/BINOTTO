@@ -163,7 +163,7 @@ export default function Settings() {
       >
         {activeSection === "financeiro" && <div className="grid gap-6 lg:grid-cols-2">
           <section><h2 className="mb-3 text-lg font-semibold">Contas a receber</h2><TableDisplaySettings storageKey="binotto-finance-columns" labels={FINANCE_COLUMNS} group={{ parent: "value", child: "vat" }} /></section>
-          <section><h2 className="mb-3 text-lg font-semibold">Contas a pagar</h2><TableDisplaySettings storageKey="binotto-payable-columns" labels={PAYABLE_COLUMNS} /></section>
+          <section><h2 className="mb-3 text-lg font-semibold">Contas a pagar</h2><TableDisplaySettings storageKey="binotto-payable-columns" labels={PAYABLE_COLUMNS} group={{ parent: "value", child: "vat" }} /></section>
           <FinanceTabSettings />
         </div>}
         {activeSection === "usuario" && <div className="grid gap-6 md:grid-cols-3">
@@ -173,7 +173,7 @@ export default function Settings() {
         </div>}
         {activeSection === "pericias" && <div className="space-y-5"><InspectionSettings /><TableDisplaySettings storageKey="binotto-pericia-columns" labels={PERICIA_COLUMNS} /></div>}
         {activeSection === "fatura" && <div className="space-y-5">
-          <TableDisplaySettings storageKey={INVOICE_STORAGE} labels={INVOICE_COLUMNS} title="Mostrador de Faturas" />
+          <TableDisplaySettings storageKey={INVOICE_STORAGE} labels={INVOICE_COLUMNS} group={{ parent: "value", child: "vat" }} title="Mostrador de Faturas" />
         </div>}
         {activeSection === "historico" && <AdminHistory />}
         {activeSection === "servico" && (

@@ -52,9 +52,10 @@ export function IncomingStatus({ record }: { record: Payable }) {
     </TableCell>)}</>;
 }
 
-export function InvoiceData({ record, columns }: {
+export function InvoiceData({ record, columns, combineVat = false }: {
   record: Payable | Receivable;
   columns: (keyof typeof INVOICE_COLUMNS)[];
+  combineVat?: boolean;
 }) {
   const incoming = "amountDue" in record;
   const formatCurrency = (value: number) => amount(record.currency || "EUR", Math.round(value * 100));
@@ -70,5 +71,8 @@ export function InvoiceData({ record, columns }: {
     country: record.country,
     accounting: record.accounting,
   };
-  return <>{columns.map(id => <TableCell key={id}>{values[id] || "—"}</TableCell>)}</>;
+  return <>{columns.map(id => <TableCell key={id}>{id === "value" && combineVat ? <>
+    <span className="block tabular-nums">{values.value}</span>
+    <span className="block text-xs text-muted-foreground tabular-nums">IVA: {values.vat}</span>
+  </> : values[id] || "—"}</TableCell>)}</>;
 }

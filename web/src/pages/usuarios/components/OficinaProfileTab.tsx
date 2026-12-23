@@ -1,6 +1,7 @@
+import { useLocation } from "react-router-dom";
 import { createPortal } from "react-dom";
 import ProfileSection from "./ProfileSection";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -64,7 +65,8 @@ function getInitialValues(user: AppUser): FormValues {
 
 export default function OficinaProfileTab({ user, onUserUpdated, topActionsTarget }: Props) {
   const [values, setValues] = useState(() => getInitialValues(user));
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(Boolean(useLocation().state?.editProfile));
+  const previousUser = useRef(user);
   const [showSecondPhone, setShowSecondPhone] = useState(Boolean(user.secondaryPhoneNumber));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
@@ -76,7 +78,8 @@ export default function OficinaProfileTab({ user, onUserUpdated, topActionsTarge
   useEffect(() => {
     setValues(getInitialValues(user));
     setShowSecondPhone(Boolean(user.secondaryPhoneNumber));
-    setEditing(false);
+    if (previousUser.current !== user) setEditing(false);
+    previousUser.current = user;
     setErrors({});
     markSaved();
   }, [user, markSaved]);

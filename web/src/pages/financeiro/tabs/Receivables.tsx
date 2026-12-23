@@ -2,7 +2,7 @@ import { InvoiceFooter, useSelection, eligible } from "./InvoiceFooter";
 import type { InvoiceTotals } from "@/types/finance";
 import { useListFilters } from "@/hooks/useListState";
 import { SelectPage, StatusHeaders, InvoiceData } from "./InvoiceColumns";
-import { INVOICE_COLUMNS, INVOICE_STORAGE } from "@/constants/tablePreferences";
+import { INVOICE_COLUMNS, INVOICE_STORAGE, groupValueVat } from "@/constants/tablePreferences";
 import { DateFilter } from "@/components/ui/date-filter";
 import { useNavigate } from "react-router-dom";
 import { FINANCE_COLUMNS, getTableColumns } from "@/constants/tablePreferences";
@@ -220,7 +220,8 @@ const FIELD_MAP: Record<string, string> = {
 };
 
 export function Receivables({ invoicesOnly = false }: { invoicesOnly?: boolean } = {}) {
-  const [invoiceColumns] = useState(() => getTableColumns(INVOICE_STORAGE, INVOICE_COLUMNS));
+  const [invoiceVisibleColumns] = useState(() => getTableColumns(INVOICE_STORAGE, INVOICE_COLUMNS));
+  const { columns: invoiceColumns, combineVat: invoiceShowVat } = groupValueVat(invoiceVisibleColumns);
   const [totals, setTotals] = useState<InvoiceTotals>({});
   const navigate = useNavigate();
   const [visibleColumns] = useState(() => getTableColumns("binotto-finance-columns", FINANCE_COLUMNS));
@@ -410,9 +411,10 @@ export function Receivables({ invoicesOnly = false }: { invoicesOnly?: boolean }
                     id === "technician" ? textFilter(INVOICE_COLUMNS.technician, "tecnico") :
                     id === "company" ? textFilter(INVOICE_COLUMNS.company, "empresa") :
                     id === "vat" ? filter(INVOICE_COLUMNS.vat, ["iva"], <Input name="iva" aria-label="IVA" placeholder="IVA" type="number" min="0" step="0.01" defaultValue={filters.iva} />) :
-                    filter(INVOICE_COLUMNS.value, ["valor_de", "valor_ate"], <>
+                    filter(invoiceShowVat ? "Valor / IVA" : INVOICE_COLUMNS.value, invoiceShowVat ? ["valor_de", "valor_ate", "iva"] : ["valor_de", "valor_ate"], <>
                       <Input name="valor_de" aria-label="Valor mínimo" placeholder="Valor mínimo" type="number" min="0" step="0.01" defaultValue={filters.valor_de} />
                       <Input name="valor_ate" aria-label="Valor máximo" placeholder="Valor máximo" type="number" min="0" step="0.01" defaultValue={filters.valor_ate} />
+                      {invoiceShowVat && <Input name="iva" aria-label="IVA" placeholder="IVA" type="number" min="0" step="0.01" defaultValue={filters.iva} />}
                     </>)}
                 </TableHead>)}
               </> : <>
@@ -474,7 +476,7 @@ export function Receivables({ invoicesOnly = false }: { invoicesOnly?: boolean }
                       }} />
                   </TableCell>
                 {invoicesOnly ? <>
-                  <InvoiceData record={r} columns={invoiceColumns} />
+                  <InvoiceData record={r} columns={invoiceColumns} combineVat={invoiceShowVat} />
 
                 </> : <>
                   {columns.map(id => {

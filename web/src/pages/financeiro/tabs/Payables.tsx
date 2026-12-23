@@ -2,7 +2,7 @@ import { InvoiceFooter, useSelection, eligible } from "./InvoiceFooter";
 import type { InvoiceTotals } from "@/types/finance";
 import { useListFilters } from "@/hooks/useListState";
 import { SelectPage, StatusHeaders, InvoiceData, IncomingStatus } from "./InvoiceColumns";
-import { INVOICE_COLUMNS, INVOICE_STORAGE } from "@/constants/tablePreferences";
+import { INVOICE_COLUMNS, INVOICE_STORAGE, groupValueVat } from "@/constants/tablePreferences";
 import { DateFilter } from "@/components/ui/date-filter";
 import { PayableDeleteAction } from "./PayableDeleteAction";
 import { useNavigate } from "react-router-dom";
@@ -60,10 +60,12 @@ const FIELD_MAP: Record<string, string> = {
 };
 
 export function Payables({ invoicesOnly = false }: { invoicesOnly?: boolean } = {}) {
-  const [invoiceColumns] = useState(() => getTableColumns(INVOICE_STORAGE, INVOICE_COLUMNS));
+  const [invoiceVisibleColumns] = useState(() => getTableColumns(INVOICE_STORAGE, INVOICE_COLUMNS));
+  const { columns: invoiceColumns, combineVat: invoiceShowVat } = groupValueVat(invoiceVisibleColumns);
   const [totals, setTotals] = useState<InvoiceTotals>({});
   const navigate = useNavigate();
-  const [columns] = useState(() => getTableColumns("binotto-payable-columns", PAYABLE_COLUMNS));
+  const [visibleColumns] = useState(() => getTableColumns("binotto-payable-columns", PAYABLE_COLUMNS));
+  const { columns, combineVat: showVat } = groupValueVat(visibleColumns);
   const { filters, setFilters, page, setPage } = useListFilters<Record<string, string>>(invoicesOnly ? "faturas:entrada" : "financeiro:pagar");
 
   const [items, setItems] = useState<Payable[]>([]);
@@ -224,9 +226,10 @@ export function Payables({ invoicesOnly = false }: { invoicesOnly?: boolean } = 
     </select>),
     city: textFilter("Cidade", "cidade"),
     country: textFilter("País", "pais"),
-    value: filterColumn("Valor", ["valor_de", "valor_ate"], <div className="space-y-2">
+    value: filterColumn(showVat ? "Valor a pagar / IVA" : "Valor a pagar", showVat ? ["valor_de", "valor_ate", "iva"] : ["valor_de", "valor_ate"], <div className="space-y-2">
       <Input name="valor_de" aria-label="Valor mínimo" type="number" min="0" step="0.01" defaultValue={filters.valor_de} />
       <Input name="valor_ate" aria-label="Valor máximo" type="number" min="0" step="0.01" defaultValue={filters.valor_ate} />
+      {showVat && <Input name="iva" aria-label="IVA" placeholder="IVA" type="number" min="0" step="0.01" defaultValue={filters.iva} />}
     </div>),
     vat: filterColumn("IVA", ["iva"], <Input name="iva" aria-label="IVA" type="number" min="0" step="0.01" defaultValue={filters.iva} />),
     accounting: textFilter("Contabilidade", "contabilidade"),
@@ -267,9 +270,10 @@ export function Payables({ invoicesOnly = false }: { invoicesOnly?: boolean } = 
                     id === "technician" ? headers.workshop :
                     id === "company" ? textFilter(INVOICE_COLUMNS.company, "empresa") :
                     id === "vat" ? filterColumn(INVOICE_COLUMNS.vat, ["iva"], <Input name="iva" aria-label="IVA" placeholder="IVA" type="number" min="0" step="0.01" defaultValue={filters.iva} />) :
-                    filterColumn(INVOICE_COLUMNS.value, ["valor_de", "valor_ate"], <>
+                    filterColumn(invoiceShowVat ? "Valor / IVA" : INVOICE_COLUMNS.value, invoiceShowVat ? ["valor_de", "valor_ate", "iva"] : ["valor_de", "valor_ate"], <>
                       <Input name="valor_de" aria-label="Valor mínimo" placeholder="Valor mínimo" type="number" min="0" step="0.01" defaultValue={filters.valor_de} />
                       <Input name="valor_ate" aria-label="Valor máximo" placeholder="Valor máximo" type="number" min="0" step="0.01" defaultValue={filters.valor_ate} />
+                      {invoiceShowVat && <Input name="iva" aria-label="IVA" placeholder="IVA" type="number" min="0" step="0.01" defaultValue={filters.iva} />}
                     </>)}
                 </TableHead>)}
               </> : <>
@@ -306,7 +310,7 @@ export function Payables({ invoicesOnly = false }: { invoicesOnly?: boolean } = 
                       }} />
                   </TableCell>
                   {invoicesOnly ? <>
-                  <InvoiceData record={p} columns={invoiceColumns} />
+                  <InvoiceData record={p} columns={invoiceColumns} combineVat={invoiceShowVat} />
                   <IncomingStatus record={p} />
                 </> : <>
                   {columns.map(id => {
@@ -320,6 +324,10 @@ export function Payables({ invoicesOnly = false }: { invoicesOnly?: boolean } = 
                       vat: p.vat == null ? null : formatCurrency(p.vat),
                       accounting: p.accounting,
                     }[id] || "—";
+                    if (id === "value" && showVat) return <TableCell key={id}>
+                      <span className="block tabular-nums">{value}</span>
+                      <span className="block text-xs text-muted-foreground tabular-nums">IVA: {p.vat == null ? "—" : formatCurrency(p.vat)}</span>
+                    </TableCell>;
                     return <TableCell key={id} className={id === "value" || id === "vat" ? "text-right tabular-nums" : ""}><span className="block max-w-40 truncate" title={value}>{value}</span></TableCell>;
                   })}
                   <TableCell className="sticky right-26 min-w-24 border-l bg-card px-2">
