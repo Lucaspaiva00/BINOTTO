@@ -133,6 +133,12 @@ class OficinaServicoController extends Controller
                 ServicoStatusEnum::CANCELADO,
             ]);
 
+        if ($request->input('grupo') === 'confirmar') {
+            $query->where('status', ServicoStatusEnum::FINALIZADO->value);
+        } elseif ($request->input('grupo') === 'solicitado') {
+            $query->where('status', '!=', ServicoStatusEnum::FINALIZADO->value);
+        }
+
         if ($request->filled('status')) {
             $query->where('status', $request->status);
         }

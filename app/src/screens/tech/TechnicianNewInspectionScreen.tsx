@@ -727,8 +727,8 @@ export default function TechnicianNewInspectionScreen() {
             <TouchableOpacity style={styles.saveInspectionButton} onPress={handleStartCar} disabled={isSubmitting}>
               <Text style={styles.saveInspectionButtonText}>{t("inspectionActions.start")}</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.saveInspectionButton} onPress={() => void handleCreateInspection(true)} disabled={isSubmitting}>
-              <Text style={styles.saveInspectionButtonText}>{t("inspectionActions.pdf")}</Text>
+            <TouchableOpacity style={[styles.saveInspectionButton, { backgroundColor: colors.black, borderColor: colors.primary, borderWidth: 2 }]} onPress={() => void handleCreateInspection(true)} disabled={isSubmitting}>
+              <Text style={[styles.saveInspectionButtonText, { color: colors.primary }]}>{t("inspectionActions.pdf")}</Text>
             </TouchableOpacity>
             {isSubmitting && <ActivityIndicator color={colors.primary} />}
           </View>

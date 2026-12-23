@@ -42,6 +42,8 @@ import { colorStatus } from "@/services/ColorStatusService";
 import { DateRangeValue, SearchDateRangeInput } from "@/components/common/SearchDateRangeInput";
 import { SearchInput } from "@/components/common/SearchInput";
 
+type DashboardTab = "confirm" | "pending" | "history";
+
 function vehicleCard(service: any) {
   const vehicle = service.primeiro_veiculo;
   const inspection = service.ultima_pericia;
@@ -71,7 +73,10 @@ export default function WorkshopDashboardScreen() {
   const [hasPreferredTechs, setHasPreferredTechs] = useState(false);
 
   // utils
-  const [tab, setTab] = useState<"pending" | "history">("pending");
+  const [tab, setTab] = useState<DashboardTab>("pending");
+  const tabRef = useRef<DashboardTab>("pending");
+  const pendingRequest = useRef(0);
+  const [summaryService, setSummaryService] = useState<any>(null);
   const [pendingLoadFailed, setPendingLoadFailed] = useState(false);
   const [historyLoadFailed, setHistoryLoadFailed] = useState(false);
   const [loadingPending, setLoadingPending] = useState<boolean>(false);
@@ -120,15 +125,15 @@ export default function WorkshopDashboardScreen() {
     });
   };
 
-  const handleChangeTab = async (value: "pending" | "history") => {
+  const handleChangeTab = async (value: DashboardTab) => {
+    tabRef.current = value;
     setTab(value);
-
-    if (value === "pending") {
-      await loadPendentes(1, false);
-    }
-
     if (value === "history") {
+      pendingRequest.current++;
       await loadHistorico(1, false);
+    } else {
+      setPendingServices([]);
+      await loadPendentes(1, false, value);
     }
   };
 
@@ -152,8 +157,9 @@ export default function WorkshopDashboardScreen() {
       setServiceCreatedId(serviceId);
       setHasPreferredTechs(Boolean(res.possuiPreferidos));
       // Refresh the list so the newly saved request is also visible on return.
+      tabRef.current = "pending";
       setTab("pending");
-      void loadPendentes(1, false);
+      void loadPendentes(1, false, "pending");
     } catch (err: any) {
       setShowModal(false);
       if (err?.response?.data?.address_required) {
@@ -167,7 +173,8 @@ export default function WorkshopDashboardScreen() {
     }
   };
 
-  const loadPendentes = async (page = 1, append = false) => {
+  const loadPendentes = async (page = 1, append = false, selectedTab = tabRef.current) => {
+    const requestId = ++pendingRequest.current;
     try {
       if (page === 1) {
         setLoadingPending(true);
@@ -175,7 +182,8 @@ export default function WorkshopDashboardScreen() {
         setLoadingMorePending(true);
       }
 
-      const res = await WorkshopManagementService.getPendingServices(page);
+      const res = await WorkshopManagementService.getPendingServices(page, selectedTab === "confirm" ? "confirmar" : "solicitado");
+      if (requestId !== pendingRequest.current) return;
       const newData = res.data.data;
       setPendingLoadFailed(false);
 
@@ -188,10 +196,12 @@ export default function WorkshopDashboardScreen() {
         setPendingServices(newData);
       }
     } catch {
-      setPendingLoadFailed(true);
+      if (requestId === pendingRequest.current) setPendingLoadFailed(true);
     } finally {
-      setLoadingPending(false);
-      setLoadingMorePending(false);
+      if (requestId === pendingRequest.current) {
+        setLoadingPending(false);
+        setLoadingMorePending(false);
+      }
     }
   };
 
@@ -234,7 +244,7 @@ export default function WorkshopDashboardScreen() {
   };
 
   const loadMorePendentes = () => {
-    if (loadingMorePending) return;
+    if (loadingMorePending || loadingPending) return;
     if (pendingPage >= pendingLastPage) return;
 
     loadPendentes(pendingPage + 1, true);
@@ -296,28 +306,59 @@ export default function WorkshopDashboardScreen() {
     return () => clearTimeout(timeout);
   }, [customWorkshopPlate]);
 
-  // carregando inicial começa em pendentes, exceto se vier uma tab via params
   useFocusEffect(
     useCallback(() => {
-      const tabParam = route.params?.tab;
-
-      if (tabParam) {
-        handleChangeTab(tabParam as "pending" | "history");
-      } else {
-        setTab("pending");
-
-        (async () => {
-          await loadPendentes();
-        })();
-      }
-
-      return () => {
-        navigation.setParams({
-          tab: undefined,
-        });
-      };
+      const selected = route.params?.tab ?? tabRef.current;
+      void handleChangeTab(selected);
+      return () => { navigation.setParams({ tab: undefined }); };
     }, [route.params?.tab])
   );
+
+  const serviceInfo = (service: any) => {
+    const vehicle = service.primeiro_veiculo;
+    const inspection = service.ultima_pericia;
+    const model = getVehicleName(vehicle, inspection ?? service);
+    const plate = vehicle?.placa || inspection?.placa || service.placa || "—";
+    return <View style={{ gap: 10 }}>
+      <View style={[styles.cardTop, { gap: 8 }]}>
+        <Text style={[styles.cardTitle, { flex: 1 }]}>{model}</Text>
+        <Text style={styles.price}>{plate}</Text>
+        <View style={[styles.badge, { borderWidth: 1, borderColor: colorStatus(service.status) || colors.primary }]}>
+          <Text style={[styles.badgeText, { color: colorStatus(service.status) }]}>{t(getStatusLabelKey(service.status))}</Text>
+        </View>
+      </View>
+      <View style={[styles.cardTop, { gap: 8 }]}>
+        <Text style={styles.infoText}>{formatDate(service.data_inicio || service.created_at, locale)}</Text>
+        <Text style={styles.infoText}>{service.quantidade ?? "—"} {service.quantidade_tipo === "carros" ? t("workshopDashboardScreen.cars", "carros") : service.quantidade_tipo === "dias" ? t("workshopDashboardScreen.days", "dias") : ""}</Text>
+        <Text style={styles.price}>{formatMoneyOrDash(service.valor_total, service.moeda, locale)}</Text>
+      </View>
+    </View>;
+  };
+
+  const openService = (service: any) => {
+    if (!service.ultima_pericia?.id && (service.status === "em_breve" || (service.status === "aguardando" && !service.data_inicio))) {
+      handleOpenServiceUpdate(Number(service.id));
+    } else handleOpenDetails(service);
+  };
+  const serviceCard = (service: any) => <ListCard
+    title={undefined} leftContent={undefined}
+    onPress={() => openService(service)}
+    body={<View style={{ gap: 8 }}>
+      {serviceInfo(service)}
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        <TouchableOpacity style={[styles.fullButton, { flex: 1, backgroundColor: colors.black, borderWidth: 1, borderColor: colors.primary }]}
+          onPress={(e) => { e.stopPropagation(); setSummaryService(service); }}>
+          <Text style={[styles.fullButtonText, { color: colors.primary }]}>{t("workshopDashboardScreen.summary", "Resumo")}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.fullButton, { flex: 1 }]} onPress={(e) => { e.stopPropagation(); openService(service); }}>
+          <Text style={styles.fullButtonText}>{t("workshopDashboardScreen.details", "Detalhes")}</Text>
+        </TouchableOpacity>
+      </View>
+      {service.status === "finalizado" && <TouchableOpacity style={styles.fullButton} onPress={(e) => { e.stopPropagation(); handleOpenServiceConfirm(service.id); }}>
+        <Text style={styles.fullButtonText}>{t("workshopDashboardScreen.confirm")}</Text>
+      </TouchableOpacity>}
+    </View>}
+  />;
 
   return (
     <View
@@ -336,7 +377,7 @@ export default function WorkshopDashboardScreen() {
 
         {error && <ErrorAlert message={error} onClose={() => setError(null)} />}
 
-        {(tab === "pending" ? pendingLoadFailed : historyLoadFailed) && (
+        {(tab !== "history" ? pendingLoadFailed : historyLoadFailed) && (
           <Text accessibilityRole="alert" style={styles.listLoadError}>
             {t("workshopDashboardScreen.servicesLoadFailed")}
           </Text>
@@ -378,39 +419,21 @@ export default function WorkshopDashboardScreen() {
 
         {/* TABS */}
         <View style={styles.tabs}>
-          <TouchableOpacity
-            style={[styles.tabButton, tab === "pending" && styles.activeTab]}
-            onPress={() => handleChangeTab("pending")}
-          >
-            <Text
-              style={[
-                styles.tabText,
-                tab === "pending" && styles.activeTabText,
-              ]}
-            >
-              {t("workshopDashboardScreen.pending")}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.tabButton, tab === "history" && styles.activeTab]}
-            onPress={() => handleChangeTab("history")}
-          >
-            <Text
-              style={[
-                styles.tabText,
-                tab === "history" && styles.activeTabText,
-              ]}
-            >
-              {t("workshopDashboardScreen.history")}
-            </Text>
-          </TouchableOpacity>
+          {([
+            ["confirm", t("workshopDashboardScreen.confirm")],
+            ["pending", t("workshopDashboardScreen.requested", "Solicitado")],
+            ["history", t("workshopDashboardScreen.completed", "Concluídos")],
+          ] as const).map(([value, label]) => (
+            <TouchableOpacity key={value} style={[styles.tabButton, tab === value && styles.activeTab]} onPress={() => handleChangeTab(value)}>
+              <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.tabText, tab === value && styles.activeTabText, { textTransform: "uppercase" }]}>{label}</Text>
+            </TouchableOpacity>
+          ))}
         </View>
       </View>
 
       {/* Listas */}
       <View style={styles.listContainer}>
-        {tab === "pending" && (
+        {tab !== "history" && (
           <FlatList
             data={pendingServices}
             keyExtractor={(item, index) => item.id + "-" + index}
@@ -436,122 +459,7 @@ export default function WorkshopDashboardScreen() {
                 </Text>
               ) : null
             }
-            renderItem={({ item: service }) => {
-              const statusColor =
-                statusDotStyles[service.status as keyof typeof statusDotStyles]
-                  ?.dotColor ?? "#999";
-              const isFinalizado = service.status === "finalizado";
-
-              return (
-                <ListCard
-                  onPress={() =>
-                    service.ultima_pericia?.id ? handleOpenDetails(service) :
-                    service.status === "em_breve" || (service.status === "aguardando" && !service.data_inicio)
-                      ? handleOpenServiceUpdate(Number(service.id))
-                      : handleOpenDetails(service)
-                  }
-                  leftContent={<Wrench size={18} color={colors.primary} />}
-                  {...vehicleCard(service)}
-                  rightContent={ <View
-                    style={[
-                                          styles.badge,
-                                          {
-                                            borderWidth: 1,
-                  
-                                            backgroundColor: `${colorStatus(service.status)}20`,
-                                            borderColor: colorStatus(service.status)
-                                              ? `${colorStatus(service.status)}60`
-                                              : colors.primary,
-                                          },
-                                        ]}
-                                      >
-                                        <Text
-                                          style={{
-                                            ...styles.badgeText,
-                                            color: colorStatus(service.status),
-                                          }}
-                                        >
-                                          {t(getStatusLabelKey(service.status))}
-                                        </Text>
-                                      </View>
-                  }
-                  metaItems={
-                    isFinalizado || service.primeiro_veiculo || service.ultima_pericia
-                    ?[]:
-                    [
-                    {
-                      key: "date",
-                      node: (
-                        <>
-                          <Calendar size={16} color="#aaa" />
-                          <Text style={styles.infoText}>
-                            {service.data_inicio
-                              ? formatDate(service.data_inicio)
-                              : "--"}
-                          </Text>
-                        </>
-                      ),
-                    },
-                    {
-                      key: "arrival",
-                      node: (
-                        <>
-                          <Clock size={16} color="#aaa" />
-                          <Text style={styles.infoText}>
-                            {service.horario_previsto_chegada
-                              ? formatHour(service.horario_previsto_chegada)
-                              : "--"}
-                          </Text>
-                        </>
-                      ),
-                    },
-                    {
-                      key: "quantity",
-                      node: (
-                        <>
-                          {service.quantidade_tipo === "carros" ? (
-                            <Car size={16} color="#aaa" strokeWidth={2} />
-                          ) : (
-                            <Calendar size={16} color="#aaa" strokeWidth={2} />
-                          )}
-                          <Text style={styles.infoText}>
-                            {service.quantidade ? service.quantidade : "--"}
-                          </Text>
-                        </>
-                      ),
-                    },
-                    {
-                      key: "price",
-                      node: (
-                        <Text style={styles.infoText}>
-                          {formatMoneyOrDash(
-                            service.valor_total,
-                            service.moeda,
-                            locale,
-                          )}
-                        </Text>
-                      ),
-                    },
-                  ]}
-                  footer={
-                    isFinalizado ? (
-                      <TouchableOpacity
-                        style={styles.fullButton}
-                        activeOpacity={0.8}
-                        onPress={(e) => {
-                          e.stopPropagation?.();
-                         handleOpenServiceConfirm(service.id);
-                        }}
-                      >
-                        <Text style={styles.fullButtonText}>
-                          {t("workshopDashboardScreen.confirm")}
-                        </Text>
-                      </TouchableOpacity>
-                    ) : null
-                  }
-                />
-              );
-            }}
+            renderItem={({ item: service }) => serviceCard(service)}
           />
         )}
 
@@ -652,22 +560,23 @@ export default function WorkshopDashboardScreen() {
                 </Text>
               ) : null
             }
-            renderItem={({ item: service }) => (
-              <ListCard
-                onPress={() => handleOpenDetails(service)}
-                leftContent={<Wrench size={18} color={colors.primary} />}
-                {...vehicleCard(service)}
-                rightContent={
-                  <Text style={styles.historyPrice}>
-                    {formatMoneyOrDash(service.valor_total, service.moeda, locale)}
-                  </Text>
-                }
-              />
-            )}
+            renderItem={({ item: service }) => serviceCard(service)}
           />
         )}
       </View>
 
+      <Modal visible={!!summaryService} transparent animationType="fade" onRequestClose={() => setSummaryService(null)}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modal}>
+            <Text style={[styles.modalTitle, { marginBottom: 18 }]}>{t("workshopDashboardScreen.summary", "Resumo")}</Text>
+            {summaryService && serviceInfo(summaryService)}
+            {!!summaryService?.tecnico?.nome_completo && <Text style={styles.modalText}>{summaryService.tecnico.nome_completo}</Text>}
+            <TouchableOpacity style={styles.modalButton} onPress={() => setSummaryService(null)}>
+              <Text style={styles.modalButtonText}>{t("common.close", "Fechar")}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
       {/* MODAL */}
       <Modal
         visible={showModal}

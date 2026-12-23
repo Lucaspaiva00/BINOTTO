@@ -484,6 +484,7 @@ export default function WorkshopNewInspectionScreen() {
         <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.section}>
             <InfiniteImageCarousel
+              advanceAfterCapture
               images={PHOTO_TYPES_TECHNICIAN.map((type) => {
                 const photo = technicianPhotos[type];
                 const label = PHOTO_TECHNICIAN_LABELS[type];
@@ -503,7 +504,7 @@ export default function WorkshopNewInspectionScreen() {
                     id: type,
                     label,
                     isPlaceholder: true,
-                    placeholderSource: defaultImages[type],
+                    framingGuide: type,
                     onEdit: canEdit ? () => handleTakePhoto(type) : undefined,
                   };
                 }
@@ -617,6 +618,7 @@ export default function WorkshopNewInspectionScreen() {
                 <Text style={styles.label}>{t("technicianNewServiceScreen.inspectionPhotosLabel")}</Text>
               </View>
               <InfiniteImageCarousel
+              advanceAfterCapture
                 images={PHOTO_TYPES_INSPECTION.map((type) => {
                   const photo = inspectionPhotos[type];
                   const label = PHOTO_INSPECTION_LABELS[type];
@@ -636,7 +638,7 @@ export default function WorkshopNewInspectionScreen() {
                       id: type,
                       label,
                       isPlaceholder: true,
-                      placeholderSource: defaultImages[type],
+                      framingGuide: type,
                       onEdit: canEdit ? () => handleTakePhoto(type, true) : undefined,
                     };
                   }
@@ -720,11 +722,11 @@ export default function WorkshopNewInspectionScreen() {
             )}
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.buttonSubmit, isSubmitting && styles.buttonSubmitDisabled]}
+            style={[styles.buttonSubmit, { backgroundColor: colors.black, borderColor: colors.primary, borderWidth: 2 }, isSubmitting && styles.buttonSubmitDisabled]}
             onPress={() => void handleCreateInspection(true)}
             disabled={isSubmitting || !canEdit}
           >
-            <Text style={styles.buttonSubmitText}>{t("inspectionActions.pdf")}</Text>
+            <Text style={[styles.buttonSubmitText, { color: colors.primary }]}>{t("inspectionActions.pdf")}</Text>
           </TouchableOpacity>
         </ScrollView>
 

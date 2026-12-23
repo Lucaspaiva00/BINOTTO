@@ -1,3 +1,4 @@
+import { FilterSearch, FilterSelect } from "@/components/ui/filter-search";
 import { createPortal } from "react-dom";
 import UserSuspendAction from "./components/UserSuspendAction";
 import { InspectorProfileDialog, inspectorFields } from "./components/InspectorProfileDialog";
@@ -112,10 +113,17 @@ export default function UsersList() {
     return <ColumnFilter label={label} active={Boolean(value && value !== "all")} onApply={data => {
       update(String(data?.get("filter") ?? (options ? "all" : "")).trim());
       setPage(1);
-    }}>{options ? <select name="filter" aria-label={label} defaultValue={value} className="w-full rounded border bg-background p-2">
-      <option value="all">Todos</option>
-      {options.map(([id, title]) => <option key={id} value={id}>{title}</option>)}
-    </select> : <Input name="filter" aria-label={label} defaultValue={value === "all" ? "" : value} type={label === USER_COLUMNS.completion ? "number" : "text"} min={0} max={100} />}</ColumnFilter>;
+    }}>{options ? <FilterSelect name="filter" label={label} initial={value} allValue="all" options={options.map(([id,title])=>({value:id,label:title}))} /> : label === USER_COLUMNS.completion ? <Input name="filter" aria-label={label} defaultValue={value} type="number" min={0} max={100} /> : <FilterSearch name="filter" label={label} initial={value === "all" ? "" : value} load={async term => {
+      const col = Object.entries(USER_COLUMNS).find(([_,name]) => name === label)?.[0] as UserColumn | undefined;
+      if (!col) return [];
+      if (type === "PERITO") {
+        const records = await userService.listInspectors(col === "name" ? term : "");
+        return records.map(r=>inspectorValue(r,col));
+      }
+      const key = col === "city" ? "cidade" : col === "country" ? "pais" : col === "name" || col === "client" ? "busca" : userFilters[col as keyof typeof userFilters];
+      const res = await userService.list({perfil:type === "all" ? undefined : type, page:1, per_page:50, ...(key ? {[key]:term || undefined} : {})});
+      return res.data.map(u=>userColumnValue(u,col));
+    }} />}</ColumnFilter>;
   }
 
   return (
@@ -224,7 +232,7 @@ function inspectorValue(inspector: Inspector, column: UserColumn) {
   return profile[key as keyof InspectorProfile];
 }
 
-function renderUserColumn(user: AppUser, column: UserColumn) {
+function userColumnValue(user: AppUser, column: UserColumn) {
   const value: Partial<Record<UserColumn, string | number | null | undefined>> = {
     id: `#${user.id}`, name: user.name, nickname: user.nickname, client: user.tradeName ?? user.name,
     responsible: user.responsible, legalName: user.companyName, city: user.city, country: user.country,
@@ -232,7 +240,11 @@ function renderUserColumn(user: AppUser, column: UserColumn) {
     cpf: user.profile === "TECNICO" ? user.document : null, phone: user.phoneNumber, email: user.email,
     cnpj: user.companyDocument ?? (user.profile === "OFICINA" ? user.document : null), company: user.tradeName,
   };
+  return value[column];
+}
+
+function renderUserColumn(user: AppUser, column: UserColumn) {
   if (column === "status") return user.status === "ativo" ? <Badge className="border-transparent bg-emerald-500/15 text-emerald-500 hover:bg-emerald-500/15">Ativo</Badge> : <Badge variant="secondary">Suspenso</Badge>;
-  const display = value[column];
+  const display = userColumnValue(user,column);
   return column === "id" || column === "name" || column === "client" ? <span className="font-medium">{display ?? "—"}</span> : display ?? "—";
 }

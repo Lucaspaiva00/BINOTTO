@@ -64,7 +64,6 @@ export default function AppSettings({ userId, technician }: { userId: number; te
   if (failure) return <div role="alert">{failure} <Button variant="outline" onClick={() => setRetry(retry + 1)}>Tentar novamente</Button></div>;
   if (!settings) return <p role="status">Carregando configurações do aplicativo…</p>;
   const visible = clients.filter(client => `${client.name ?? ""} #${client.id}`.toLowerCase().includes(filter.toLowerCase().trim()));
-  const selectedCount = "oficinas" in settings ? clients.filter(client => settings.oficinas.includes(client.id)).length : 0;
   const dirty = JSON.stringify(saved) !== JSON.stringify(settings);
   return <fieldset disabled={busy} className="min-w-0 space-y-4 rounded-xl border p-4">
     <legend className="px-2 font-semibold">Aplicativo</legend>
@@ -80,27 +79,21 @@ export default function AppSettings({ userId, technician }: { userId: number; te
       <div className="grid items-stretch gap-4 lg:grid-cols-2">
       <section className="min-w-0 space-y-2 rounded-lg border p-4">
         <h2 className="font-semibold">Clientes autorizados</h2>
-        <Toggle label="Acesso a todas as oficinas" checked={settings.todas_oficinas}
-          update={value => setSettings({ ...settings, todas_oficinas: value })} />
-        {settings.todas_oficinas ? <p className="text-sm text-muted-foreground">Inclui novas oficinas. Desative para escolher clientes específicos.</p> : <>
           <Input type="search" placeholder="Buscar por cliente ou código" aria-label="Buscar cliente" value={filter} onChange={e => setFilter(e.target.value)} />
-          <p aria-live="polite" className="text-sm">{selectedCount ? selectedCount + " de " + clients.length + " oficinas selecionadas" : "Sem seleção, o técnico ficará sem acesso a oficinas."}</p>
           <div className="grid max-h-48 overflow-y-auto rounded-lg border p-2">
             {visible.map(client => <label key={client.id} className="flex cursor-pointer items-center gap-2 rounded p-2 text-sm hover:bg-muted">
-              <input type="checkbox" checked={settings.oficinas.includes(client.id)}
-                onChange={e => setSettings({ ...settings, oficinas: e.target.checked ? [...settings.oficinas, client.id] : settings.oficinas.filter(id => id !== client.id) })} />
+              <input type="checkbox" checked={settings.todas_oficinas || settings.oficinas.includes(client.id)}
+                onChange={e => { const ids = settings.todas_oficinas ? clients.map(c => c.id) : settings.oficinas; setSettings({ ...settings, todas_oficinas: false, oficinas: e.target.checked ? [...new Set([...ids, client.id])] : ids.filter(id => id !== client.id) }); }} />
               {client.name || "Cliente"} · #{client.id}
             </label>)}
             {!visible.length && <p className="p-2 text-sm">Nenhum cliente encontrado.</p>}
           </div>
-        </>}
       </section>
       <section className="min-w-0 rounded-lg border p-4">
         <h2 className="font-semibold">Resumo</h2>
         <p className="text-sm text-muted-foreground">Campos visíveis para o técnico na perícia.</p>
-        <div className="grid gap-x-6 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-          {Object.entries(summary).map(([id, label]) => <Toggle key={id} label={label} checked={settings.resumo[id]}
-            update={value => setSettings({ ...settings, resumo: { ...settings.resumo, [id]: value } })} />)}
+        <div className="mt-2 divide-y rounded-lg border">
+          {Object.entries(summary).map(([id, label]) => <label key={id} className="flex items-center gap-2 px-3 py-1.5 text-sm"><input type="checkbox" checked={settings.resumo[id]} onChange={e => setSettings({ ...settings, resumo: { ...settings.resumo, [id]: e.target.checked } })} />{label}</label>)}
         </div>
       </section>
       </div>

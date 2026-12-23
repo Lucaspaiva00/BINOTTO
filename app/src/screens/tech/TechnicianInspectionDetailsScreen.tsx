@@ -375,10 +375,10 @@ const displayOrder: RepairType[] = [
             onPress={handleSharePdf}
           >
             {loadingGeneratePdf ? (
-              <ActivityIndicator size="small" color={colors.black} />
+              <ActivityIndicator size="small" color={colors.primary} />
             ) : (
               <>
-                <FileText size={18} color={colors.black} />
+                <FileText size={18} color={colors.primary} />
                 <Text style={styles.generatePdfButtonText}>
                   {t("technicianInspectionDetailsScreen.generatePdf")}
                 </Text>
@@ -427,10 +427,10 @@ const displayOrder: RepairType[] = [
                   onPress={handleSharePdf}
                 >
                   {loadingGeneratePdf ? (
-                    <ActivityIndicator size="small" color={colors.black} />
+                    <ActivityIndicator size="small" color={colors.primary} />
                   ) : (
                     <>
-                      <FileText size={18} color={colors.black} />
+                      <FileText size={18} color={colors.primary} />
                       <Text style={styles.generatePdfButtonText}>
                         {t("technicianInspectionDetailsScreen.generatePdf")}
                       </Text>
@@ -600,7 +600,7 @@ const styles = StyleSheet.create({
   generatePdfButton: {
     height: 50,
     borderRadius: 14,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.black, borderColor: colors.primary, borderWidth: 2,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -608,7 +608,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   generatePdfButtonText: {
-    color: colors.black,
+    color: colors.primary,
     fontWeight: "800",
     fontSize: 15,
   },

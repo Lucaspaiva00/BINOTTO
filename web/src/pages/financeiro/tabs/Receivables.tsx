@@ -1,3 +1,4 @@
+import { FilterSearch, FilterSelect } from "@/components/ui/filter-search";
 import { InvoiceFooter, useSelection, eligible } from "./InvoiceFooter";
 import type { InvoiceTotals } from "@/types/finance";
 import { useListFilters } from "@/hooks/useListState";
@@ -380,7 +381,10 @@ export function Receivables({ invoicesOnly = false }: { invoicesOnly?: boolean }
   }
 
   function textFilter(label: string, key: string) {
-    return filter(label, [key], <Input name={key} aria-label={label} defaultValue={filters[key]} />);
+    return filter(label, [key], <FilterSearch label={label} name={key} initial={filters[key]} load={async query => {
+      const res = await receivableService.list({ ...filters, [key]:query || undefined, page:1, per_page:50, somente_faturas:invoicesOnly || undefined, painel_faturas:invoicesOnly || undefined, oficina_id:filters.oficina_id ? Number(filters.oficina_id) : undefined });
+      return res.data.map(r => ({numero_fatura:r.invoiceNumber, fatura:r.invoiceNumber||r.invoice, cidade:r.city, pais:r.country, contabilidade:r.accounting, empresa:r.workshop, tecnico:r.technician,veiculo:r.vehicleModel, placa:r.plate, chassi:r.chassis} as Record<string,string|null|undefined>)[key]);
+    }} />);
   }
 
   return (
@@ -432,13 +436,8 @@ export function Receivables({ invoicesOnly = false }: { invoicesOnly?: boolean }
                   plate: textFilter("Placa", "placa"),
                   chassis: textFilter("Chassi", "chassi"),
                   workshop: filter("Cliente", ["oficina_id", "origem"], <>
-                <select className="w-full rounded border bg-background p-2" name="oficina_id" defaultValue={filters.oficina_id ?? ""} aria-label="Oficina">
-                  <option value="">Todas as oficinas</option>
-                  {workshops.map(workshop => <option key={workshop.id} value={workshop.id}>{workshop.name}</option>)}
-                </select>
-                <select className="w-full rounded border bg-background p-2" name="origem" defaultValue={filters.origem ?? ""} aria-label="Origem">
-                  <option value="">Todas as origens</option><option value="aplicativo">Aplicativo</option><option value="avulsa">Avulsa</option>
-                </select>
+                <FilterSelect name="oficina_id" label="Oficina" initial={filters.oficina_id} allLabel="Todas as oficinas" options={workshops.map(w=>({value:String(w.id),label:w.name}))} />
+                <FilterSelect name="origem" label="Origem" initial={filters.origem} allLabel="Todas as origens" options={[{value:"aplicativo",label:"Aplicativo"},{value:"avulsa",label:"Avulsa"}]} />
               </>),
                   value: filter(showVat ? "Valor a receber / IVA" : "Valor a receber",
                     showVat ? ["valor_de", "valor_ate", "iva"] : ["valor_de", "valor_ate"], <>

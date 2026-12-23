@@ -1,3 +1,4 @@
+import { FilterSearch, FilterSelect } from "@/components/ui/filter-search";
 import { InvoiceFooter, useSelection, eligible } from "./InvoiceFooter";
 import type { InvoiceTotals } from "@/types/finance";
 import { useListFilters } from "@/hooks/useListState";
@@ -215,15 +216,16 @@ export function Payables({ invoicesOnly = false }: { invoicesOnly?: boolean } = 
   }
 
   function textFilter(label: string, key: string) {
-    return filterColumn(label, [key], <Input name={key} aria-label={label} defaultValue={filters[key]} />);
+    return filterColumn(label, [key], <FilterSearch label={label} name={key} initial={filters[key]} load={async query => {
+      const res = await payableService.list({ ...filters, [key]:query || undefined, page:1, per_page:50, somente_faturas:invoicesOnly || undefined, painel_faturas:invoicesOnly || undefined, oficina_id:filters.oficina_id ? Number(filters.oficina_id) : undefined, tecnico_id:filters.tecnico_id ? Number(filters.tecnico_id) : undefined });
+      return res.data.map(r => ({numero_fatura:r.invoiceNumber, fatura:r.invoiceNumber||r.invoice, cidade:r.city, pais:r.country, contabilidade:r.accounting, empresa:r.workshop, tecnico:r.technician} as Record<string,string|null|undefined>)[key]);
+    }} />);
   }
 
   const headers: Record<keyof typeof PAYABLE_COLUMNS, ReactNode> = {
     date: filterColumn("Data", ["data_de", "data_ate", "ordem_data"], <DateFilter filters={filters} start="data_de" end="data_ate" />),
     number: textFilter("Número", "numero_fatura"),
-    workshop: filterColumn("Técnico", ["tecnico_id"], <select name="tecnico_id" aria-label="Técnico" defaultValue={filters.tecnico_id ?? ""} className="w-full rounded border bg-background p-2">
-      <option value="">Todos</option>{technicians.map(tech => <option key={tech.id} value={tech.id}>{tech.name}</option>)}
-    </select>),
+    workshop: filterColumn("Técnico", ["tecnico_id"], <FilterSelect name="tecnico_id" label="Técnico" initial={filters.tecnico_id} options={technicians.map(t=>({value:String(t.id),label:t.name}))} />),
     city: textFilter("Cidade", "cidade"),
     country: textFilter("País", "pais"),
     value: filterColumn(showVat ? "Valor a pagar / IVA" : "Valor a pagar", showVat ? ["valor_de", "valor_ate", "iva"] : ["valor_de", "valor_ate"], <div className="space-y-2">
@@ -278,10 +280,8 @@ export function Payables({ invoicesOnly = false }: { invoicesOnly?: boolean } = 
                 </TableHead>)}
               </> : <>
                 {columns.map(id => <TableHead key={id}>{headers[id]}</TableHead>)}
-              <TableHead className="sticky right-26 min-w-24 border-l bg-card px-2">{filterColumn("Fatura", ["fatura"], <Input name="fatura" aria-label="Fatura" defaultValue={filters.fatura} />)}</TableHead>
-              <TableHead className="sticky right-0 min-w-26 border-l bg-card px-2">{filterColumn("Pagar", ["status"], <select name="status" aria-label="Status" defaultValue={filters.status ?? ""} className="w-full rounded border bg-background p-2">
-                <option value="">Todos</option><option value="pendente">Pendente</option><option value="confirmado">Confirmado</option><option value="em_aberto">Em aberto</option><option value="pago">Pago</option><option value="vencido">Vencido</option><option value="cancelado">Cancelado</option>
-              </select>, <span title="Pagar" role="img" aria-label="Pagar"><Users className="mx-auto size-5" /></span>)}</TableHead>
+              <TableHead className="sticky right-26 min-w-24 border-l bg-card px-2">{textFilter("Fatura", "fatura")}</TableHead>
+              <TableHead className="sticky right-0 min-w-26 border-l bg-card px-2">{filterColumn("Pagar", ["status"], <FilterSelect name="status" label="Status" initial={filters.status} options={[{value:"pendente",label:"Pendente"},{value:"confirmado",label:"Confirmado"},{value:"em_aberto",label:"Em aberto"},{value:"pago",label:"Pago"},{value:"vencido",label:"Vencido"},{value:"cancelado",label:"Cancelado"}]} />, <span title="Pagar" role="img" aria-label="Pagar"><Users className="mx-auto size-5" /></span>)}</TableHead>
               </>}
               {invoicesOnly && <StatusHeaders />}
             </TableRow>

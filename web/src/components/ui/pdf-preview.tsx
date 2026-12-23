@@ -1,0 +1,35 @@
+import { useEffect, useState } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { Button } from "./button";
+import { toast } from "sonner";
+export type PdfDocument = { blob: Blob; filename: string };
+export function PdfPreview({ document: pdf, onClose, title = "Prévia do PDF" }: { document: PdfDocument | undefined; onClose: () => void; title?: string }) {
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    if (!pdf) { setUrl(""); return; }
+    const address = URL.createObjectURL(new Blob([pdf.blob], {type:"application/pdf"}));
+    setUrl(address);
+    return () => URL.revokeObjectURL(address);
+  }, [pdf]);
+  async function share() {
+    if (!pdf) return;
+    const file = new File([pdf.blob], pdf.filename, {type:"application/pdf"});
+    if (navigator.canShare?.({files:[file]}) && navigator.share) {
+      try { await navigator.share({files:[file]}); }
+      catch (error) { if (!(error instanceof DOMException && error.name === "AbortError")) toast.error("Não foi possível encaminhar o PDF."); }
+    } else {
+      const link = window.document.createElement("a");
+      link.href = url; link.download = pdf.filename; link.click();
+      toast.info("PDF salvo para encaminhamento pelo aplicativo de sua preferência.");
+    }
+  }
+  return <Dialog.Root open={Boolean(pdf)} onOpenChange={open => {if (!open) onClose();}}>
+    <Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-[100] bg-black"/>
+      <Dialog.Content aria-describedby={undefined} className="fixed inset-0 z-[101] flex h-dvh w-screen flex-col bg-card p-2 sm:p-4">
+        <Dialog.Title className="px-2 pb-2 text-lg font-semibold">{title}</Dialog.Title>
+        {url && <iframe key={url} title={title} src={url + "#view=FitH&toolbar=0"} className="min-h-0 w-full flex-1 bg-white" />}
+        <div className="flex shrink-0 justify-end gap-3 p-2"><Button variant="outline" onClick={onClose}>Fechar</Button><Button disabled={!url} onClick={share}>Encaminhar PDF</Button></div>
+      </Dialog.Content>
+    </Dialog.Portal>
+  </Dialog.Root>;
+}

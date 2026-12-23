@@ -1,3 +1,5 @@
+import InspectionSummary from "@/components/common/InspectionSummary";
+import { InspectionLegend } from "@/components/common/InspectionLegend";
 import { useCallback, useEffect, useState } from "react";
 import {
   View,
@@ -625,6 +627,7 @@ export default function WorkshopServiceUpdateScreen() {
 
            <View style={styles.section}>
             <InfiniteImageCarousel
+              advanceAfterCapture
               title={t("workshopServiceUpdateScreen.photos")}
               images={PHOTO_TYPES.map((type) => {
                 const photo = photos[type];
@@ -646,7 +649,7 @@ export default function WorkshopServiceUpdateScreen() {
                     id: type,
                     label,
                     isPlaceholder: true,
-                    placeholderSource: defaultImages[type],
+                    framingGuide: type,
                     onEdit: () => handleTakePhoto(type),
                   };
                 }
@@ -660,6 +663,7 @@ export default function WorkshopServiceUpdateScreen() {
                 {t("workshopServiceUpdateScreen.inspectionPhotosTitle")}
               </Text>
               <InfiniteImageCarousel
+              advanceAfterCapture
                 images={PHOTO_TYPES_INSPECTION.map((type) => {
                   const photo = photosPericiaCompleta[type];
                   const label = PHOTO_INSPECTION_LABELS[type];
@@ -680,7 +684,7 @@ export default function WorkshopServiceUpdateScreen() {
                       id: type,
                       label,
                       isPlaceholder: true,
-                      placeholderSource: defaultImages[type],
+                      framingGuide: type,
                       onEdit: () => handleTakePhoto(type, true),
                     };
                   }
@@ -729,12 +733,13 @@ export default function WorkshopServiceUpdateScreen() {
 
             <View style={styles.diagramWrap}>
               <View style={styles.carFrame}>
-                <View style={[styles.wheel, styles.wheelFrontLeft]} />
-                <View style={[styles.wheel, styles.wheelFrontRight]} />
-                <View style={[styles.wheel, styles.wheelRearLeft]} />
-                <View style={[styles.wheel, styles.wheelRearRight]} />
+
+
+
+
 
                 <CarDiagram
+                  separated
                   partsState={partsState}
                   selectedPartId={selectedPartId}
                   setSelectedPartId={(id) => {
@@ -746,23 +751,18 @@ export default function WorkshopServiceUpdateScreen() {
               </View>
             </View>
 
-            <View style={styles.legendRow}>
-              <LegendDot color={REPAIR_COLORS.PDR} label={t("repairTypes.PDR")} />
-              <LegendDot color={REPAIR_COLORS.PINTURA} label={t("repairTypes.PINTURA")} />
-              <LegendDot color={REPAIR_COLORS.TROCA} label={t("repairTypes.TROCA")} />
-              <LegendDot color={REPAIR_COLORS.ALUMINIO_PDR} label={t("repairTypes.ALUMINIO_PDR")} />
-              <LegendDot color={REPAIR_COLORS.ALUMINIO_PINTURA} label={t("repairTypes.ALUMINIO_PINTURA")} />
-              <LegendDot color={REPAIR_COLORS.SEM_DANO} label={t("repairTypes.SEM_DANO")} />
-            </View>
+            <InspectionLegend />
           </View>
+
+          <InspectionSummary parts={partsState} onSelectPart={openPartModal} />
 
           <View style={styles.section}>
             <Input
               label={t("workshopServiceUpdateScreen.additionalNotes")}
-              multiline
+              multiline={false}
               placeholder={t("workshopServiceUpdateScreen.additionalNotes")}
               value={observations}
-              onChangeText={setObservations}
+              onChangeText={(text) => setObservations(text.replace(/[\r\n]+/g, " "))}
             />
           </View>
 
@@ -797,6 +797,7 @@ export default function WorkshopServiceUpdateScreen() {
 
         {modalPartVisible && editingPartId && (
           <InspectionModal
+            specifications
             visible={modalPartVisible}
             partName={
               editingPartId

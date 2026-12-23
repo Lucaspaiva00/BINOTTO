@@ -1,3 +1,4 @@
+import { FilterSearch, FilterSelect } from "@/components/ui/filter-search";
 import { useListFilters } from "@/hooks/useListState";
 import { DateFilter } from "@/components/ui/date-filter";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -21,7 +22,6 @@ import { userService } from "@/services/userService";
 import { formatDate } from "@/utils/date";
 import { getApiErrorMessage } from "@/utils/getApiErrorMessage";
 import { SERVICE_STATUS_CLASS, SERVICE_STATUS_LABEL } from "@/utils/serviceStatus";
-import { COMMON_COUNTRIES } from "@/constants/countries";
 import type { Service, ServiceStatus } from "@/types/service";
 import type { UserSelectionItem } from "@/types/user";
 
@@ -264,20 +264,25 @@ export default function ServicosList() {
     return filterColumn(label, [key], <Input type="number" step="0.01" name={key} aria-label={label} defaultValue={filters[key]} />);
   }
 
+  function textFilter(label: string, key: FilterKey) {
+    return filterColumn(label, [key], <FilterSearch label={label} name={key} initial={filters[key]} load={async query => {
+      const res = await serviceService.list({ ...filters, [key]: query || undefined, page:1, per_page:50,
+        status: filters.status as ServiceStatus | undefined, oficina_id: filters.oficina_id ? Number(filters.oficina_id) : undefined,
+        preco_minimo: filters.preco_minimo ? Number(filters.preco_minimo) : undefined, preco_maximo: filters.preco_maximo ? Number(filters.preco_maximo) : undefined });
+      return res.data.map(p => ({ marca:p.brand, modelo:p.vehicleModel ?? p.model, observacoes:p.notes, tecnico:p.technician, placa:p.licensePlate, chassi:p.chassis, cidade:p.workshopCity, pais:p.workshopCountry } as Record<string,string|null|undefined>)[key]);
+    }} />);
+  }
   const headers: Partial<Record<ServiceColumn, ReactNode>> = {
     date: filterColumn("Data", ["data_inicial", "data_final", "ordem_data"], <DateFilter filters={filters} start="data_inicial" end="data_final" />),
-    brand: filterColumn("Marca", ["marca"], <Input name="marca" aria-label="Marca" defaultValue={filters.marca} />),
-    model: filterColumn("Modelo", ["modelo"], <Input name="modelo" aria-label="Modelo" defaultValue={filters.modelo} />),
-    notes: filterColumn("Observação", ["observacoes"], <Input name="observacoes" aria-label="Observação" defaultValue={filters.observacoes} />),
+    brand: textFilter("Marca", "marca"),
+    model: textFilter("Modelo", "modelo"),
+    notes: textFilter("Observação", "observacoes"),
     workshop: filterColumn("Oficina", ["oficina_id"], <WorkshopFilterOptions workshops={workshops} selected={filters.oficina_id ?? ""} />),
-    technician: filterColumn("Técnico", ["tecnico"], <Input name="tecnico" aria-label="Técnico" defaultValue={filters.tecnico} />),
-    plate: filterColumn("Placa", ["placa"], <Input name="placa" aria-label="Placa" defaultValue={filters.placa} />),
-    chassis: filterColumn("Chassi", ["chassi"], <Input name="chassi" aria-label="Chassi" defaultValue={filters.chassi} />),
-    city: filterColumn("Cidade", ["cidade"], <Input name="cidade" aria-label="Cidade" placeholder="Digite a cidade" defaultValue={filters.cidade} />),
-    country: filterColumn("País", ["pais"], <>
-                <Input name="pais" aria-label="País" list="filter-countries" placeholder="Selecione ou digite o país" defaultValue={filters.pais} />
-                <datalist id="filter-countries">{COMMON_COUNTRIES.map(code => <option key={code} value={code} />)}</datalist>
-              </>),
+    technician: textFilter("Técnico", "tecnico"),
+    plate: textFilter("Placa", "placa"),
+    chassis: textFilter("Chassi", "chassi"),
+    city: textFilter("Cidade", "cidade"),
+    country: textFilter("País", "pais"),
     technicianPrice: numericFilter("Preço técnico", "preco_tecnico"),
     disassembly: numericFilter("Desmontagem", "desmontagem"),
     technicianPercentage: numericFilter("% técnico", "percentual_tecnico"),
@@ -286,10 +291,7 @@ export default function ServicosList() {
                 <div className="space-y-1"><Label htmlFor="filter-min">Preço mínimo</Label><Input id="filter-min" type="number" min="0" step="0.01" name="preco_minimo" defaultValue={filters.preco_minimo} /></div>
                 <div className="space-y-1"><Label htmlFor="filter-max">Preço máximo</Label><Input id="filter-max" type="number" min="0" step="0.01" name="preco_maximo" defaultValue={filters.preco_maximo} /></div>
               </>),
-    status: filterColumn("Status", ["status"], <select aria-label="Status" name="status" defaultValue={filters.status ?? ""} className="h-10 w-full rounded-md border bg-background px-2 text-sm">
-                <option value="">Todos os status</option>
-                {LIST_STATUSES.map(status => <option key={status} value={status}>{SERVICE_STATUS_LABEL[status]}</option>)}
-              </select>),
+    status: filterColumn("Status", ["status"], <FilterSelect label="Status" name="status" initial={filters.status} options={LIST_STATUSES.map(status=>({value:status,label:SERVICE_STATUS_LABEL[status]}))} />),
   };
 
   function columnValue(service: Service, id: ServiceColumn): ReactNode {

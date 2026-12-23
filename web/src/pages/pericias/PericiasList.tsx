@@ -1,3 +1,6 @@
+import { FilterSearch } from "@/components/ui/filter-search";
+import { createPortal } from "react-dom";
+import { PdfPreview, type PdfDocument } from "@/components/ui/pdf-preview";
 import { useListFilters } from "@/hooks/useListState";
 import { DateFilter } from "@/components/ui/date-filter";
 import { ColumnFilter } from "@/components/ui/column-filter";
@@ -35,8 +38,21 @@ export default function PericiasList() {
   const [total, setTotal] = useState(0);
   const [deleting, setDeleting] = useState<Pericia | null>(null);
   const [deletingBusy, setDeletingBusy] = useState(false);
+  const [preview, setPreview] = useState<PdfDocument>();
+  const [menuPosition, setMenuPosition] = useState({top:0,left:0,transform:"none"});
   const [openActionsId, setOpenActionsId] = useState<number | null>(null);
 
+  function openMenu(id: number, element: HTMLElement) {
+    const rect = element.getBoundingClientRect();
+    const up = rect.bottom + 140 > window.innerHeight;
+    setMenuPosition({top: up ? rect.top : rect.bottom, left: Math.max(4, rect.right - 160), transform: up ? "translateY(-100%)" : "none"});
+    setOpenActionsId(id);
+  }
+  useEffect(() => {
+    const close = () => setOpenActionsId(null);
+    window.addEventListener("scroll", close, true); window.addEventListener("resize", close);
+    return () => { window.removeEventListener("scroll", close, true); window.removeEventListener("resize", close); };
+  }, []);
   useEffect(() => {
     let cancelled = false;
     async function loadPericias() {
@@ -94,7 +110,10 @@ export default function PericiasList() {
     }}>{fields}</ColumnFilter>;
   }
 
-  const textFilter = (label: string, key: string) => filter(label, [key], <Input aria-label={label} name={key} defaultValue={filters[key]} />);
+  const textFilter = (label: string, key: string) => filter(label, [key], <FilterSearch label={label} name={key} initial={filters[key]} load={async query => {
+    const res = await periciaService.list({ ...filters, [key]: query || undefined, page: 1, per_page: 50 });
+    return res.data.map(p => ({ oficina: p.workshop, perito: p.inspectorName || p.technician, cidade: p.city, pais: p.country, placa: p.licensePlate, marca: p.brand, chassi: p.chassis, observacao: p.notes, modelo: p.model } as Record<string,string|null|undefined>)[key]);
+  }} />);
   const headers: Record<keyof typeof PERICIA_COLUMNS, ReactNode> = {
     date: filter("Data", ["data_inicial", "data_final", "ordem_data"], <DateFilter filters={filters} start="data_inicial" end="data_final" />),
     workshop: textFilter("Oficina", "oficina"),
@@ -127,7 +146,7 @@ export default function PericiasList() {
           <TableHeader>
             <TableRow>
               {columns.map(id => <TableHead key={id} className={id === "value" || id === "disassembly" ? "min-w-24 text-right" : "min-w-24"}>{headers[id]}</TableHead>)}
-              <TableHead className="sticky right-0 z-10 border-l bg-card text-right">Menu</TableHead>
+              <TableHead className="sticky right-0 z-20 w-16 min-w-16 max-w-16 border-l bg-card text-center">Menu</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -151,26 +170,20 @@ export default function PericiasList() {
                   model: p.model || "—",
                   value: formatCurrency(displayValue(p)),
                 }[id]}</span></TableCell>)}
-                <TableCell className="sticky right-0 z-10 border-l bg-card text-right" onClick={(event) => event.stopPropagation()}>
-                  <div className="relative inline-block text-left" onMouseEnter={() => setOpenActionsId(p.id)} onMouseLeave={() => setOpenActionsId(null)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpenActionsId(null); }}>
-                    <Button size="icon" variant="ghost" aria-label="Menu da perícia" aria-expanded={openActionsId === p.id} onClick={() => setOpenActionsId(p.id)}>
+                <TableCell className="sticky right-0 z-20 w-16 min-w-16 max-w-16 border-l bg-card text-center" onClick={(event) => event.stopPropagation()}>
+                  <div className="relative inline-block text-left" onMouseEnter={(e) => openMenu(p.id, e.currentTarget)} onMouseLeave={() => setOpenActionsId(null)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpenActionsId(null); }}>
+                    <Button size="icon" variant="ghost" aria-label="Menu da perícia" aria-expanded={openActionsId === p.id} onClick={(e) => openMenu(p.id, e.currentTarget)}>
                       <MoreHorizontal className="h-4 w-4" />
                     </Button>
-                    {openActionsId === p.id && (
-                      <div className="absolute right-0 top-full z-50 min-w-36 rounded-md border border-border bg-popover p-1 shadow-lg">
+                    {openActionsId === p.id && createPortal(
+                      <div style={menuPosition} className="fixed z-[80] w-40 rounded-md border border-border bg-popover p-1 shadow-lg">
                         <button type="button" className="flex w-full items-center rounded-sm px-2 py-2 text-sm text-popover-foreground hover:bg-accent" onClick={() => { setOpenActionsId(null); navigate(`/pericias/${p.id}/editar`); }}>
                           <Pencil className="mr-2 h-4 w-4" />Editar
                         </button>
                         <button type="button" className="flex w-full items-center rounded-sm px-2 py-2 text-sm hover:bg-accent" onClick={async () => {
                           setOpenActionsId(null);
                           try {
-                            const { blob, filename } = await periciaService.downloadPdf(p.id);
-                            const url = URL.createObjectURL(blob);
-                            const link = document.createElement("a");
-                            link.href = url;
-                            link.download = filename;
-                            link.click();
-                            setTimeout(() => URL.revokeObjectURL(url), 1000);
+                            setPreview(await periciaService.downloadPdf(p.id));
                           } catch (error) {
                             toast.error(getApiErrorMessage(error));
                           }
@@ -178,7 +191,7 @@ export default function PericiasList() {
                         <button type="button" className="flex w-full items-center rounded-sm px-2 py-2 text-sm text-destructive hover:bg-accent" onClick={() => { setOpenActionsId(null); setDeleting(p); }}>
                           <Trash2 className="mr-2 h-4 w-4" />Deletar
                         </button>
-                      </div>
+                      </div>, document.body
                     )}
                   </div>
                 </TableCell>
@@ -197,6 +210,7 @@ export default function PericiasList() {
           </div>
         )}
       </div>
+      <PdfPreview document={preview} onClose={() => setPreview(undefined)} title="Prévia da perícia" />
       <AlertDialog open={Boolean(deleting)} onOpenChange={(open) => { if (!open && !deletingBusy) setDeleting(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader><AlertDialogTitle>Excluir perícia?</AlertDialogTitle><AlertDialogDescription>Esta ação é permanente. Perícias vinculadas a serviços ou em execução não podem ser excluídas.</AlertDialogDescription></AlertDialogHeader>

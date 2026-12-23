@@ -310,10 +310,10 @@ export default function WorkshopInspectionDetailsScreen() {
           onPress={handleSharePdf}
         >
           {loadingGeneratePdf ? (
-            <ActivityIndicator size="small" color={colors.black} />
+            <ActivityIndicator size="small" color={colors.primary} />
           ) : (
             <>
-              <FileText size={18} color={colors.black} />
+              <FileText size={18} color={colors.primary} />
               <Text style={styles.generatePdfButtonText}>{t("workshopInspectionDetailsScreen.generatePdf")}</Text>
             </>
           )}
@@ -371,8 +371,8 @@ const styles = StyleSheet.create({
   photoBoxWithoutDash: { width: "25%", height: "25%", aspectRatio: 1, borderRadius: 18, borderWidth: 2, borderColor: colors.border, backgroundColor: colors.background, alignItems: "center", justifyContent: "center", overflow: "hidden", position: "relative" },
   photo: { width: "100%", height: "100%" },
   buttonDisabled: { opacity: 0.7 },
-  generatePdfButton: { height: 50, borderRadius: 14, backgroundColor: colors.primary, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 12 },
-  generatePdfButtonText: { color: colors.black, fontWeight: "800", fontSize: 15 },
+  generatePdfButton: { height: 50, borderRadius: 14, backgroundColor: colors.black, borderColor: colors.primary, borderWidth: 2, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 12 },
+  generatePdfButtonText: { color: colors.primary, fontWeight: "800", fontSize: 15 },
   carMapCard: { borderRadius: 16, padding: 12, backgroundColor: colors.card_item, borderColor: colors.borderMutedCard, borderWidth: 1 },
   diagramWrap: { height: 400, borderRadius: 12, position: "relative", overflow: "hidden" },
   carFrame: { width: 300, height: "100%", alignSelf: "center", position: "relative" },

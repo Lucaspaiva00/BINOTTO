@@ -1,3 +1,5 @@
+import { InspectionLegend } from "@/components/common/InspectionLegend";
+import InspectionSummary from "@/components/common/InspectionSummary";
 import PdfActionModal from "@/components/common/PdfActionModal";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -336,7 +338,7 @@ export default function WorkshopServiceDetailsScreen() {
               )}
             </View>
 
-            {service.primeiro_veiculo?.finalizado_em && (
+            {(service.primeiro_veiculo || service.placa || service.ultima_pericia) && (
               <View style={styles.vehicleCard}>
                 <View style={styles.vehicleCardBody}>
                   <View style={styles.vehicleInfo}>
@@ -446,12 +448,13 @@ export default function WorkshopServiceDetailsScreen() {
                 </Text>
                 <View style={styles.diagramWrap}>
                   <View style={styles.carFrame}>
-                    <View style={[styles.wheel, styles.wheelFrontLeft]} />
-                    <View style={[styles.wheel, styles.wheelFrontRight]} />
-                    <View style={[styles.wheel, styles.wheelRearLeft]} />
-                    <View style={[styles.wheel, styles.wheelRearRight]} />
+
+
+
+
 
                     <CarDiagram
+                      separated
                       partsState={partsState}
                       selectedPartId={selectedPartId}
                       setSelectedPartId={(id) => {
@@ -463,32 +466,8 @@ export default function WorkshopServiceDetailsScreen() {
                   </View>
                 </View>
 
-                <View style={styles.legendRow}>
-                  <LegendDot
-                    color={REPAIR_COLORS.PDR}
-                    label={t("repairTypes.PDR")}
-                  />
-                  <LegendDot
-                    color={REPAIR_COLORS.PINTURA}
-                    label={t("repairTypes.PINTURA")}
-                  />
-                  <LegendDot
-                    color={REPAIR_COLORS.TROCA}
-                    label={t("repairTypes.TROCA")}
-                  />
-                  <LegendDot
-                    color={REPAIR_COLORS.ALUMINIO_PDR}
-                    label={t("repairTypes.ALUMINIO_PDR")}
-                  />
-                  <LegendDot
-                    color={REPAIR_COLORS.ALUMINIO_PINTURA}
-                    label={t("repairTypes.ALUMINIO_PINTURA")}
-                  />
-                  <LegendDot
-                    color={REPAIR_COLORS.SEM_DANO}
-                    label={t("repairTypes.SEM_DANO")}
-                  />
-                </View>
+                <InspectionLegend />
+                <InspectionSummary parts={partsState} onSelectPart={openPartModal} />
               </View>
             )}
 

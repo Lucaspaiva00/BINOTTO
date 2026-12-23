@@ -1,3 +1,4 @@
+import { Image, ImageSourcePropType } from "react-native";
 import Svg, { G, Path, Rect } from "react-native-svg";
 
 const framingGuides = {
@@ -12,7 +13,17 @@ const framingGuides = {
 
 export type VehiclePhotoGuideType = keyof typeof framingGuides;
 
+const referencePhotos: Partial<Record<VehiclePhotoGuideType, ImageSourcePropType>> = {
+  diagonalFrontDriver: require("@/assets/diagonal_dianteira.jpg"),
+  diagonalRearPassenger: require("@/assets/diagonal_traseira.jpg"),
+  plateOrChassis: require("@/assets/foto_placa.jpg"),
+  workOrder: require("@/assets/ordem_servico.jpg"),
+  chassis: require("@/assets/foto_chassi.jpg"),
+};
+
 export function VehiclePhotoGuide({ type }: { type: VehiclePhotoGuideType }) {
+  const reference = referencePhotos[type];
+  if (reference) return <Image source={reference} resizeMode="contain" style={{ width: "98%", height: "84%" }} accessible={false} />;
   return (
     <Svg width="98%" height="84%" viewBox="0 0 200 145" accessible={false}>
       <G fill="none" strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round">

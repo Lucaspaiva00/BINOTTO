@@ -1,3 +1,5 @@
+import { VehicleRecordSummary } from "@/components/common/VehicleRecordSummary";
+import { getVehicleName } from "@/utils/vehicle";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   View,
@@ -198,39 +200,12 @@ export default function WorkshopInspectionsScreen() {
 
     return (
       <ListCard
-        onPress={() =>
-        {
-
-            if(item.status == "em_execucao"){
-
-               navigation.navigate("ServiceConfirm", {
-     serviceId: item.servico_id,
-    });
-
-            }else{
-           navigation.navigate("InspectionDetails", {
-      serviceId: item.id,
-    });
-  }
-        }
-        }
-        body={
-          <View style={styles.cardCustomBody}>
-            <View style={[styles.cardRow, { alignItems: "center", gap: 8 }]}>
-              <Text style={[styles.plateText, { flexShrink: 1, maxWidth: "33%" }]} numberOfLines={1}>
-                {item.placa || "--"}
-              </Text>
-              <Text style={[styles.carModelText, { flex: 1, minWidth: 0 }]} numberOfLines={1} ellipsizeMode="tail">
-                {item.marca_modelo || "--"}
-              </Text>
-              <View style={[styles.statusBadge, { flexShrink: 0, backgroundColor: `${statusColor}20`, borderColor: `${statusColor}60`, borderWidth: 1 }]}>
-                <Text style={[styles.statusBadgeText, { color: statusColor }]} numberOfLines={1}>
-                  {statusLabel}
-                </Text>
-              </View>
-            </View>
-          </View>
-        }
+        onPress={() => navigation.navigate("InspectionDetails", { inspectionId: item.id })}
+        body={<VehicleRecordSummary
+          client={item.oficina?.nome_fantasia ?? item.tecnico?.nome_completo}
+          model={getVehicleName(item, item)} plate={item.placa} date={item.created_at}
+          amount={item.valor_pericia ?? item.preco_sugerido} currency={item.moeda}
+          status={{ label: statusLabel, color: statusColor }} />}
         leftContent={undefined}
         title={undefined}
       />

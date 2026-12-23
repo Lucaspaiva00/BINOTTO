@@ -1,5 +1,5 @@
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { useEffect, useState, type SetStateAction } from "react";
+import { PdfPreview, type PdfDocument } from "@/components/ui/pdf-preview";
+import { useState, type SetStateAction } from "react";
 import { FileText } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -42,8 +42,7 @@ export function InvoiceFooter({ invoicesOnly, selection, totals, kind, loading, 
   clear: () => void;
 }) {
   const [busy, setBusy] = useState(false);
-  const [preview, setPreview] = useState<string>();
-  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+  const [preview, setPreview] = useState<PdfDocument>();
   const selected: InvoiceTotals = {};
   for (const item of selection.values()) {
     const code = item.currency || "EUR";
@@ -59,7 +58,7 @@ export function InvoiceFooter({ invoicesOnly, selection, totals, kind, loading, 
         tipo: kind, ids: [...selection.keys()],
       }, { responseType: "blob" });
       if ((await data.slice(0, 5).text()) !== "%PDF-") throw new Error();
-      setPreview(URL.createObjectURL(new Blob([data], { type: "application/pdf" })));
+      setPreview({ blob: data, filename: `fatura-${kind}-${new Date().toISOString().slice(0, 10)}.pdf` });
     } catch {
       toast.error("Não foi possível gerar o PDF. Atualize a lista e confira a seleção.");
     } finally { setBusy(false); }
@@ -79,18 +78,7 @@ export function InvoiceFooter({ invoicesOnly, selection, totals, kind, loading, 
       {!invoicesOnly && <Button onClick={generate} disabled={loading || busy || selection.size === 0}>
         <FileText className="size-4" />{busy ? "Gerando PDF…" : "Gerar fatura"}
       </Button>}
-      <Dialog open={!!preview} onOpenChange={open => { if (!open) setPreview(undefined); }}>
-        <DialogContent className="flex h-[90dvh] w-[95vw] max-w-5xl flex-col sm:max-w-5xl">
-          <DialogTitle>Prévia da fatura</DialogTitle>
-          <DialogDescription>Confira os serviços e valores. Esta prévia não registra emissão nem baixa.</DialogDescription>
-          {preview && <>
-            <iframe title="Prévia da fatura" className="min-h-0 w-full flex-1 rounded border" src={preview} />
-            <Button asChild className="self-end">
-              <a href={preview} download={`fatura-${kind}-${new Date().toISOString().slice(0, 10)}.pdf`}>Baixar PDF</a>
-            </Button>
-          </>}
-        </DialogContent>
-      </Dialog>
+      <PdfPreview document={preview} onClose={() => setPreview(undefined)} title="Prévia da fatura" />
     </div>
   </div>;
 }

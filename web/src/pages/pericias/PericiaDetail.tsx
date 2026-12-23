@@ -1,3 +1,4 @@
+import { PdfPreview, type PdfDocument } from "@/components/ui/pdf-preview";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -28,6 +29,7 @@ export default function PericiaDetail() {
   const [pericia, setPericia] = useState<Pericia | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [preview, setPreview] = useState<PdfDocument>();
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [selectedPartId, setSelectedPartId] = useState<string | null>(null);
   const [partDialogOpen, setPartDialogOpen] = useState(false);
@@ -58,13 +60,7 @@ export default function PericiaDetail() {
   async function handleDownloadPdf() {
     setDownloadingPdf(true);
     try {
-      const { blob, filename } = await periciaService.downloadPdf(id);
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = filename;
-      anchor.click();
-      URL.revokeObjectURL(url);
+      setPreview(await periciaService.downloadPdf(id));
     } catch (error) {
       toast.error(getApiErrorMessage(error));
     } finally {
@@ -109,6 +105,7 @@ export default function PericiaDetail() {
       title={pericia.publicNumber || `Perícia #${pericia.id}`}
       subtitle={[pericia.licensePlate, pericia.model].filter(Boolean).join(" · ") || undefined}
     >
+      <PdfPreview document={preview} onClose={() => setPreview(undefined)} title="Prévia da perícia" />
       <div className="flex flex-wrap items-center gap-3 mb-4">
         <Button variant="outline" size="sm" onClick={() => navigate("/pericias")}>
           <ArrowLeft className="w-4 h-4 mr-2" />Voltar
@@ -130,7 +127,7 @@ export default function PericiaDetail() {
             </Button>
           )}
           <Button size="sm" variant="outline" onClick={handleDownloadPdf} disabled={downloadingPdf}>
-            <FileText className="w-4 h-4 mr-2" />{downloadingPdf ? "Gerando PDF..." : "Baixar PDF"}
+            <FileText className="w-4 h-4 mr-2" />{downloadingPdf ? "Gerando PDF..." : "Gerar PDF"}
           </Button>
         </div>
       </div>
