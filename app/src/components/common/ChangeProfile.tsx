@@ -17,7 +17,6 @@ export default function ChangeProfile({ close }: { close?: () => void }) {
   async function choose(target?: Profile) {
     if (busy || !authToken || !authData) return;
     setBusy(true);
-    setProfiles(undefined);
     setError("");
     try {
       const response = await api.get<{ data: Profile[] }>("/perfis", {
@@ -28,8 +27,8 @@ export default function ChangeProfile({ close }: { close?: () => void }) {
       if (!target) return;
       const selected = options.find(p => p.profile === target.profile && p.profileId === target.profileId);
       if (!selected) throw new Error();
-      close?.();
       await authenticatedWithoutSignIn({ access_token: authToken, user: { ...authData, ...selected } });
+      close?.();
     } catch {
       setError("Não foi possível acessar os perfis. Tente novamente.");
     } finally { setBusy(false); }

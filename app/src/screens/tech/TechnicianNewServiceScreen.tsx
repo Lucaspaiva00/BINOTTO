@@ -30,7 +30,7 @@ import AppHeader from "@/components/common/AppHeader";
 import WorkshopService from "@/services/WorkshopService";
 import TechnicianManagementService from "@/services/TechnicianManagementService";
 import { Input } from "@/components/common/Input";
-import { InspectionPrices, appendPrices, pricesFromInspection } from "@/components/common/InspectionPrices";
+import { formatCurrencyInput, parseCurrencyInput } from "@/utils/currency";
 import { Select } from "@/components/common/Select";
 import { CustomSwitch } from "@/components/common/CustomSwitch";
 import CarDiagram from "@/components/common/CarDiagram";
@@ -150,7 +150,7 @@ export default function TechnicianNewServiceScreen() {
   const [serviceModalVisible, setServiceModalVisible] = useState(false);
   const isSubmitting = loadingStartCar || loadingSaveInspection;
 
-  const [prices, setPrices] = useState<Record<string, string>>({});
+  const allowPrice = settings?.precos?.[inspectionData.periciaCompleta ? "oficina_carro" : "tecnico_sugestao_carro"] === true;
   const workshopOptions = workshopOptionsFor(workshops, settings);
 
   const changedParts = useMemo(() => {
@@ -254,7 +254,6 @@ export default function TechnicianNewServiceScreen() {
   };
 
   const resetForm = () => {
-    setPrices({});
     setServiceDecision(null);
     setInspectionDecision(null);
     setSelectedWorkshop(null);
@@ -309,7 +308,6 @@ export default function TechnicianNewServiceScreen() {
   };
 
   const handleUseInspection = (inspection: any) => {
-    setPrices(pricesFromInspection(inspection));
     setSelectedInspectionId(Number(inspection.id));
 
     const hasPrice =
@@ -336,7 +334,6 @@ export default function TechnicianNewServiceScreen() {
   };
 
   const handleRemoveInspection = () => {
-    setPrices({});
     setInspectionDecision(null);
     setSelectedInspectionId(null);
     setInspections([]);
@@ -435,7 +432,19 @@ export default function TechnicianNewServiceScreen() {
     formData.append("marca_modelo", [marca, modelo].filter(Boolean).join(" "));
     formData.append("tipo", periciaCompleta ? "completa" : "simples");
 
-    appendPrices(formData, settings?.precos, prices, periciaCompleta);
+    if (!periciaCompleta && allowPrice && inspectionData.inserirValor) {
+      formData.append(
+        "preco_sugerido",
+        String((Number(inspectionData.precoSugerido) / 100).toFixed(2)),
+      );
+    }
+
+    if (periciaCompleta && allowPrice && inspectionData.inserirValor) {
+      formData.append(
+        "valor_pericia",
+        String((Number(inspectionData.valorPericia) / 100).toFixed(2)),
+      );
+    }
 
     Object.entries(technicianPhotos).forEach(([type, photo]) => {
       if (!photo || photo.type !== "new") return;
@@ -708,7 +717,6 @@ export default function TechnicianNewServiceScreen() {
               options={workshopOptions}
               onChange={(value) => {
                 const workshop = workshops.find((w: any) => w.id === value);
-                setPrices({});
                 setSelectedWorkshop(workshop);
 
                 if (workshop?.id) {
@@ -1097,7 +1105,57 @@ export default function TechnicianNewServiceScreen() {
             </View>
           )}
 
-          <InspectionPrices flags={settings?.precos} values={prices} locale={locale} onChange={setPrices} editable={canEdit} />
+          {allowPrice && <View style={styles.surfaceSection}>
+            <View style={{ ...styles.switchRow, marginBottom: 16 }}>
+              <Text style={styles.switchLabel}>
+                {inspectionData.periciaCompleta
+                  ? t("technicianNewServiceScreen.inspectionValueLabel")
+                  : t("technicianNewServiceScreen.suggestedPriceLabel")}
+              </Text>
+              <CustomSwitch
+                value={inspectionData.inserirValor}
+                onValueChange={(value) => {
+                  if (!canEdit) return;
+
+                  setInspectionData((prev: any) => ({
+                    ...prev,
+                    inserirValor: value,
+                  }));
+                }}
+                activeColor={colors.primary}
+                inactiveColor={colors.border}
+              />
+            </View>
+
+            {inspectionData.inserirValor ? (
+              <Input
+                keyboardType="numeric"
+                value={formatCurrencyInput(
+                  inspectionData.periciaCompleta
+                    ? inspectionData.valorPericia
+                    : inspectionData.precoSugerido,
+                  locale,
+                )}
+                onChangeText={(text) => {
+                  const value = parseCurrencyInput(text);
+                  setInspectionData((prev: any) => ({
+                    ...prev,
+                    ...(prev.periciaCompleta
+                      ? { valorPericia: value }
+                      : { precoSugerido: value }),
+                  }));
+                }}
+                style={{ minHeight: 44, fontSize: 14 }}
+                editable={canEdit}
+              />
+            ) : (
+              <Text style={[styles.description, { fontStyle: "italic" }]}>
+                {inspectionData.periciaCompleta
+                  ? t("technicianNewServiceScreen.hiddenValue")
+                  : t("technicianNewServiceScreen.noSuggestedPrice")}
+              </Text>
+            )}
+          </View>}
 
           <View style={{ gap: 12 }}>
             <TouchableOpacity

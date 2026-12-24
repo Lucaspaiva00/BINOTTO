@@ -349,9 +349,25 @@ export default function TechnicianInspectionsScreen() {
                   }}
                   body={
                     <View style={styles.cardCustomBody}>
-                      <VehicleRecordSummary compact client={item.oficina?.nome_fantasia}
+                      <VehicleRecordSummary client={item.oficina?.nome_fantasia}
                         model={getVehicleName(item, item)} plate={item.placa} date={item.created_at}
-                                                status={{ label: statusLabel, color: statusColor }} />
+                        amount={item.valor_pericia ?? item.preco_sugerido} currency={item.moeda}
+                        status={{ label: statusLabel, color: statusColor }} />
+
+                     {item.servico_id && item.status === "em_execucao" ? (
+                        <View style={styles.cardRow}>
+                          <Text
+                            style={{
+                              ...styles.dateText,
+                              color: colors.warning,
+                              fontWeight:"400",
+                              fontStyle: "italic",
+                            }}
+                          >
+                           {t("technicianInspectionsScreen.alreadyLinkedToExecution")}
+                          </Text>
+                        </View>
+                      ) : undefined}
 
                       {/* INICIA CARRO */}
                       {/* {item.status === "aberta" && (

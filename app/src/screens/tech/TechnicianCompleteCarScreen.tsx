@@ -376,7 +376,7 @@ export default function TechnicianCompleteCarScreen() {
 
           { service.pericia?.id && (
             <TouchableOpacity
-              style={[styles.alterationButton, { backgroundColor: colors.black }]}
+              style={styles.alterationButton}
               disabled={loadingGeneratePdf}
               onPress={() => {
                 const inspectionId = service.pericia?.id;

@@ -147,14 +147,13 @@ const WorkshopManagementService = {
   },
 
   // PENDENTES
-  async getPendingServices(page = 1, group?: "confirmar" | "solicitado") {
+  async getPendingServices(page = 1) {
     try {
       const token = await SecureStorageService.getToken();
 
       const response = await api.get(
         `/oficina/servicos/pendentes?page=${page}`,
         {
-          params: group ? { grupo: group } : {},
           headers: {
             Authorization: `Bearer ${token}`,
           },

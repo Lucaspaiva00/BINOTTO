@@ -39,7 +39,7 @@ import InspectionModal from "@/components/common/InspectionModal";
 import { InspectionData } from "@/types/inspection";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Input } from "@/components/common/Input";
-import { InspectionPrices, appendPrices } from "@/components/common/InspectionPrices";
+import { formatCurrencyInput, parseCurrencyInput } from "@/utils/currency";
 import ImageViewerModal from "@/components/common/ImageViewerModal";
 import InfiniteImageCarousel from "@/components/common/InfiniteImageCarousel";
 import { InspectionLegend } from "@/components/common/InspectionLegend";
@@ -135,7 +135,7 @@ export default function TechnicianNewInspectionScreen() {
     chassis: t("technicianNewServiceScreen.photosInpectionLabels.chassis"),
   };
 
-  const [prices, setPrices] = useState<Record<string, string>>({});
+  const allowPrice = settings?.precos?.[inspectionData.periciaCompleta ? "oficina_carro" : "tecnico_sugestao_carro"] === true;
   const workshopOptions = workshopOptionsFor(workshops, settings);
 
 
@@ -260,7 +260,19 @@ export default function TechnicianNewInspectionScreen() {
     formData.append("marca_modelo", [marca, modelo].filter(Boolean).join(" "));
     formData.append("tipo", periciaCompleta ? "completa" : "simples");
 
-    appendPrices(formData, settings?.precos, prices, periciaCompleta);
+    if (!periciaCompleta && allowPrice && inspectionData.inserirValor) {
+      formData.append(
+        "preco_sugerido",
+        String((Number(inspectionData.precoSugerido) / 100).toFixed(2)),
+      );
+    }
+
+    if (periciaCompleta && allowPrice && inspectionData.inserirValor) {
+      formData.append(
+        "valor_pericia",
+        String((Number(inspectionData.valorPericia) / 100).toFixed(2)),
+      );
+    }
 
     Object.entries(photos).forEach(([type, photo]) => {
       if (!photo || photo.type !== "new") return;
@@ -313,7 +325,6 @@ export default function TechnicianNewInspectionScreen() {
   };
 
   const resetForm = () => {
-    setPrices({});
     setInspectionData({
       placa: "",
       chassi: "",
@@ -529,7 +540,6 @@ export default function TechnicianNewInspectionScreen() {
               value={selectedWorkshopId ?? null}
               options={workshopOptions}
               onChange={(value) => {
-                setPrices({});
                 setSelectedWorkshopId(value);
               }}
               style={styles.input}
@@ -714,7 +724,24 @@ export default function TechnicianNewInspectionScreen() {
           {/* RESUMO DAS ALTERAÇÕES */}
           <InspectionSummary visible={settings?.resumo ?? {}} parts={partsState} onSelectPart={openPartModal} />
 
-          <InspectionPrices flags={settings?.precos} values={prices} locale={locale} onChange={setPrices} />
+          {allowPrice && <View style={styles.surfaceSection}>
+            <Text style={[styles.switchLabel, { marginBottom: 12 }]}>{t("accountEntry.manualPrice")}</Text>
+            <Input
+              keyboardType="decimal-pad"
+              value={formatCurrencyInput(
+                inspectionData.periciaCompleta ? inspectionData.valorPericia : inspectionData.precoSugerido,
+                locale,
+              )}
+              onChangeText={(text) => {
+                const value = parseCurrencyInput(text);
+                setInspectionData((prev: any) => ({
+                  ...prev,
+                  ...(prev.periciaCompleta ? { valorPericia: value } : { precoSugerido: value }),
+                }));
+              }}
+              style={{ minHeight: 44, fontSize: 14 }}
+            />
+          </View>}
 
           <View style={styles.submitActions}>
             <TouchableOpacity
@@ -727,8 +754,8 @@ export default function TechnicianNewInspectionScreen() {
             <TouchableOpacity style={styles.saveInspectionButton} onPress={handleStartCar} disabled={isSubmitting}>
               <Text style={styles.saveInspectionButtonText}>{t("inspectionActions.start")}</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={[styles.saveInspectionButton, { backgroundColor: colors.black, borderColor: colors.primary, borderWidth: 2 }]} onPress={() => void handleCreateInspection(true)} disabled={isSubmitting}>
-              <Text style={[styles.saveInspectionButtonText, { color: colors.primary }]}>{t("inspectionActions.pdf")}</Text>
+            <TouchableOpacity style={styles.saveInspectionButton} onPress={() => void handleCreateInspection(true)} disabled={isSubmitting}>
+              <Text style={styles.saveInspectionButtonText}>{t("inspectionActions.pdf")}</Text>
             </TouchableOpacity>
             {isSubmitting && <ActivityIndicator color={colors.primary} />}
           </View>

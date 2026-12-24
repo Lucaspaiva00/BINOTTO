@@ -26,7 +26,7 @@
         "NSUserNotificationsUsageDescription": "Permita notificações para receber atualizações importantes sobre o status das suas solicitações de serviços."
       },
       "appleTeamId": "H8Y8NDU7D5",
-      "buildNumber": "36"
+      "buildNumber": "37"
     },
     "android": {
       "package": "com.binotto.mobile",
@@ -38,7 +38,7 @@
         "android.permission.RECORD_AUDIO"
       ],
       "googleServicesFile": "./google-services.json",
-      "versionCode": 32
+      "versionCode": 33
     },
     "extra": {
       "eas": {
