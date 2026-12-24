@@ -1,5 +1,6 @@
 import { PdfPreview, type PdfDocument } from "@/components/ui/pdf-preview";
 import { useState, type SetStateAction } from "react";
+import { getApiErrorMessage } from "@/utils/getApiErrorMessage";
 import { FileText } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -10,7 +11,7 @@ type Row = Payable | Receivable;
 type Selection = Map<number, Row>;
 
 export function eligible(row: Row) {
-  return row.serviceId != null && row.status !== "cancelado";
+  return row.serviceId != null && row.status !== "cancelado" && !row.invoiceNumber && !row.invoiceAttachment && !row.invoice;
 }
 
 export function useSelection(items: Row[]) {
@@ -33,16 +34,27 @@ export function amount(code: string, cents: number) {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: /^[A-Z]{3}$/.test(code) ? code : "EUR" }).format(cents / 100);
 }
 
-export function InvoiceFooter({ invoicesOnly, selection, totals, kind, loading, clear }: {
+type InvoiceResponse = { numero_fatura: string; pdf: string; filename: string; token?: string };
+function pdfDocument(data: InvoiceResponse): PdfDocument {
+  const bytes = Uint8Array.from(atob(data.pdf), char => char.charCodeAt(0));
+  if (String.fromCharCode(...bytes.slice(0, 5)) !== "%PDF-") throw new Error("PDF inválido.");
+  return { blob: new Blob([bytes], { type: "application/pdf" }), filename: data.filename };
+}
+export function InvoiceFooter({ invoicesOnly, selection, totals, kind, loading, clear, onConfirmed }: {
   invoicesOnly: boolean;
   selection: Selection;
   totals: InvoiceTotals;
   kind: "entrada" | "saida";
   loading: boolean;
   clear: () => void;
+  onConfirmed: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<PdfDocument>();
+  const [draft, setDraft] = useState<{ token: string; number: string; ids: number[] }>();
+  const [number, setNumber] = useState("");
+  const [confirmed, setConfirmed] = useState("");
+  const [confirming, setConfirming] = useState(false);
   const selected: InvoiceTotals = {};
   for (const item of selection.values()) {
     const code = item.currency || "EUR";
@@ -50,18 +62,50 @@ export function InvoiceFooter({ invoicesOnly, selection, totals, kind, loading, 
     selected[code].value += Math.round(("amountDue" in item ? item.amountDue : item.serviceAmount) * 100);
     selected[code].vat += Math.round((item.vat ?? 0) * 100);
   }
-  async function generate() {
-    if (busy || !selection.size || loading) return;
+  async function prepare(ids: number[], invoiceNumber?: string) {
     setBusy(true);
     try {
-      const { data } = await api.post<Blob>("/faturas/consolidada", {
-        tipo: kind, ids: [...selection.keys()],
-      }, { responseType: "blob" });
-      if ((await data.slice(0, 5).text()) !== "%PDF-") throw new Error();
-      setPreview({ blob: data, filename: `fatura-${kind}-${new Date().toISOString().slice(0, 10)}.pdf` });
-    } catch {
-      toast.error("Não foi possível gerar o PDF. Atualize a lista e confira a seleção.");
+      const { data } = await api.post<InvoiceResponse>("/faturas/consolidada/preparar", {
+        tipo: kind, ids, numero_fatura: invoiceNumber || undefined,
+      });
+      if (!data.token) throw new Error("Prévia inválida.");
+      setPreview(pdfDocument(data));
+      setDraft({ token: data.token, number: data.numero_fatura, ids });
+      setNumber(data.numero_fatura);
+      setConfirmed("");
+    } catch (error) {
+      toast.error(getApiErrorMessage(error));
     } finally { setBusy(false); }
+  }
+  function generate() {
+    if (busy || !selection.size || loading) return;
+    if ([...selection.values()].some(row => !eligible(row))) {
+      toast.error("Atualize a lista e selecione apenas serviços sem fatura.");
+      return;
+    }
+    void prepare([...selection.keys()]);
+  }
+  function closePreview() {
+    if (busy || confirming) return;
+    setPreview(undefined);
+    setDraft(undefined);
+    setNumber("");
+    setConfirmed("");
+  }
+  async function confirm() {
+    if (!draft || !number.trim() || number.trim() !== draft.number || confirmed || busy || confirming) return;
+    setConfirming(true);
+    try {
+      const { data } = await api.post<InvoiceResponse>("/faturas/consolidada/confirmar", { token: draft.token });
+      setPreview(pdfDocument(data));
+      setConfirmed(data.numero_fatura);
+      setDraft(undefined);
+      clear();
+      onConfirmed();
+      toast.success(`Fatura ${data.numero_fatura} confirmada.`);
+    } catch (error) {
+      toast.error(getApiErrorMessage(error));
+    } finally { setConfirming(false); }
   }
   return <div className="flex flex-wrap items-center justify-between gap-4 border-t-2 bg-muted/40 p-4">
     {(invoicesOnly || selection.size > 0) && <div aria-live="polite">
@@ -78,7 +122,22 @@ export function InvoiceFooter({ invoicesOnly, selection, totals, kind, loading, 
       {!invoicesOnly && <Button onClick={generate} disabled={loading || busy || selection.size === 0}>
         <FileText className="size-4" />{busy ? "Gerando PDF…" : "Gerar fatura"}
       </Button>}
-      <PdfPreview document={preview} onClose={() => setPreview(undefined)} title="Prévia da fatura" />
+      <PdfPreview document={preview} onClose={closePreview}
+        title={confirmed ? `Fatura ${confirmed}` : "Prévia da fatura"}
+        busy={busy || confirming}
+        shareDisabled={!confirmed && (!draft?.number || draft.number !== number.trim())}
+        controls={confirmed ? <span className="text-sm font-semibold text-green-700">Fatura confirmada: {confirmed}</span> : draft && <>
+          <label htmlFor="invoice-confirm-number" className="text-sm font-medium">Nº da fatura</label>
+          <input id="invoice-confirm-number" type="text" value={number} maxLength={100}
+            onChange={event => setNumber(event.target.value)} placeholder="Ex.: 73/2026"
+            disabled={busy || confirming} className="h-9 w-36 rounded-md border bg-background px-3 text-sm" />
+          {(!draft.number || number.trim() !== draft.number) && <Button variant="outline"
+            disabled={!number.trim() || busy || confirming} onClick={() => void prepare(draft.ids, number.trim())}>Atualizar prévia</Button>}
+        </>}
+        confirmAction={!confirmed && <Button
+          disabled={!draft || !draft.number || number.trim() !== draft.number || busy || confirming}
+          onClick={() => void confirm()}>{confirming ? "Confirmando…" : "Confirmar"}</Button>}
+      />
     </div>
   </div>;
 }

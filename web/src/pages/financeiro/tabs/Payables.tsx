@@ -362,7 +362,7 @@ export function Payables({ invoicesOnly = false }: { invoicesOnly?: boolean } = 
           </div>
         )}
         <InvoiceFooter invoicesOnly={invoicesOnly} kind="entrada" totals={totals} selection={selection} loading={loading}
-          clear={() => setSelectedIds([])} />
+          clear={() => setSelectedIds([])} onConfirmed={() => setReloadToken(value => value + 1)} />
       </div>
 
       <FinanceRecordDetails kind="pagar" record={viewing} workshops={workshops} technicians={technicians}

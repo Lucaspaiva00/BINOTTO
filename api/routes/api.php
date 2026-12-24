@@ -92,6 +92,8 @@ Route::prefix('admin')->middleware(['locale'])->group(function () {
         });
 
         Route::post('/faturas/consolidada', [\App\Http\Controllers\Api\Admin\FinanceiroFaturaController::class, 'consolidada']);
+        Route::post('/faturas/consolidada/preparar', [\App\Http\Controllers\Api\Admin\FinanceiroFaturaController::class, 'preparar']);
+        Route::post('/faturas/consolidada/confirmar', [\App\Http\Controllers\Api\Admin\FinanceiroFaturaController::class, 'confirmar']);
         Route::post('/{tipo}/{id}/fatura', [\App\Http\Controllers\Api\Admin\FinanceiroFaturaController::class, 'store'])->where('tipo', 'contas-receber|contas-pagar');
         Route::get('/{tipo}/{id}/fatura', [\App\Http\Controllers\Api\Admin\FinanceiroFaturaController::class, 'show'])->where('tipo', 'contas-receber|contas-pagar');
         Route::get('/dashboard/faturamento', function () {

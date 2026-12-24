@@ -1,9 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Button } from "./button";
 import { toast } from "sonner";
 export type PdfDocument = { blob: Blob; filename: string };
-export function PdfPreview({ document: pdf, onClose, title = "Prévia do PDF" }: { document: PdfDocument | undefined; onClose: () => void; title?: string }) {
+export function PdfPreview({ document: pdf, onClose, title = "Prévia do PDF", controls, confirmAction, busy = false, shareDisabled = false }: {
+  document: PdfDocument | undefined; onClose: () => void; title?: string;
+  controls?: ReactNode; confirmAction?: ReactNode; busy?: boolean; shareDisabled?: boolean;
+}) {
   const [url, setUrl] = useState("");
   useEffect(() => {
     if (!pdf) { setUrl(""); return; }
@@ -12,7 +15,7 @@ export function PdfPreview({ document: pdf, onClose, title = "Prévia do PDF" }:
     return () => URL.revokeObjectURL(address);
   }, [pdf]);
   async function share() {
-    if (!pdf) return;
+    if (!pdf || busy || shareDisabled) return;
     const file = new File([pdf.blob], pdf.filename, {type:"application/pdf"});
     if (navigator.canShare?.({files:[file]}) && navigator.share) {
       try { await navigator.share({files:[file]}); }
@@ -23,12 +26,17 @@ export function PdfPreview({ document: pdf, onClose, title = "Prévia do PDF" }:
       toast.info("PDF salvo para encaminhamento pelo aplicativo de sua preferência.");
     }
   }
-  return <Dialog.Root open={Boolean(pdf)} onOpenChange={open => {if (!open) onClose();}}>
+  return <Dialog.Root open={Boolean(pdf)} onOpenChange={open => {if (!open && !busy) onClose();}}>
     <Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-[100] bg-black"/>
       <Dialog.Content aria-describedby={undefined} className="fixed inset-0 z-[101] flex h-dvh w-screen flex-col bg-card p-2 sm:p-4">
         <Dialog.Title className="px-2 pb-2 text-lg font-semibold">{title}</Dialog.Title>
         {url && <iframe key={url} title={title} src={url + "#view=FitH&toolbar=0"} className="min-h-0 w-full flex-1 bg-white" />}
-        <div className="flex shrink-0 justify-end gap-3 p-2"><Button variant="outline" onClick={onClose}>Fechar</Button><Button disabled={!url} onClick={share}>Encaminhar PDF</Button></div>
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-3 p-2">
+          {controls && <div className="mr-auto flex flex-wrap items-center gap-3">{controls}</div>}
+          <Button variant="outline" disabled={busy} onClick={onClose}>Fechar</Button>
+          <Button disabled={!url || busy || shareDisabled} onClick={share}>Encaminhar PDF</Button>
+          {confirmAction}
+        </div>
       </Dialog.Content>
     </Dialog.Portal>
   </Dialog.Root>;
