@@ -11,6 +11,7 @@ import {
   NativeScrollEvent,
 } from "react-native";
 import { VehiclePhotoGuide, type VehiclePhotoGuideType } from "./VehiclePhotoGuide";
+import { VehiclePhotoGuide as InspectionPhotoGuide33 } from "./InspectionPhotoGuide33";
 import { GLOBAL } from "@/constants/global";
 import { colors } from "@/theme/colors";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
@@ -32,6 +33,7 @@ export interface CarouselImage {
   localUri?: string;
   placeholderSource?: any;
   framingGuide?: VehiclePhotoGuideType;
+  useOriginalInspectionGuide?: boolean;
   label?: string;
   isPlaceholder?: boolean;
   onEdit?: () => void;
@@ -159,7 +161,11 @@ const CarouselCardItem = memo(
           {item.isPlaceholder || !source ? (
             <View style={styles.placeholderContainer}>
               {item.framingGuide ? (
-                <VehiclePhotoGuide type={item.framingGuide} />
+                item.useOriginalInspectionGuide ? (
+                  <InspectionPhotoGuide33 type={item.framingGuide} />
+                ) : (
+                  <VehiclePhotoGuide type={item.framingGuide} />
+                )
               ) : item.placeholderSource ? (
                 <Image
                   source={item.placeholderSource}

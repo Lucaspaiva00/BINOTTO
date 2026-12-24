@@ -1,3 +1,4 @@
+import { InspectionActions } from "@/components/common/InspectionActions";
 import { useAppSettings, workshopOptionsFor } from "@/hooks/useAppSettings";
 import { useCallback, useRef, useState } from "react";
 import {
@@ -115,7 +116,6 @@ export default function TechnicianNewInspectionScreen() {
   const [viewerVisible, setViewerVisible] = useState(false);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const submittingRef = useRef(false);
-  const isSubmitting = loadingStartCar || loadingCreateInspection;
 
   // constants
   const PHOTO_LABEL: TechnicianPhotoLabels = {
@@ -523,6 +523,7 @@ export default function TechnicianNewInspectionScreen() {
                     label,
                     isPlaceholder: true,
                     framingGuide: type,
+                    useOriginalInspectionGuide: true,
                     onEdit: () => handleTakePhoto(type),
                   };
                 }
@@ -672,6 +673,7 @@ export default function TechnicianNewInspectionScreen() {
                       label,
                       isPlaceholder: true,
                       framingGuide: type,
+                      useOriginalInspectionGuide: true,
                       onEdit: () => handleTakePhoto(type, true),
                     };
                   }
@@ -743,22 +745,13 @@ export default function TechnicianNewInspectionScreen() {
             />
           </View>}
 
-          <View style={styles.submitActions}>
-            <TouchableOpacity
-              style={styles.saveInspectionButton}
-              onPress={() => void handleCreateInspection()}
-              disabled={isSubmitting}
-            >
-              <Text style={styles.saveInspectionButtonText}>{t("inspectionActions.save")}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.saveInspectionButton} onPress={handleStartCar} disabled={isSubmitting}>
-              <Text style={styles.saveInspectionButtonText}>{t("inspectionActions.start")}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.saveInspectionButton} onPress={() => void handleCreateInspection(true)} disabled={isSubmitting}>
-              <Text style={styles.saveInspectionButtonText}>{t("inspectionActions.pdf")}</Text>
-            </TouchableOpacity>
-            {isSubmitting && <ActivityIndicator color={colors.primary} />}
-          </View>
+          <InspectionActions
+            onStart={handleStartCar}
+            onSave={() => void handleCreateInspection()}
+            onPdf={() => void handleCreateInspection(true)}
+            starting={loadingStartCar}
+            saving={loadingCreateInspection}
+          />
         </ScrollView>
 
         {modalPartVisible && editingPartId && (
@@ -962,10 +955,6 @@ const styles = StyleSheet.create({
     gap: 10,
   },
 
-  submitActions: {
-    gap: 12,
-  },
-
   saveProgressButton: {
     flex: 1,
     height: 54,
@@ -979,21 +968,6 @@ const styles = StyleSheet.create({
 
   saveProgressButtonText: {
     color: colors.text,
-    fontWeight: "800",
-    fontSize: 15,
-  },
-
-  saveInspectionButton: {
-    flex: 1,
-    minHeight: 54,
-    borderRadius: 14,
-    backgroundColor: colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  saveInspectionButtonText: {
-    color: colors.black,
     fontWeight: "800",
     fontSize: 15,
   },
