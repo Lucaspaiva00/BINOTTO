@@ -120,7 +120,7 @@ class OficinaServicoController extends Controller
             'tecnico', 'primeiroVeiculo',
             'ultimaPericia' => fn ($inspection) => $inspection
                 ->where('pericias.oficina_id', $oficina->id)
-                ->select(['pericias.id', 'pericias.servico_id', 'pericias.placa', 'pericias.marca_modelo', 'pericias.created_at', 'pericias.concluida_em']),
+                ->select(['pericias.id', 'pericias.servico_id', 'pericias.placa', 'pericias.marca_modelo', 'pericias.marca', 'pericias.modelo', 'pericias.created_at', 'pericias.concluida_em']),
         ])
             ->where('oficina_id', $oficina->id);
     }
@@ -311,6 +311,13 @@ class OficinaServicoController extends Controller
 
     public function update(Request $request, int $id)
     {
+        // Vehicle identity is optional for workshop requests, especially daily bookings.
+        $identity = $request->validate([
+            'placa' => ['nullable', 'string', 'max:20'],
+            'chassi' => ['nullable', 'string', 'max:30'],
+            'marca' => ['nullable', 'string', 'max:100'],
+            'modelo' => ['nullable', 'string', 'max:120'],
+        ]);
         $uploadedPaths = [];
         $uploadedFotosPericiaCompleta = [];
         $uploadedFotosReparos = [];
@@ -356,6 +363,11 @@ class OficinaServicoController extends Controller
             $pericia->tecnico_id = $servico->tecnico_id;
             $pericia->oficina_id = $servico->oficina_id;
             $pericia->servico_id = $servico->id;
+            $pericia->placa = $identity['placa'] ?? null;
+            $pericia->chassi = $identity['chassi'] ?? null;
+            $pericia->marca = $identity['marca'] ?? null;
+            $pericia->modelo = $identity['modelo'] ?? null;
+            $pericia->marca_modelo = trim(($identity['marca'] ?? '') . ' ' . ($identity['modelo'] ?? '')) ?: null;
             $pericia->status = PericiaStatusEnum::ABERTA;
             $pericia->moeda = $servico->moeda;
             $pericia->tipo = $request->pericia_completa ? 'completa' : 'simples';
@@ -516,6 +528,8 @@ class OficinaServicoController extends Controller
             return array_merge($atual, [
                 'peca' => $peca,
                 'tipoReparo' => $reparo['tipoReparo'] ?? $atual['tipoReparo'] ?? 'SEM_DANO',
+                'especificacoes' => \App\Support\PericiaEspecificacoes::normalizar($reparo['especificacoes'] ?? $atual['especificacoes'] ?? null),
+                'avaliada' => isset($reparo['avaliada']) ? filter_var($reparo['avaliada'], FILTER_VALIDATE_BOOLEAN) : ($atual['avaliada'] ?? true),
                 'quantidadeAmassados' => $reparo['quantidadeAmassados'] ?? $atual['quantidadeAmassados'] ?? 0,
                 'quantidadeImpactosMaior25' => $reparo['quantidadeImpactosMaior25'] ?? $atual['quantidadeImpactosMaior25'] ?? 0,
                 'quantidadeImpactosMenor25' => $reparo['quantidadeImpactosMenor25'] ?? $atual['quantidadeImpactosMenor25'] ?? 0,
@@ -730,3 +744,4 @@ class OficinaServicoController extends Controller
     }
 
 }
+

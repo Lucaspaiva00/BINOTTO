@@ -303,6 +303,9 @@
     "createAccountError": "Impossible de créer le compte."
   },
   "workshopDashboardScreen": {
+    "requested": "Demandé",
+    "completed": "Terminés",
+    "noConfirmation": "Aucun service à confirmer",
     "searchDatePlaceholder": "Sélectionnez la date",
     "searchWorkshopOrPlate": "Rechercher une officine ou une plaque",
     "subtitle": "Tableau de bord",
@@ -553,6 +556,7 @@
     "subtitle": "Cette fonctionnalité est encore en cours de développement."
   },
   "workshopServiceUpdateScreen": {
+    "invalidQuantity": "Saisissez une quantité valide.",
     "title": "Demander un Technicien",
     "inspectionLabel": "Expertise",
     "basicLabel": "Basique",
@@ -615,6 +619,9 @@
     }
   },
   "workshopConfirmServiceScreen": {
+    "summary": "Résumé des réparations",
+    "previousPage": "Page précédente",
+    "nextPage": "Page suivante",
     "photos": "Photos",
     "photosPericia": "Photos de l'Expertise",
     "initialInspectionPhotos": "Photos de l'inspection initiale",

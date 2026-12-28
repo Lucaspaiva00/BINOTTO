@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -8,12 +8,10 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  ImageBackground,
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import {
-  useFocusEffect,
   useNavigation,
   useRoute,
 } from "@react-navigation/native";
@@ -36,8 +34,8 @@ import PermissionController from "@/controllers/permission.controller";
 import { toggleAllPartRepairs, createInitialPartsState, normalizeReparos, CAR_PARTS } from "@/utils/carParts";
 import { optimizeImage } from "@/utils/images";
 import CarDiagram from "@/components/common/CarDiagram";
-import LegendDot from "@/components/common/LegendDot";
-import { REPAIR_COLORS } from "@/theme/repairColors";
+import { InspectionLegend } from "@/components/common/InspectionLegend";
+import InspectionSummary from "@/components/common/InspectionSummary";
 import InspectionModal from "@/components/common/InspectionModal";
 import { RepairType } from "@/types/carParts";
 
@@ -67,16 +65,6 @@ const PHOTO_TYPES_INSPECTION = ["document", "km", "chassis"] as const;
 
 type InspectionPhotoType = (typeof PHOTO_TYPES_INSPECTION)[number];
 
-const defaultImages: Record<any, any> = {
-  diagonalFrontDriver: require("@/assets/diagonal_dianteira.jpg"),
-  diagonalRearPassenger: require("@/assets/diagonal_traseira.jpg"),
-  plateOrChassis: require("@/assets/foto_placa.jpg"),
-  workOrder: require("@/assets/ordem_servico.jpg"),
-  document: require("@/assets/foto_chassi.jpg"),
-  km: require("@/assets/foto_chassi.jpg"),
-  chassis: require("@/assets/foto_chassi.jpg"),
-};
-
 export default function WorkshopServiceUpdateScreen() {
   const navigation = useNavigation<any>();
   const { locale } = useLanguage();
@@ -102,13 +90,16 @@ export default function WorkshopServiceUpdateScreen() {
     }
   );
   const [showUnitSelect, setShowUnitSelect] = useState(false);
-  const [loading, setLoading] = useState<boolean>(false);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [loaded, setLoaded] = useState(false);
+  const submitting = useRef(false);
   const [error, setError] = useState<string | null>("");
   const [viewerVisible, setViewerVisible] = useState(false);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
 
   const [inspectionData, setInspectionData] = useState({
     periciaCompleta: false,
+    placa: "", chassi: "", marca: "", modelo: "",
   });
 
   const [partsState, setPartsState] = useState(() => createInitialPartsState());
@@ -237,9 +228,9 @@ export default function WorkshopServiceUpdateScreen() {
       workOrder: null,
     });
     setShowUnitSelect(false);
-    setLoading(false);
+    setLoaded(false);
     setError(null);
-    setInspectionData({ periciaCompleta: false });
+    setInspectionData({ periciaCompleta: false, placa: "", chassi: "", marca: "", modelo: "" });
     setPartsState(createInitialPartsState());
     setPhotosPericiaCompleta({
       document: null,
@@ -253,6 +244,10 @@ export default function WorkshopServiceUpdateScreen() {
       setLoading(true);
       const res = await WorkshopManagementService.getServiceById(serviceId);
       const service = res.data;
+      if (service?.status !== "em_breve") {
+        setError(t("workshopServiceUpdateScreen.loadServiceError"));
+        return;
+      }
       setHasDetailedPrices(Boolean(service.precos_detalhados));
 
       if (service.data_inicio || service.data_fim) {
@@ -306,31 +301,12 @@ export default function WorkshopServiceUpdateScreen() {
 
       setInspectionData({
         periciaCompleta: !!service.pericia_completa,
+        placa: service.placa || "", chassi: service.chassi || "",
+        marca: service.ultima_pericia?.marca || "", modelo: service.ultima_pericia?.modelo || service.marca_modelo || "",
       });
 
       if (service.reparos_necessarios && Array.isArray(service.reparos_necessarios)) {
-        const newPartsState = createInitialPartsState();
-
-        const normalized = normalizeReparos(service.reparos_necessarios);
-
-        const reparosArray = Array.isArray(normalized) ? normalized : service.reparos_necessarios;
-
-        reparosArray.forEach((reparo: any) => {
-          const peca = reparo.peca;
-          if (newPartsState[peca]) {
-            newPartsState[peca] = {
-              ...newPartsState[peca],
-              tipoReparo: reparo.tipoReparo || 'SEM_DANO',
-              quantidadeAmassados: reparo.quantidadeAmassados || 0,
-              quantidadeImpactosMaior25: reparo.quantidadeImpactosMaior25 || 0,
-              quantidadeImpactosMenor25: reparo.quantidadeImpactosMenor25 || 0,
-              tamanhoAmassado: reparo.tamanhoAmassado || null,
-              coeficiente: reparo.coeficiente || 0,
-              observacoes: reparo.observacoes || '',
-              fotos: [], 
-            };
-          }
-        });
+        const newPartsState = normalizeReparos(service.reparos_necessarios);
 
         if (service.fotos_reparos && typeof service.fotos_reparos === 'object') {
           Object.entries(service.fotos_reparos).forEach(([peca, caminhos]) => {
@@ -347,6 +323,7 @@ export default function WorkshopServiceUpdateScreen() {
       } else {
         setPartsState(createInitialPartsState());
       }
+      setLoaded(true);
 
     } catch (err) {
       setError(t("workshopServiceUpdateScreen.loadServiceError"));
@@ -356,6 +333,8 @@ export default function WorkshopServiceUpdateScreen() {
   };
 
   const handleSubmit = async () => {
+    if (!loaded || loading || submitting.current) return;
+    submitting.current = true;
     try {
       setError(null);
 
@@ -364,6 +343,10 @@ export default function WorkshopServiceUpdateScreen() {
         return;
       }
 
+      if (!Number.isSafeInteger(Number(quantity)) || Number(quantity) < 1) {
+        setError(t("workshopServiceUpdateScreen.invalidQuantity"));
+        return;
+      }
       setLoading(true);
 
       const formData = new FormData();
@@ -375,7 +358,11 @@ export default function WorkshopServiceUpdateScreen() {
         quantidade: quantity,
         moeda: CURRENCY,
         pericia_completa: inspectionData.periciaCompleta ? "1" : "0",
-        observacoes: observations,
+        observacoes: observations.trim(),
+        placa: unitType === "carros" ? inspectionData.placa.trim() : "",
+        chassi: unitType === "carros" ? inspectionData.chassi.trim() : "",
+        marca: unitType === "carros" ? inspectionData.marca.trim() : "",
+        modelo: unitType === "carros" ? inspectionData.modelo.trim() : "",
       };
       if (!hasDetailedPrices) {
         formData.append(
@@ -412,6 +399,8 @@ export default function WorkshopServiceUpdateScreen() {
         ([partId, part]) => ({
           peca: partId,
           tipoReparo: part.tipoReparo,
+          especificacoes: part.especificacoes,
+          avaliada: part.avaliada,
           quantidadeAmassados: part.quantidadeAmassados,
           quantidadeImpactosMaior25: part.quantidadeImpactosMaior25,
           quantidadeImpactosMenor25: part.quantidadeImpactosMenor25,
@@ -434,7 +423,8 @@ export default function WorkshopServiceUpdateScreen() {
         });
       });
 
-      await WorkshopManagementService.updateWorkshopService(serviceId, formData);
+      const response = await WorkshopManagementService.updateWorkshopService(serviceId, formData);
+      if (!response?.success) throw new Error("Request not saved");
       navigation.goBack();
     } catch (error: any) {
       const message =
@@ -443,27 +433,16 @@ export default function WorkshopServiceUpdateScreen() {
         t("workshopServiceUpdateScreen.submitError");
       setError(message);
     } finally {
+      submitting.current = false;
       setLoading(false);
     }
   };
 
-  useFocusEffect(
-    useCallback(() => {
-      const init = async () => {
-        resetForm();
-        await loadService();
-      };
-      init();
-    }, [serviceId, locale])
-  );
-
+  // Do not discard unsaved vehicle/repair/photos on return from a permission screen.
   useEffect(() => {
-    if (unitType === "carros") {
-      setQuantity("1");
-    } else {
-      setQuantity("");
-    }
-  }, [unitType]);
+    resetForm();
+    void loadService();
+  }, [serviceId]);
 
   return (
     <KeyboardAvoidingView
@@ -482,7 +461,39 @@ export default function WorkshopServiceUpdateScreen() {
           </View>
         )}
 
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+           <View style={styles.section}>
+            <InfiniteImageCarousel
+              advanceAfterCapture
+              images={PHOTO_TYPES.map((type) => {
+                const photo = photos[type];
+                const label = PHOTO_LABEL[type];
+
+                if (photo) {
+                  return {
+                    id: type,
+                    label,
+                    isPlaceholder: false,
+                    uri: photo.type === "new" ? undefined : photo.uri,
+                    localUri: photo.type === "new" ? photo.asset.uri : undefined,
+                    onPress: () => handleOpenImage(photo),
+                    onDelete: () => removePhoto(type),
+                    onEdit: () => handleTakePhoto(type),
+                  };
+                } else {
+                  return {
+                    id: type,
+                    label,
+                    isPlaceholder: true,
+                    framingGuide: type,
+                    useOriginalInspectionGuide: true,
+                    onEdit: () => handleTakePhoto(type),
+                  };
+                }
+              })}
+            />
+          </View>
+
           <View style={styles.surfaceSection}>
             <View style={styles.switchRow}>
               <View style={{ flexDirection: "column", alignItems: "center" }}>
@@ -506,11 +517,22 @@ export default function WorkshopServiceUpdateScreen() {
                   {t("workshopServiceUpdateScreen.inspectionLabel")}
                 </Text>
                 <Text style={{ color: colors.white, fontSize: 16 }}>
-                  {t("workshopServiceUpdateScreen.completeLabel")}
+                  {t("common.insurance")}
                 </Text>
               </View>
             </View>
           </View>
+
+          {unitType === "carros" && <View style={styles.surfaceSection}>
+            <View style={{ flexDirection: "row", gap: 14, marginBottom: 16 }}>
+              <View style={{ flex: 1 }}><Input colorText={colors.white} label={t("technicianNewServiceScreen.plateLabel")} autoCapitalize="characters" maxLength={20} value={inspectionData.placa} onChangeText={placa => setInspectionData(prev => ({ ...prev, placa }))} placeholder="ABC1D23" /></View>
+              <View style={{ flex: 1 }}><Input colorText={colors.white} label={t("technicianNewServiceScreen.chassisLabel")} autoCapitalize="characters" maxLength={30} value={inspectionData.chassi} onChangeText={chassi => setInspectionData(prev => ({ ...prev, chassi }))} placeholder="VT004251" /></View>
+            </View>
+            <View style={{ flexDirection: "row", gap: 14 }}>
+              <View style={{ flex: 1 }}><Input colorText={colors.white} label={t("technicianNewServiceScreen.brandLabel")} maxLength={100} value={inspectionData.marca} onChangeText={marca => setInspectionData(prev => ({ ...prev, marca }))} placeholder="Volkswagen" /></View>
+              <View style={{ flex: 1 }}><Input colorText={colors.white} label={t("technicianNewServiceScreen.vehicleModelLabel")} maxLength={120} value={inspectionData.modelo} onChangeText={modelo => setInspectionData(prev => ({ ...prev, modelo }))} placeholder="Gol" /></View>
+            </View>
+          </View>}
 
           <View style={styles.section}>
             <DateRangeInput
@@ -557,6 +579,7 @@ export default function WorkshopServiceUpdateScreen() {
                       ]}
                       onPress={() => {
                         setUnitType("carros");
+                        setQuantity("1");
                         setShowUnitSelect(false);
                       }}
                     >
@@ -581,6 +604,7 @@ export default function WorkshopServiceUpdateScreen() {
                       ]}
                       onPress={() => {
                         setUnitType("dias");
+                        setQuantity("");
                         setShowUnitSelect(false);
                       }}
                     >
@@ -623,43 +647,13 @@ export default function WorkshopServiceUpdateScreen() {
             </View>
           </View>
 
-           <View style={styles.section}>
-            <InfiniteImageCarousel
-              title={t("workshopServiceUpdateScreen.photos")}
-              images={PHOTO_TYPES.map((type) => {
-                const photo = photos[type];
-                const label = PHOTO_LABEL[type];
-
-                if (photo) {
-                  return {
-                    id: type,
-                    label,
-                    isPlaceholder: false,
-                    uri: photo.type === "new" ? undefined : photo.uri,
-                    localUri: photo.type === "new" ? photo.asset.uri : undefined,
-                    onPress: () => handleOpenImage(photo),
-                    onDelete: () => removePhoto(type),
-                    onEdit: () => handleTakePhoto(type),
-                  };
-                } else {
-                  return {
-                    id: type,
-                    label,
-                    isPlaceholder: true,
-                    placeholderSource: defaultImages[type],
-                    onEdit: () => handleTakePhoto(type),
-                  };
-                }
-              })}
-            />
-          </View>
-
           {inspectionData.periciaCompleta && (
             <View style={styles.section}>
               <Text style={styles.label}>
                 {t("workshopServiceUpdateScreen.inspectionPhotosTitle")}
               </Text>
               <InfiniteImageCarousel
+                advanceAfterCapture
                 images={PHOTO_TYPES_INSPECTION.map((type) => {
                   const photo = photosPericiaCompleta[type];
                   const label = PHOTO_INSPECTION_LABELS[type];
@@ -680,26 +674,12 @@ export default function WorkshopServiceUpdateScreen() {
                       id: type,
                       label,
                       isPlaceholder: true,
-                      placeholderSource: defaultImages[type],
+                      framingGuide: type,
+                    useOriginalInspectionGuide: true,
                       onEdit: () => handleTakePhoto(type, true),
                     };
                   }
                 })}
-              />
-            </View>
-          )}
-
-          {!inspectionData.periciaCompleta && !hasDetailedPrices && (
-            <View style={styles.section}>
-              <Text style={[styles.label, { marginBottom: 8 }]}>
-                {t("workshopServiceUpdateScreen.value", { currency: CURRENCY })}
-              </Text>
-              <Input
-                keyboardType="numeric"
-                value={formatCurrencyInput(totalValue, locale)}
-                onChangeText={(text) => {
-                  setTotalValue(parseCurrencyInput(text));
-                }}
               />
             </View>
           )}
@@ -729,12 +709,8 @@ export default function WorkshopServiceUpdateScreen() {
 
             <View style={styles.diagramWrap}>
               <View style={styles.carFrame}>
-                <View style={[styles.wheel, styles.wheelFrontLeft]} />
-                <View style={[styles.wheel, styles.wheelFrontRight]} />
-                <View style={[styles.wheel, styles.wheelRearLeft]} />
-                <View style={[styles.wheel, styles.wheelRearRight]} />
-
                 <CarDiagram
+                  separated
                   partsState={partsState}
                   selectedPartId={selectedPartId}
                   setSelectedPartId={(id) => {
@@ -746,20 +722,30 @@ export default function WorkshopServiceUpdateScreen() {
               </View>
             </View>
 
-            <View style={styles.legendRow}>
-              <LegendDot color={REPAIR_COLORS.PDR} label={t("repairTypes.PDR")} />
-              <LegendDot color={REPAIR_COLORS.PINTURA} label={t("repairTypes.PINTURA")} />
-              <LegendDot color={REPAIR_COLORS.TROCA} label={t("repairTypes.TROCA")} />
-              <LegendDot color={REPAIR_COLORS.ALUMINIO_PDR} label={t("repairTypes.ALUMINIO_PDR")} />
-              <LegendDot color={REPAIR_COLORS.ALUMINIO_PINTURA} label={t("repairTypes.ALUMINIO_PINTURA")} />
-              <LegendDot color={REPAIR_COLORS.SEM_DANO} label={t("repairTypes.SEM_DANO")} />
-            </View>
+            <InspectionLegend />
           </View>
+
+          <InspectionSummary parts={partsState} onSelectPart={openPartModal} />
+
+          {!inspectionData.periciaCompleta && !hasDetailedPrices && (
+            <View style={styles.section}>
+              <Text style={[styles.label, { marginBottom: 8 }]}>
+                {t("workshopServiceUpdateScreen.value", { currency: CURRENCY })}
+              </Text>
+              <Input
+                keyboardType="numeric"
+                value={formatCurrencyInput(totalValue, locale)}
+                onChangeText={(text) => {
+                  setTotalValue(parseCurrencyInput(text));
+                }}
+              />
+            </View>
+          )}
 
           <View style={styles.section}>
             <Input
               label={t("workshopServiceUpdateScreen.additionalNotes")}
-              multiline
+              multiline={false}
               placeholder={t("workshopServiceUpdateScreen.additionalNotes")}
               value={observations}
               onChangeText={setObservations}
@@ -769,11 +755,11 @@ export default function WorkshopServiceUpdateScreen() {
           <TouchableOpacity
             style={[
               styles.buttonSubmit,
-              loading && styles.buttonSubmitDisabled,
+              (loading || !loaded) && styles.buttonSubmitDisabled,
             ]}
             onPress={handleSubmit}
             activeOpacity={0.8}
-            disabled={loading}
+            disabled={loading || !loaded}
           >
             {loading && <ActivityIndicator size="small" color={colors.black} />}
             <Text style={styles.buttonSubmitText}>
@@ -797,6 +783,7 @@ export default function WorkshopServiceUpdateScreen() {
 
         {modalPartVisible && editingPartId && (
           <InspectionModal
+            specifications
             visible={modalPartVisible}
             partName={
               editingPartId

@@ -197,6 +197,9 @@
   },
 
   "workshopDashboardScreen": {
+    "requested": "Requested",
+    "completed": "Completed",
+    "noConfirmation": "No services awaiting confirmation",
     "subtitle": "Dashboard",
     "requestTechnician": "Request Technician",
     "whatsapp": "WhatsApp",
@@ -461,6 +464,7 @@
   },
 
   "workshopServiceUpdateScreen": {
+    "invalidQuantity": "Enter a valid quantity.",
     "title": "Request Technician",
     "inspectionLabel": "Inspection",
     "basicLabel": "Basic",
@@ -526,6 +530,9 @@
   },
 
   "workshopConfirmServiceScreen": {
+    "summary": "Repair summary",
+    "previousPage": "Previous page",
+    "nextPage": "Next page",
     "title": "Confirm Service",
     "valuePlaceholder": "Value",
     "technician": "Technician",
@@ -808,3 +815,4 @@
 
   }
 }
+

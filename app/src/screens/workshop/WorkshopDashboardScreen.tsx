@@ -1,1054 +1,317 @@
 import { useAppSettings } from "@/hooks/useAppSettings";
-import { getVehicleName } from "@/utils/vehicle";
 import React, { useRef, useCallback, useEffect, useState } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  Modal,
-  FlatList,
-  ActivityIndicator,
-  Linking,
-  ScrollView,
-} from "react-native";
-import {  useFocusEffect, useNavigation, useRoute } from "@react-navigation/native";
-
+import { View, Text, StyleSheet, TouchableOpacity, Modal, FlatList, ActivityIndicator, Linking, ScrollView } from "react-native";
+import { useFocusEffect, useNavigation, useRoute } from "@react-navigation/native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/contexts/AuthContext";
 import { colors } from "@/theme/colors";
 import AppHeader from "@/components/common/AppHeader";
 import WorkshopManagementService from "@/services/WorkshopManagementService";
-import { formatDate, formatHour } from "@/utils/date";
+import { formatDate } from "@/utils/date";
 import { formatMoneyOrDash } from "@/utils/currency";
 import { ErrorAlert } from "@/components/common/ErrorAlert";
 import { useTranslation } from "react-i18next";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { getStatusLabelKey, statusDotStyles } from "@/utils/status";
 import AddressRequiredModal from "@/components/common/AddressRequiredModal";
-import ListCard from "@/components/common/ListCard";
-import {
-  Calendar,
-  Car,
-  Clock,
-  MessageCircle,
-  MessageSquareText,
-  Phone,
-  Search,
-  Wrench,
-} from "lucide-react-native";
-import { colorStatus } from "@/services/ColorStatusService";
+import { MessageCircle, Phone } from "lucide-react-native";
 import { DateRangeValue, SearchDateRangeInput } from "@/components/common/SearchDateRangeInput";
 import { SearchInput } from "@/components/common/SearchInput";
+import { WorkshopConfirmServiceModal } from "./WorkshopConfirmServiceScreen";
+import { WorkshopDashboardTab, workshopCardKind, workshopPendingGroup, workshopQuantityLabel, workshopServiceInfo } from "./dashboardPresentation";
 
-function vehicleCard(service: any) {
-  const vehicle = service.primeiro_veiculo;
-  const inspection = service.ultima_pericia;
-  const model = getVehicleName(vehicle, inspection ?? service);
-  const plate = vehicle?.placa || inspection?.placa || service.placa;
-  const technician = service.tecnico?.nome_completo || service.tecnico_nome_manual;
-  const date = service.data_inicio || service.created_at;
-  return {
-    title: [model === "--" ? null : model, plate].filter(Boolean).join(" · ") || service.oficina_label || "#"+service.id,
-    subtitle: [technician, date && formatDate(date)].filter(Boolean).join(" · "),
-  };
+type DateFilter = "7" | "15" | "30" | "custom";
+const DEFAULT_TAB: WorkshopDashboardTab = "pending";
+
+function ServiceCard({ service, onDetails, onConfirm }: { service: any; onDetails: () => void; onConfirm: () => void }) {
+  const { t } = useTranslation();
+  const { locale } = useLanguage();
+  const info = workshopServiceInfo(service);
+  const kind = workshopCardKind(service.status);
+  const color = statusDotStyles[service.status as keyof typeof statusDotStyles]?.dotColor || colors.textMuted;
+  const status = <View style={[styles.badge, { borderColor: color, backgroundColor: color + "18" }]}>
+    <Text style={[styles.badgeText, { color }]} numberOfLines={1}>{t(getStatusLabelKey(service.status))}</Text>
+  </View>;
+  const price = formatMoneyOrDash(info.price, info.currency, locale);
+  const date = info.date && !Number.isNaN(new Date(info.date).getTime()) ? formatDate(info.date, locale) : "—";
+  const quantity = workshopQuantityLabel(service, t("workshopServiceUpdateScreen.cars"), t("workshopServiceUpdateScreen.days"));
+  const identity = [info.model !== "—" ? info.model : null, info.plate !== "—" ? info.plate : null].filter(Boolean).join(" / ");
+  const requestIdentity = service.quantidade_tipo === "dias" || !identity ? quantity : identity;
+  return <View style={styles.card}>
+    <TouchableOpacity accessibilityRole="button" onPress={onDetails} activeOpacity={0.72} style={styles.cardBody}>
+      {kind === "request" ? <>
+        <View style={styles.cardRow}>
+          <Text style={[styles.cardTitle, styles.grow]} numberOfLines={2}>{requestIdentity}</Text>
+          {status}
+        </View>
+        <View style={styles.cardRow}>
+          <Text style={styles.secondary} numberOfLines={1}>{date}</Text>
+          <Text style={styles.price} numberOfLines={1}>{price}</Text>
+        </View>
+      </> : kind === "completed" ? <>
+        <View style={styles.cardRow}>
+          <Text style={[styles.cardTitle, styles.grow]} numberOfLines={2}>{info.model}</Text>
+          <Text style={styles.plate} numberOfLines={1}>{info.plate}</Text>
+          <Text style={styles.price} numberOfLines={1}>{price}</Text>
+        </View>
+        <View style={styles.cardRow}>
+          <Text style={[styles.secondary, styles.grow]} numberOfLines={1}>{info.technician}</Text>
+          <Text style={styles.secondary} numberOfLines={1}>{date}</Text>
+        </View>
+      </> : <>
+        <View style={styles.cardRow}>
+          <Text style={[styles.cardTitle, styles.grow]} numberOfLines={2}>{info.model}</Text>
+          <Text style={styles.plate} numberOfLines={1}>{info.plate}</Text>
+          {status}
+        </View>
+        <View style={styles.cardRow}>
+          <Text style={[styles.secondary, styles.grow]} numberOfLines={1}>{info.technician}</Text>
+          <Text style={styles.secondary} numberOfLines={1}>{date}</Text>
+          <Text style={styles.price} numberOfLines={1}>{price}</Text>
+        </View>
+      </>}
+    </TouchableOpacity>
+    {service.status === "finalizado" && <TouchableOpacity accessibilityRole="button" style={styles.fullButton} onPress={onConfirm}>
+      <Text style={styles.fullButtonText}>{t("workshopDashboardScreen.confirm")}</Text>
+    </TouchableOpacity>}
+  </View>;
 }
 
 export default function WorkshopDashboardScreen() {
-  const { locale } = useLanguage();
-  const contacts = useAppSettings()?.dashboard;
   const { authData } = useAuth();
+  const contacts = useAppSettings()?.dashboard;
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
-  const insets = useSafeAreaInsets();
   const { t } = useTranslation();
-
-  // states
-  const [pendingServices, setPendingServices] = useState<any[]>([]);
-  const [historyServices, setHistoryServices] = useState<any[]>([]);
+  const [tab, setTab] = useState<WorkshopDashboardTab>(DEFAULT_TAB);
+  const activeTab = useRef<WorkshopDashboardTab>(DEFAULT_TAB);
+  const [items, setItems] = useState<any[]>([]);
+  const [page, setPage] = useState(1);
+  const [lastPage, setLastPage] = useState(1);
+  const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const seq = useRef(0);
+  const loadingRef = useRef(false);
+  const [completedFilter, setCompletedFilter] = useState<DateFilter>("7");
+  const [customWorkshopPlate, setCustomWorkshopPlate] = useState("");
+  const [customDateRange, setCustomDateRange] = useState<DateRangeValue>({ start: null, end: null });
+  const filtersRef = useRef({ filter: completedFilter, term: customWorkshopPlate, dates: customDateRange });
+  filtersRef.current = { filter: completedFilter, term: customWorkshopPlate, dates: customDateRange };
+  const [confirmationId, setConfirmationId] = useState<number | null>(null);
+  const [showModal, setShowModal] = useState(false);
+  const [creatingService, setCreatingService] = useState(false);
   const [serviceCreatedId, setServiceCreatedId] = useState<number | null>(null);
   const [hasPreferredTechs, setHasPreferredTechs] = useState(false);
-
-  // utils
-  const [tab, setTab] = useState<"pending" | "history">("pending");
-  const [pendingLoadFailed, setPendingLoadFailed] = useState(false);
-  const [historyLoadFailed, setHistoryLoadFailed] = useState(false);
-  const [loadingPending, setLoadingPending] = useState<boolean>(false);
-  const [loadingHistory, setLoadingHistory] = useState<boolean>(false);
-  const [creatingService, setCreatingService] = useState(false);
-  const [plateSearch, setPlateSearch] = useState("");
-  const [showModal, setShowModal] = useState(false);
-  const [error, setError] = useState<string | null>("");
-  const [showAddressRequiredModal, setShowAddressRequiredModal] =
-    useState(false);
-
-  // paginação
-  const [pendingPage, setPendingPage] = useState(1);
-  const [pendingLastPage, setPendingLastPage] = useState(1);
-  const [loadingMorePending, setLoadingMorePending] = useState(false);
-  const [historyPage, setHistoryPage] = useState(1);
-  const [historyLastPage, setHistoryLastPage] = useState(1);
-  const [loadingMoreHistory, setLoadingMoreHistory] = useState(false);
-
-  // contatos do suporte
-  const phoneSuporte = "+39 348 421 7201";
-  const whatsappSuporte = "393484217201";
-
-  const handleConfirmModal = () => {
-    // Never advance before the API has returned and persisted a valid request.
-    if (creatingService || !serviceCreatedId) return;
-    navigation.navigate("ServiceUpdate", { serviceId: serviceCreatedId });
-    setShowModal(false);
-  };
-
-  const handleOpenServiceUpdate = (serviceId: number) => {
-    navigation.navigate("ServiceUpdate", {
-      serviceId: serviceId,
-    });
-  };
-
-  const handleOpenDetails = (service: any) => {
-    const inspectionId = service.ultima_pericia?.id;
-    if (inspectionId) navigation.navigate("InspectionDetails", { inspectionId });
-    else navigation.navigate("ServiceDetail", { serviceId: service.id });
-  };
-
-  const handleOpenServiceConfirm = async (serviceId: number) => {
-    navigation.navigate("ServiceConfirm", {
-      serviceId: serviceId,
-    });
-  };
-
-  const handleChangeTab = async (value: "pending" | "history") => {
-    setTab(value);
-
-    if (value === "pending") {
-      await loadPendentes(1, false);
-    }
-
-    if (value === "history") {
-      await loadHistorico(1, false);
-    }
-  };
-
-  // requests
+  const [showAddressRequiredModal, setShowAddressRequiredModal] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const requesting = useRef(false);
-  const handleCreateService = async () => {
+
+  async function load(group = activeTab.current, nextPage = 1, append = false, override?: DateFilter) {
+    if (append && loadingRef.current) return;
+    const token = ++seq.current;
+    loadingRef.current = true;
+    setLoading(!append);
+    setLoadingMore(append);
+    setLoadFailed(false);
+    try {
+      const { filter, term, dates } = filtersRef.current;
+      const selected = override ?? filter;
+      const params = selected === "custom" ? { oficinaPlaca: term, data_inicial: dates.start, data_final: dates.end } : { dias: Number(selected) };
+      const result = group === "history"
+        ? await WorkshopManagementService.getServiceHistory(nextPage, params)
+        : await WorkshopManagementService.getPendingServices(nextPage, workshopPendingGroup(group));
+      if (seq.current !== token || activeTab.current !== group) return;
+      const data = result?.data;
+      if (!Array.isArray(data?.data)) throw new Error("Invalid service list");
+      setItems(prev => append ? [...prev, ...data.data.filter((s: any) => !prev.some(p => p.id === s.id))] : data.data);
+      setPage(nextPage);
+      setLastPage(Number(data.last_page) || 1);
+    } catch {
+      if (seq.current === token) setLoadFailed(true);
+    } finally {
+      if (seq.current === token) {
+        loadingRef.current = false;
+        setLoading(false);
+        setLoadingMore(false);
+      }
+    }
+  }
+
+  function changeTab(next: WorkshopDashboardTab) {
+    if (activeTab.current !== next) {
+      setItems([]);
+      setPage(1);
+      setLastPage(1);
+    }
+    activeTab.current = next;
+    setTab(next);
+    void load(next);
+  }
+
+  useFocusEffect(useCallback(() => {
+    const requested = route.params?.tab;
+    const next = requested === "confirm" || requested === "history" || requested === "pending" ? requested : activeTab.current;
+    changeTab(next);
+    return () => {
+      seq.current++;
+      loadingRef.current = false;
+      if (route.params?.tab) navigation.setParams({ tab: undefined });
+    };
+  }, [route.params?.tab]));
+
+  useEffect(() => {
+    if (tab !== "history" || completedFilter !== "custom") return;
+    const timer = setTimeout(() => { if (activeTab.current === "history") void load("history"); }, 500);
+    return () => clearTimeout(timer);
+  }, [customWorkshopPlate, completedFilter, tab]);
+
+  async function handleCreateService() {
     if (requesting.current) return;
     requesting.current = true;
+    setError(null);
+    setServiceCreatedId(null);
+    setCreatingService(true);
+    setShowModal(true);
     try {
-      setError(null);
-      setServiceCreatedId(null);
-      setCreatingService(true);
-      setShowModal(true);
-
       const res = await WorkshopManagementService.createWorkshopService({});
       const serviceId = Number(res?.data?.id);
-      if (!Number.isSafeInteger(serviceId) || serviceId <= 0) {
-        throw new Error("A solicitação não retornou um identificador válido.");
-      }
-
+      if (!Number.isSafeInteger(serviceId) || serviceId <= 0) throw new Error("Invalid request");
       setServiceCreatedId(serviceId);
       setHasPreferredTechs(Boolean(res.possuiPreferidos));
-      // Refresh the list so the newly saved request is also visible on return.
-      setTab("pending");
-      void loadPendentes(1, false);
+      changeTab("pending");
     } catch (err: any) {
       setShowModal(false);
-      if (err?.response?.data?.address_required) {
-        setShowAddressRequiredModal(true);
-        return;
-      }
-      setError(err?.response?.data?.message || err?.message || "Não foi possível salvar a solicitação. Tente novamente.");
+      if (err?.response?.data?.address_required) setShowAddressRequiredModal(true);
+      else setError(err?.response?.data?.message || t("workshopServiceUpdateScreen.submitError"));
     } finally {
       requesting.current = false;
       setCreatingService(false);
     }
-  };
+  }
 
-  const loadPendentes = async (page = 1, append = false) => {
-    try {
-      if (page === 1) {
-        setLoadingPending(true);
-      } else {
-        setLoadingMorePending(true);
-      }
+  function openDetails(service: any) {
+    if (service.status === "em_breve") navigation.navigate("ServiceUpdate", { serviceId: Number(service.id) });
+    else if (service.ultima_pericia?.id) navigation.navigate("InspectionDetails", { inspectionId: service.ultima_pericia.id });
+    else navigation.navigate("ServiceDetail", { serviceId: service.id });
+  }
 
-      const res = await WorkshopManagementService.getPendingServices(page);
-      const newData = res.data.data;
-      setPendingLoadFailed(false);
-
-      setPendingLastPage(res.data.last_page);
-      setPendingPage(page);
-
-      if (append) {
-        setPendingServices((prev) => [...prev, ...newData]);
-      } else {
-        setPendingServices(newData);
-      }
-    } catch {
-      setPendingLoadFailed(true);
-    } finally {
-      setLoadingPending(false);
-      setLoadingMorePending(false);
-    }
-  };
-
-  const loadHistorico = async (page = 1, append = false,  filter = completedFilter) => {
-    try {
-      if (page === 1) {
-        setLoadingHistory(true);
-      } else {
-        setLoadingMoreHistory(true);
-      }
-
-        let params: any = {};
-
-      if (filter !== "custom") {
-        params.dias = Number(filter);
-      } else {
-        params.oficinaPlaca = customWorkshopPlate;
-        params.data_inicial = customDateRange.start;
-        params.data_final = customDateRange.end;
-      }
-
-      const res = await WorkshopManagementService.getServiceHistory(page,params);
-      const newData = res.data.data;
-      setHistoryLoadFailed(false);
-
-      setHistoryLastPage(res.data.last_page);
-      setHistoryPage(page);
-
-      if (append) {
-        setHistoryServices((prev) => [...prev, ...newData]);
-      } else {
-        setHistoryServices(newData);
-      }
-    } catch {
-      setHistoryLoadFailed(true);
-    } finally {
-      setLoadingHistory(false);
-      setLoadingMoreHistory(false);
-    }
-  };
-
-  const loadMorePendentes = () => {
-    if (loadingMorePending) return;
-    if (pendingPage >= pendingLastPage) return;
-
-    loadPendentes(pendingPage + 1, true);
-  };
-
-  const loadMoreHistorico = () => {
-    if (loadingMoreHistory) return;
-    if (historyPage >= historyLastPage) return;
-
-    loadHistorico(historyPage + 1, true);
-  };
-
-      const handleCustomDateConfirm = async () => {
-    if (!customDateRange.start && !customDateRange.end) {
-      return;
-    }
-    await loadHistorico(1, false, "custom");
-  };
-
-  // aplica filtro ao digitar
-  const [completedFilter, setCompletedFilter] = useState<
-    "7" | "15" | "30" | "custom"
-  >("7");
-  const [customWorkshopPlate, setCustomWorkshopPlate] = useState("");
-  const [customDateRange, setCustomDateRange] = useState<DateRangeValue>({
-    start: null,
-    end: null,
-  });
-
-  const completedFilters = [
-    {
-      label: t("technicianDashboardScreen.filterCompleted.7Days"),
-      value: "7",
-    },
-    {
-      label: t("technicianDashboardScreen.filterCompleted.15Days"),
-      value: "15",
-    },
-    {
-      label: t("technicianDashboardScreen.filterCompleted.30Days"),
-      value: "30",
-    },
-    {
-      label: t("technicianDashboardScreen.filterCompleted.custom"),
-      value: "custom",
-    },
+  const tabs: { key: WorkshopDashboardTab; label: string }[] = [
+    { key: "confirm", label: t("workshopDashboardScreen.confirm") },
+    { key: "pending", label: t("workshopDashboardScreen.requested") },
+    { key: "history", label: t("workshopDashboardScreen.completed") },
+  ];
+  const filters: { value: DateFilter; label: string }[] = [
+    { value: "7", label: t("technicianDashboardScreen.filterCompleted.7Days") },
+    { value: "15", label: t("technicianDashboardScreen.filterCompleted.15Days") },
+    { value: "30", label: t("technicianDashboardScreen.filterCompleted.30Days") },
+    { value: "custom", label: t("technicianDashboardScreen.filterCompleted.custom") },
   ];
 
-  // filter completed
-  useEffect(() => {
-    if (completedFilter !== "custom") {
-      return;
-    }
+  const historyHeader = tab === "history" ? <View style={{ marginBottom: 16 }}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filtersContainer}>
+      {filters.map(filter => <TouchableOpacity key={filter.value} style={[styles.filterButton, completedFilter === filter.value && styles.filterActive]} onPress={() => {
+        setCustomWorkshopPlate("");
+        setCustomDateRange({ start: null, end: null });
+        setCompletedFilter(filter.value);
+        filtersRef.current = { filter: filter.value, term: "", dates: { start: null, end: null } };
+        void load("history", 1, false, filter.value);
+      }}>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.filterText, completedFilter === filter.value && styles.filterActiveText]}>{filter.label}</Text>
+      </TouchableOpacity>)}
+    </ScrollView>
+    {completedFilter === "custom" && <View style={{ paddingHorizontal: 20, marginTop: 12, gap: 12 }}>
+      <SearchDateRangeInput value={customDateRange} onChange={setCustomDateRange} onConfirm={() => void load("history")} buttonText={t("common.confirm")} placeholder={t("technicianDashboardScreen.searchDatePlaceholder")} />
+      <SearchInput placeholder={t("technicianDashboardScreen.searchWorkshopOrPlate")} value={customWorkshopPlate} onChangeText={setCustomWorkshopPlate} />
+    </View>}
+  </View> : null;
 
-    const timeout = setTimeout(() => {
-      loadHistorico(1, false, "custom");
-    }, 500);
-
-    return () => clearTimeout(timeout);
-  }, [customWorkshopPlate]);
-
-  // carregando inicial começa em pendentes, exceto se vier uma tab via params
-  useFocusEffect(
-    useCallback(() => {
-      const tabParam = route.params?.tab;
-
-      if (tabParam) {
-        handleChangeTab(tabParam as "pending" | "history");
-      } else {
-        setTab("pending");
-
-        (async () => {
-          await loadPendentes();
-        })();
-      }
-
-      return () => {
-        navigation.setParams({
-          tab: undefined,
-        });
-      };
-    }, [route.params?.tab])
-  );
-
-  return (
-    <View
-      style={{
-        flex: 1,
-        backgroundColor: colors.background,
-      }}
-    >
-      <View style={styles.mainContainer}>
-        {/* HEADER */}
-        <AppHeader
-          logo={require("@/assets/binotto-dog-logo-cropped.png")}
-          title={authData?.name}
-          subtitle={t("workshopDashboardScreen.subtitle")}
-        />
-
-        {error && <ErrorAlert message={error} onClose={() => setError(null)} />}
-
-        {(tab === "pending" ? pendingLoadFailed : historyLoadFailed) && (
-          <Text accessibilityRole="alert" style={styles.listLoadError}>
-            {t("workshopDashboardScreen.servicesLoadFailed")}
-          </Text>
-        )}
-
-        {/* BOTÃO PRINCIPAL*/}
-        <TouchableOpacity
-          style={styles.requestTechnicianButton}
-          disabled={creatingService}
-          onPress={handleCreateService}
-        >
-          <MaterialCommunityIcons name="plus" size={24} color={colors.black} />
-          <Text style={styles.requestTechnicianButtonText}>
-            {t("workshopDashboardScreen.requestTechnician")}
-          </Text>
-        </TouchableOpacity>
-
-        {/* CONTATOS */}
-        {(contacts?.whatsapp || contacts?.telefone) && <View style={styles.contactRow}>
-          {contacts.whatsapp && <TouchableOpacity
-            style={styles.whatsappBtn}
-            onPress={() => Linking.openURL(`https://wa.me/${whatsappSuporte}`)}
-          >
-            <MessageCircle size={20} color="#34d399" />
-            <Text style={styles.whatsappText}>
-              {t("workshopDashboardScreen.whatsapp")}
-            </Text>
-          </TouchableOpacity>}
-          {contacts.telefone && <TouchableOpacity
-            style={styles.phoneBtn}
-            onPress={() => Linking.openURL(`tel:${phoneSuporte}`)}
-          >
-            <Phone size={20} color={colors.primary} />
-            <Text style={styles.phoneText}>
-              {t("workshopDashboardScreen.phone")}
-            </Text>
-          </TouchableOpacity>}
-        </View>}
-
-        {/* TABS */}
-        <View style={styles.tabs}>
-          <TouchableOpacity
-            style={[styles.tabButton, tab === "pending" && styles.activeTab]}
-            onPress={() => handleChangeTab("pending")}
-          >
-            <Text
-              style={[
-                styles.tabText,
-                tab === "pending" && styles.activeTabText,
-              ]}
-            >
-              {t("workshopDashboardScreen.pending")}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.tabButton, tab === "history" && styles.activeTab]}
-            onPress={() => handleChangeTab("history")}
-          >
-            <Text
-              style={[
-                styles.tabText,
-                tab === "history" && styles.activeTabText,
-              ]}
-            >
-              {t("workshopDashboardScreen.history")}
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* Listas */}
-      <View style={styles.listContainer}>
-        {tab === "pending" && (
-          <FlatList
-            data={pendingServices}
-            keyExtractor={(item, index) => item.id + "-" + index}
-            refreshing={loadingPending}
-            onRefresh={() => loadPendentes(1, false)}
-            onEndReached={loadMorePendentes}
-            onEndReachedThreshold={0.3}
-            ListFooterComponent={
-              loadingMorePending ? (
-                <ActivityIndicator color={colors.primary} />
-              ) : null
-            }
-            ListEmptyComponent={
-              !loadingPending && !pendingLoadFailed ? (
-                <Text
-                  style={{
-                    color: colors.textMuted,
-                    textAlign: "center",
-                    marginTop: 20,
-                  }}
-                >
-                  {t("workshopDashboardScreen.noPendingServices")}
-                </Text>
-              ) : null
-            }
-            renderItem={({ item: service }) => {
-              const statusColor =
-                statusDotStyles[service.status as keyof typeof statusDotStyles]
-                  ?.dotColor ?? "#999";
-              const isFinalizado = service.status === "finalizado";
-
-              return (
-                <ListCard
-                  onPress={() =>
-                    service.ultima_pericia?.id ? handleOpenDetails(service) :
-                    service.status === "em_breve" || (service.status === "aguardando" && !service.data_inicio)
-                      ? handleOpenServiceUpdate(Number(service.id))
-                      : handleOpenDetails(service)
-                  }
-                  leftContent={<Wrench size={18} color={colors.primary} />}
-                  {...vehicleCard(service)}
-                  rightContent={ <View
-                    style={[
-                                          styles.badge,
-                                          {
-                                            borderWidth: 1,
-                  
-                                            backgroundColor: `${colorStatus(service.status)}20`,
-                                            borderColor: colorStatus(service.status)
-                                              ? `${colorStatus(service.status)}60`
-                                              : colors.primary,
-                                          },
-                                        ]}
-                                      >
-                                        <Text
-                                          style={{
-                                            ...styles.badgeText,
-                                            color: colorStatus(service.status),
-                                          }}
-                                        >
-                                          {t(getStatusLabelKey(service.status))}
-                                        </Text>
-                                      </View>
-                  }
-                  metaItems={
-                    isFinalizado || service.primeiro_veiculo || service.ultima_pericia
-                    ?[]:
-                    [
-                    {
-                      key: "date",
-                      node: (
-                        <>
-                          <Calendar size={16} color="#aaa" />
-                          <Text style={styles.infoText}>
-                            {service.data_inicio
-                              ? formatDate(service.data_inicio)
-                              : "--"}
-                          </Text>
-                        </>
-                      ),
-                    },
-                    {
-                      key: "arrival",
-                      node: (
-                        <>
-                          <Clock size={16} color="#aaa" />
-                          <Text style={styles.infoText}>
-                            {service.horario_previsto_chegada
-                              ? formatHour(service.horario_previsto_chegada)
-                              : "--"}
-                          </Text>
-                        </>
-                      ),
-                    },
-                    {
-                      key: "quantity",
-                      node: (
-                        <>
-                          {service.quantidade_tipo === "carros" ? (
-                            <Car size={16} color="#aaa" strokeWidth={2} />
-                          ) : (
-                            <Calendar size={16} color="#aaa" strokeWidth={2} />
-                          )}
-                          <Text style={styles.infoText}>
-                            {service.quantidade ? service.quantidade : "--"}
-                          </Text>
-                        </>
-                      ),
-                    },
-                    {
-                      key: "price",
-                      node: (
-                        <Text style={styles.infoText}>
-                          {formatMoneyOrDash(
-                            service.valor_total,
-                            service.moeda,
-                            locale,
-                          )}
-                        </Text>
-                      ),
-                    },
-                  ]}
-                  footer={
-                    isFinalizado ? (
-                      <TouchableOpacity
-                        style={styles.fullButton}
-                        activeOpacity={0.8}
-                        onPress={(e) => {
-                          e.stopPropagation?.();
-                         handleOpenServiceConfirm(service.id);
-                        }}
-                      >
-                        <Text style={styles.fullButtonText}>
-                          {t("workshopDashboardScreen.confirm")}
-                        </Text>
-                      </TouchableOpacity>
-                    ) : null
-                  }
-                />
-              );
-            }}
-          />
-        )}
-
-        {tab === "history" && (
-          <FlatList
-            data={historyServices}
-            keyExtractor={(item, index) => item.id + "-" + index}
-            refreshing={loadingHistory}
-            onRefresh={() => loadHistorico(1, false)}
-            onEndReached={loadMoreHistorico}
-            onEndReachedThreshold={0.3}
-            ListHeaderComponent={
-               <View style={{marginBottom:18}}>
-             <ScrollView
-                          horizontal
-                          showsHorizontalScrollIndicator={false}
-                          contentContainerStyle={styles.filtersContainer}
-                        >
-                          {completedFilters.map((filter) => (
-                            <TouchableOpacity
-                              key={filter.value}
-                              style={[
-                                styles.filterButton,{ minWidth: 80,  
-                  maxWidth: 80,
-                paddingHorizontal: 4},
-                                completedFilter === filter.value &&
-                                  styles.filterButtonActive,
-                              ]}
-                              onPress={async () => {
-                                if (
-                                  completedFilter === "custom" &&
-                                  completedFilter === filter.value
-                                ) {
-                                  return;
-                                }
-            
-                                setCustomWorkshopPlate("");
-                                setCustomDateRange({ start: null, end: null });
-                                setCompletedFilter(filter.value as any);
-                                await loadHistorico(1, false, filter.value as any);
-                              }}
-                            >
-                              <Text
-                                style={[
-                                  styles.filterButtonText,
-                                  completedFilter === filter.value &&
-                                    styles.filterButtonTextActive,
-                                ]}
-                                    numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.7}
-              ellipsizeMode="tail"
-                              >
-                                {filter.label}
-                              </Text>
-                            </TouchableOpacity>
-                          ))}
-                        </ScrollView>
-            
-                        {completedFilter === "custom" && (
-                          <View style={{ marginTop: 12, paddingHorizontal: 20, gap: 12 }}>
-                            <SearchDateRangeInput
-                              value={customDateRange}
-                              onChange={setCustomDateRange}
-                              onConfirm={handleCustomDateConfirm}
-                              buttonText={t("common.confirm")}
-                              placeholder={t(
-                                "technicianDashboardScreen.searchDatePlaceholder",
-                              )}
-                            />
-            
-                            <SearchInput
-                              placeholder={t(
-                                "technicianDashboardScreen.searchWorkshopOrPlate",
-                              )}
-                              value={customWorkshopPlate}
-                              onChangeText={setCustomWorkshopPlate}
-                            />
-                          </View>
-                        )}
-                      </View>
-            }
-            ListFooterComponent={
-              loadingMoreHistory ? (
-                <ActivityIndicator color={colors.primary} />
-              ) : null
-            }
-            ListEmptyComponent={
-              !loadingHistory && !historyLoadFailed ? (
-                <Text
-                  style={{
-                    color: colors.textMuted,
-                    textAlign: "center",
-                    marginTop: 20,
-                  }}
-                >
-                  {t("workshopDashboardScreen.noHistoryFound")}
-                </Text>
-              ) : null
-            }
-            renderItem={({ item: service }) => (
-              <ListCard
-                onPress={() => handleOpenDetails(service)}
-                leftContent={<Wrench size={18} color={colors.primary} />}
-                {...vehicleCard(service)}
-                rightContent={
-                  <Text style={styles.historyPrice}>
-                    {formatMoneyOrDash(service.valor_total, service.moeda, locale)}
-                  </Text>
-                }
-              />
-            )}
-          />
-        )}
-      </View>
-
-      {/* MODAL */}
-      <Modal
-        visible={showModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => { if (!creatingService) setShowModal(false); }}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modal}>
-            {creatingService ? (
-              <>
-                <Text style={styles.modalTitle}>
-                  {t("workshopDashboardScreen.creatingRequest")}
-                </Text>
-
-                <Text style={styles.modalText}>
-                  {t("workshopDashboardScreen.waitAMoment")}
-                </Text>
-              </>
-            ) : (
-              <>
-                <Text style={styles.modalTitle}>
-                  {t("workshopDashboardScreen.requestCreatedTitle")}
-                </Text>
-
-                <Text style={styles.modalText}>
-                  {hasPreferredTechs
-                    ? t("workshopDashboardScreen.preferredTechsNotified")
-                    : t("workshopDashboardScreen.techniciansNotified")}
-                </Text>
-
-                <TouchableOpacity
-                  style={styles.modalButton}
-                  onPress={handleConfirmModal}
-                >
-                  <Text style={styles.modalButtonText}>
-                    {t("workshopDashboardScreen.advance")}
-                  </Text>
-                </TouchableOpacity>
-              </>
-            )}
-          </View>
-        </View>
-      </Modal>
-      <AddressRequiredModal
-        visible={showAddressRequiredModal}
-        onClose={() => setShowAddressRequiredModal(false)}
-      />
+  return <View style={styles.container}>
+    <AppHeader logo={require("@/assets/binotto-dog-logo-cropped.png")} title={authData?.name} subtitle={t("workshopDashboardScreen.subtitle")} />
+    {error && <ErrorAlert message={error} onClose={() => setError(null)} />}
+    <TouchableOpacity style={styles.requestButton} disabled={creatingService} onPress={handleCreateService}>
+      <MaterialCommunityIcons name="plus" size={24} color={colors.black} />
+      <Text style={styles.requestText}>{t("workshopDashboardScreen.requestTechnician")}</Text>
+    </TouchableOpacity>
+    {(contacts?.whatsapp || contacts?.telefone) && <View style={styles.contactRow}>
+      {contacts.whatsapp && <TouchableOpacity style={[styles.contact, { borderColor: "#1b523d", backgroundColor: "#052e1d" }]} onPress={() => Linking.openURL("https://wa.me/393484217201")}>
+        <MessageCircle size={20} color="#34d399" /><Text style={{ color: "#34d399", fontWeight: "600" }}>{t("workshopDashboardScreen.whatsapp")}</Text>
+      </TouchableOpacity>}
+      {contacts.telefone && <TouchableOpacity style={[styles.contact, { borderColor: "#664a19", backgroundColor: "#3b2f05" }]} onPress={() => Linking.openURL("tel:+393484217201")}>
+        <Phone size={20} color={colors.primary} /><Text style={{ color: colors.primary, fontWeight: "600" }}>{t("workshopDashboardScreen.phone")}</Text>
+      </TouchableOpacity>}
+    </View>}
+    <View style={styles.tabs}>
+      {tabs.map(item => <TouchableOpacity key={item.key} accessibilityRole="tab" accessibilityState={{ selected: tab === item.key }} style={[styles.tab, tab === item.key && styles.activeTab]} onPress={() => changeTab(item.key)}>
+        <Text style={[styles.tabText, tab === item.key && styles.activeTabText]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{item.label}</Text>
+      </TouchableOpacity>)}
     </View>
-  );
+    {loadFailed && <Text accessibilityRole="alert" style={styles.listLoadError}>{t("workshopDashboardScreen.servicesLoadFailed")}</Text>}
+    <FlatList
+      key={tab}
+      style={{ flex: 1 }}
+      data={items}
+      keyExtractor={item => String(item.id)}
+      refreshing={loading}
+      onRefresh={() => void load(tab)}
+      onEndReached={() => { if (!loadingRef.current && page < lastPage) void load(tab, page + 1, true); }}
+      onEndReachedThreshold={0.3}
+      ListHeaderComponent={historyHeader}
+      ListFooterComponent={loadingMore ? <ActivityIndicator color={colors.primary} /> : null}
+      ListEmptyComponent={!loading && !loadFailed ? <Text style={styles.empty}>{t(tab === "confirm" ? "workshopDashboardScreen.noConfirmation" : tab === "history" ? "workshopDashboardScreen.noHistoryFound" : "workshopDashboardScreen.noPendingServices")}</Text> : null}
+      renderItem={({ item }) => <ServiceCard service={item} onDetails={() => openDetails(item)} onConfirm={() => setConfirmationId(Number(item.id))} />}
+    />
+    {confirmationId !== null && <WorkshopConfirmServiceModal serviceId={confirmationId} onClose={() => setConfirmationId(null)} onConfirmed={() => {
+      setConfirmationId(null);
+      void load(activeTab.current);
+    }} />}
+    <Modal visible={showModal} transparent animationType="fade" onRequestClose={() => { if (!creatingService) setShowModal(false); }}>
+      <View style={styles.modalOverlay}><View style={styles.modal}>
+        <Text style={styles.modalTitle}>{t(creatingService ? "workshopDashboardScreen.creatingRequest" : "workshopDashboardScreen.requestCreatedTitle")}</Text>
+        <Text style={styles.modalText}>{t(creatingService ? "workshopDashboardScreen.waitAMoment" : hasPreferredTechs ? "workshopDashboardScreen.preferredTechsNotified" : "workshopDashboardScreen.techniciansNotified")}</Text>
+        {creatingService ? <ActivityIndicator color={colors.primary} /> : <TouchableOpacity style={styles.fullButton} onPress={() => {
+          if (!serviceCreatedId) return;
+          setShowModal(false);
+          navigation.navigate("ServiceUpdate", { serviceId: serviceCreatedId });
+        }}><Text style={styles.fullButtonText}>{t("workshopDashboardScreen.advance")}</Text></TouchableOpacity>}
+      </View></View>
+    </Modal>
+    <AddressRequiredModal visible={showAddressRequiredModal} onClose={() => setShowAddressRequiredModal(false)} />
+  </View>;
 }
 
 const styles = StyleSheet.create({
-  listLoadError: { color: "#fca5a5", marginBottom: 8 },
-  // Container
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-
-  mainContainer: {
-    marginBottom: 24,
-  },
-
-  listContainer: {
-    flex: 1,
-  },
-
-    searchContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#141414",
-    marginHorizontal: 20,
-    marginBottom: 14,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.borderMutedCard,
-    paddingHorizontal: 12,
-  },
-
-  searchIcon: {
-    position: "absolute",
-    left: 10,
-    backgroundColor: "#141414",
-    top: 12,
-    zIndex: 1,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 16,
-    paddingVertical: 10,
-    marginLeft: 23,
-    color: colors.text,
-  },
-
-  filtersContainer: {
-    paddingHorizontal: 20,
-    marginTop: 12,
-    gap: 8,
-  },
-
-  filterButton: {
-    height: 27,
-    paddingHorizontal: 12,
-    borderRadius: 999,
-    backgroundColor: colors.background,
-    borderWidth: 1,
-    borderColor: colors.borderMutedCard,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-
-  filterButtonActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-
-  filterButtonText: {
-    color: colors.textMuted,
-    fontSize: 12,
-    fontWeight: "600",
-  },
-
-  filterButtonTextActive: {
-    color: colors.black,
-  },
-
-  requestTechnicianButton: {
-    marginTop: 24,
-    marginHorizontal: 20,
-    backgroundColor: colors.primary,
-    borderRadius: 16,
-    height: 54,
-    alignItems: "center",
-    justifyContent: "center",
-    flexDirection: "row",
-    gap: 10,
-  },
-
-  requestTechnicianButtonText: {
-    color: colors.black,
-    fontWeight: "700",
-    fontSize: 16,
-  },
-
-  contactRow: {
-    flexDirection: "row",
-    gap: 12,
-    marginHorizontal: 12,
-    marginTop: 16,
-  },
-
-  whatsappBtn: {
-    flex: 1,
-    borderColor: "#1b523d",
-    borderWidth: 1,
-    backgroundColor: "#052e1d",
-    borderRadius: 14,
-    height: 50,
-    justifyContent: "center",
-    alignItems: "center",
-    flexDirection: "row",
-    gap: 8,
-  },
-
-  phoneBtn: {
-    flex: 1,
-    borderColor: "#664a19",
-    borderWidth: 1,
-    backgroundColor: "#3b2f05",
-    borderRadius: 14,
-    height: 50,
-    justifyContent: "center",
-    alignItems: "center",
-    flexDirection: "row",
-    gap: 8,
-  },
-
-  whatsappText: {
-    color: "#34d399",
-    fontWeight: "600",
-  },
-
-  phoneText: {
-    color: colors.primary,
-    fontWeight: "600",
-  },
-
-  // Tabs
-  tabs: {
-    flexDirection: "row",
-    marginTop: 24,
-    marginHorizontal: 20,
-    backgroundColor: colors.backgroundSurface,
-    borderRadius: 14,
-    padding: 4,
-    borderWidth: 1,
-    borderColor: colors.borderMuted,
-  },
-
-  tabButton: {
-    flex: 1,
-    height: 32,
-    justifyContent: "center",
-    alignItems: "center",
-    borderRadius: 10,
-  },
-
-  activeTab: {
-    backgroundColor: colors.background,
-  },
-
-  tabText: {
-    color: colors.textMuted,
-    fontWeight: "600",
-  },
-
-  activeTabText: {
-    color: colors.white,
-    fontWeight: "400",
-  },
-
-  card: {
-    // backgroundColor: colors.backgroundSurface,
-    backgroundColor: colors.card_item,
-    marginHorizontal: 20,
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: colors.borderMutedCard,
-  },
-
-  cardTop: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-
-  cardTitle: {
-    color: colors.white,
-    fontWeight: "600",
-    flexShrink: 1,
-    maxWidth: "80%",
-  },
-
-  badge: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-  },
-
-  badgeText: {
-    fontSize: 12,
-    fontWeight: "600",
-  },
-
-  infoRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginTop: 16,
-    alignItems: "center",
-  },
-
-  infoItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-
-  infoText: {
-    color: colors.textMuted,
-    fontSize: 14,
-  },
-
-  price: {
-    color: colors.white,
-    fontWeight: "700",
-  },
-
-  fullButton: {
-    marginTop: 12,
-    backgroundColor: colors.primary,
-    paddingVertical: 12,
-    borderRadius: 10,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  fullButtonText: {
-    color: colors.black,
-    fontWeight: "800",
-    fontSize: 14,
-  },
-
-  historyCard: {
-    backgroundColor: colors.backgroundSurface,
-    marginHorizontal: 20,
-    borderRadius: 14,
-    padding: 16,
-    marginBottom: 12,
-    flexDirection: "row",
-    alignItems: "center",
-  },
-
-  historyBody: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    width: "100%",
-  },
-
-  historyLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    flex: 1,
-  },
-
-  historyDate: {
-    color: "#999",
-    marginLeft: 10,
-  },
-
-  historyPlate: {
-    flex: 1,
-    textAlign: "center",
-    color: colors.white,
-    fontWeight: "600",
-  },
-
-  historyPrice: {
-    color: "#999",
-    fontWeight: "400",
-  },
-
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.6)",
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 24,
-  },
-
-  modal: {
-    backgroundColor: colors.backgroundSurface,
-    width: "100%",
-    borderRadius: 20,
-    padding: 24,
-  },
-
-  modalTitle: {
-    color: colors.white,
-    fontSize: 20,
-    fontWeight: "700",
-  },
-
-  modalText: {
-    color: colors.textMuted,
-    marginTop: 10,
-    lineHeight: 22,
-  },
-
-  modalButton: {
-    marginTop: 24,
-    backgroundColor: colors.primary,
-    borderRadius: 14,
-    height: 50,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-
-  modalButtonText: {
-    color: colors.black,
-    fontWeight: "700",
-    fontSize: 16,
-  },
+  container: { flex: 1, backgroundColor: colors.background },
+  requestButton: { marginTop: 24, marginHorizontal: 20, backgroundColor: colors.primary, borderRadius: 16, height: 54, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 10 },
+  requestText: { color: colors.black, fontWeight: "700", fontSize: 16 },
+  contactRow: { flexDirection: "row", gap: 12, marginHorizontal: 20, marginTop: 16 },
+  contact: { flex: 1, borderWidth: 1, borderRadius: 14, height: 50, justifyContent: "center", alignItems: "center", flexDirection: "row", gap: 8 },
+  tabs: { flexDirection: "row", marginTop: 24, marginBottom: 18, marginHorizontal: 20, backgroundColor: colors.backgroundSurface, borderRadius: 14, padding: 4, borderWidth: 1, borderColor: colors.borderMuted },
+  tab: { flex: 1, minHeight: 36, justifyContent: "center", alignItems: "center", borderRadius: 10, paddingHorizontal: 3 },
+  activeTab: { backgroundColor: colors.background },
+  tabText: { color: colors.textMuted, fontWeight: "600", fontSize: 14 },
+  activeTabText: { color: colors.white, fontWeight: "600" },
+  card: { marginHorizontal: 20, marginBottom: 12, backgroundColor: colors.card_item, borderRadius: 14, borderWidth: 1, borderColor: colors.borderMutedCard, padding: 12 },
+  cardBody: { gap: 12 },
+  cardRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  grow: { flex: 1, minWidth: 0 },
+  cardTitle: { color: colors.white, fontWeight: "700", fontSize: 14 },
+  plate: { color: colors.white, fontWeight: "600", fontSize: 13, maxWidth: "32%" },
+  badge: { borderWidth: 1, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 999, maxWidth: "42%" },
+  badgeText: { fontSize: 11, fontWeight: "600" },
+  secondary: { color: colors.text, fontSize: 12 },
+  price: { color: colors.white, fontSize: 13, fontWeight: "700", maxWidth: "36%" },
+  fullButton: { marginTop: 12, backgroundColor: colors.primary, minHeight: 42, borderRadius: 10, alignItems: "center", justifyContent: "center", paddingHorizontal: 10 },
+  fullButtonText: { color: colors.black, fontWeight: "800", fontSize: 14 },
+  listLoadError: { color: "#fca5a5", marginHorizontal: 20, marginBottom: 8 },
+  empty: { color: colors.textMuted, textAlign: "center", marginTop: 20 },
+  filtersContainer: { paddingHorizontal: 20, gap: 8 },
+  filterButton: { minWidth: 76, height: 27, paddingHorizontal: 8, borderRadius: 999, borderWidth: 1, borderColor: colors.borderMutedCard, justifyContent: "center", alignItems: "center" },
+  filterActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  filterText: { color: colors.textMuted, fontSize: 12, fontWeight: "600" },
+  filterActiveText: { color: colors.black },
+  modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "center", alignItems: "center", padding: 24 },
+  modal: { backgroundColor: colors.backgroundSurface, width: "100%", borderRadius: 20, padding: 24, gap: 12 },
+  modalTitle: { color: colors.white, fontSize: 20, fontWeight: "700" },
+  modalText: { color: colors.textMuted, lineHeight: 22 },
 });
