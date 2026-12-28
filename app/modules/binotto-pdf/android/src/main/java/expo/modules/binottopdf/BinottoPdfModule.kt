@@ -1,5 +1,7 @@
 package expo.modules.binottopdf
 
+import android.content.ClipData
+import android.content.Intent
 import android.content.ContentValues
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -10,11 +12,15 @@ import android.os.Build
 import android.os.Environment
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
+import androidx.core.content.FileProvider
+import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
 
 class BinottoPdfModule : Module() {
+  private var pendingShare: Promise? = null
+  private val shareRequestCode = 8525
   private fun cached(uri: String): File {
     val root = requireNotNull(appContext.reactContext).cacheDir.canonicalFile
     val file = File(requireNotNull(Uri.parse(uri).path)).canonicalFile
@@ -43,6 +49,39 @@ class BinottoPdfModule : Module() {
         }
       }
       pages.toList()
+    }
+    AsyncFunction("shareImages") { uris: List<String>, promise: Promise ->
+      if (pendingShare != null) {
+        promise.reject("SHARE", "Compartilhamento em andamento.", null)
+      } else {
+        try {
+          val context = requireNotNull(appContext.reactContext)
+          val images = uris.map { cached(it) }
+          require(images.isNotEmpty() && images.all { it.extension.equals("png", ignoreCase = true) })
+          val contentUris = ArrayList(images.map {
+            FileProvider.getUriForFile(context, context.packageName + ".SharingFileProvider", it)
+          })
+          val send = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+            type = "image/png"
+            putParcelableArrayListExtra(Intent.EXTRA_STREAM, contentUris)
+            clipData = ClipData.newUri(context.contentResolver, "Binotto", contentUris.first()).apply {
+              contentUris.drop(1).forEach { addItem(ClipData.Item(it)) }
+            }
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+          }
+          pendingShare = promise
+          appContext.throwingActivity.startActivityForResult(Intent.createChooser(send, null), shareRequestCode)
+        } catch (e: Exception) {
+          pendingShare = null
+          promise.reject("SHARE", "Não foi possível compartilhar as imagens.", e)
+        }
+      }
+    }
+    OnActivityResult { _, (requestCode) ->
+      if (requestCode == shareRequestCode) {
+        pendingShare?.resolve(null)
+        pendingShare = null
+      }
     }
     AsyncFunction("save") { uris: List<String>, photos: Boolean ->
       val context = requireNotNull(appContext.reactContext)

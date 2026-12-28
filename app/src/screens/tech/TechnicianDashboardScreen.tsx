@@ -23,6 +23,7 @@ import { colors } from "@/theme/colors";
 import AppHeader from "@/components/common/AppHeader";
 import { formatDateKey, formatHour } from "@/utils/date";
 import { formatMoneyOrDash } from "@/utils/currency";
+import { getVehicleName } from "@/utils/vehicle";
 import { ErrorAlert } from "@/components/common/ErrorAlert";
 import { useTranslation } from "react-i18next";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -795,7 +796,7 @@ export default function TechnicianDashboardScreen() {
             }
             renderItem={({ item: service }) => {
               const vehicle = service.primeiro_veiculo;
-              const model = vehicle?.modelo?.trim() || vehicle?.marca_modelo?.trim() || service.modelo?.trim() || "—";
+              const model = getVehicleName(vehicle, service);
               const plate = vehicle?.placa?.trim() || service.placa?.trim() || "—";
               const date = (service.data_inicio || service.data_servico || service.created_at)?.match(/^(\d{4})-(\d{2})-(\d{2})/);
               const shortDate = date ? `${date[3]}/${date[2]}/${date[1].slice(-2)}` : "—";
@@ -811,7 +812,7 @@ export default function TechnicianDashboardScreen() {
                     <Calendar size={14} color={colors.textMuted} />
                     <Text style={styles.historyDate}>{shortDate}</Text>
                   </View>
-                  <Text style={styles.historyModel} numberOfLines={1}>{model}</Text>
+                  <Text style={styles.historyModel} numberOfLines={2}>{model}</Text>
                   <Text style={styles.historyPlate} numberOfLines={1}>{plate}</Text>
                   <Text style={styles.historyPrice} numberOfLines={1}>
                     {formatMoneyOrDash(service.valor_total, service.moeda, locale)}

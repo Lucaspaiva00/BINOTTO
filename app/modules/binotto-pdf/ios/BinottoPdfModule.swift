@@ -38,6 +38,32 @@ public class BinottoPdfModule: Module {
         }
       }
     }
+    // Share every rendered page together, only when the technician chooses Image.
+    AsyncFunction("shareImages") { (uris: [String], promise: Promise) in
+      do {
+        let files = try uris.map(cached)
+        guard !files.isEmpty, files.allSatisfy({ $0.pathExtension.lowercased() == "png" && FileManager.default.isReadableFile(atPath: $0.path) }) else {
+          throw CocoaError(.fileReadInvalidFileName)
+        }
+        DispatchQueue.main.async {
+          guard var presenter = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+            .first(where: { $0.activationState == .foregroundActive })?.windows.first(where: { $0.isKeyWindow })?.rootViewController
+          else { promise.reject("SHARE", "Tela indisponível."); return }
+          while let next = presenter.presentedViewController { presenter = next }
+          let share = UIActivityViewController(activityItems: files, applicationActivities: nil)
+          if let popover = share.popoverPresentationController {
+            popover.sourceView = presenter.view
+            popover.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 1, height: 1)
+            popover.permittedArrowDirections = []
+          }
+          share.completionWithItemsHandler = { _, _, _, error in
+            if let error = error { promise.reject("SHARE", error.localizedDescription) }
+            else { promise.resolve(nil) }
+          }
+          presenter.present(share, animated: true)
+        }
+      } catch { promise.reject("PDF_FILE", error.localizedDescription) }
+    }
     AsyncFunction("save") { (uris: [String], photos: Bool, promise: Promise) in
       do {
         let files = try uris.map(cached)

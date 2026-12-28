@@ -749,6 +749,7 @@ export default function TechnicianNewInspectionScreen() {
             onStart={handleStartCar}
             onSave={() => void handleCreateInspection()}
             onPdf={() => void handleCreateInspection(true)}
+            pdfLabel={t("technicianInspectionPdf.saveAndGenerate")}
             starting={loadingStartCar}
             saving={loadingCreateInspection}
           />

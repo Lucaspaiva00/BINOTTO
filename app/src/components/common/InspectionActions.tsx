@@ -3,13 +3,14 @@ import { useTranslation } from "react-i18next";
 import { colors } from "@/theme/colors";
 import { Text } from "./Text";
 
-export function InspectionActions({ onStart, onSave, onPdf, starting = false, saving = false, pdfDisabled = false }: {
+export function InspectionActions({ onStart, onSave, onPdf, starting = false, saving = false, pdfDisabled = false, pdfLabel }: {
   onStart?: () => void;
   onSave: () => void;
   onPdf: () => void;
   starting?: boolean;
   saving?: boolean;
   pdfDisabled?: boolean;
+  pdfLabel?: string;
 }) {
   const { t } = useTranslation();
   const busy = starting || saving;
@@ -24,7 +25,7 @@ export function InspectionActions({ onStart, onSave, onPdf, starting = false, sa
         <Text style={styles.label}>{t("inspectionActions.save")}</Text>
       </Pressable>
       <Pressable accessibilityRole="button" onPress={onPdf} disabled={busy || pdfDisabled} style={[styles.button, styles.pdf]}>
-        <Text style={[styles.label, styles.pdfLabel]}>{t("inspectionActions.pdf")}</Text>
+        <Text style={[styles.label, styles.pdfLabel]}>{pdfLabel ?? t("inspectionActions.pdf")}</Text>
       </Pressable>
     </View>
     {saving && <ActivityIndicator color={colors.primary} />}

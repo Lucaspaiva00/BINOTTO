@@ -1,6 +1,7 @@
 {
   "vehicleReference": {"placa": "Inserisci targa e modello.", "chassi": "Inserisci telaio e modello.", "ambos": "Inserisci targa, telaio e modello.", "observations": "Note"},
   "inspectionSummary": { "camera": "Foto", "upload": "Carica", "glue": "Colla", "aluminum": "Alluminio", "total": "Totale del pezzo", "newPart": "Nuovo", "piece": "Pezzo", "smallImpacts": "<25 mm", "largeImpacts": ">25 mm", "dents": "Ammaccature" },
+  "technicianInspectionPdf": {"saveAndGenerate": "Salva + genera PDF", "forward": "Condividi", "chooseFormat": "In quale formato condividere?", "pdf": "PDF", "image": "Immagine", "cancel": "Annulla", "close": "Chiudi", "title": "Anteprima della perizia", "loading": "Caricamento PDF", "shareError": "Impossibile condividere il documento.", "page": "Pagina {{number}}"},
   "inspectionActions": { "save": "Salva perizia", "pdf": "Genera PDF", "start": "Avvia veicolo" },
   "accountEntry": {
     "choose": "Scegli il tuo profilo",

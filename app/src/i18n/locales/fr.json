@@ -1,6 +1,7 @@
 {
   "vehicleReference": {"placa": "Saisissez la plaque et le modèle.", "chassi": "Saisissez le VIN et le modèle.", "ambos": "Saisissez la plaque, le VIN et le modèle.", "observations": "Observations"},
   "inspectionSummary": { "camera": "Photo", "upload": "Importer", "glue": "Colle", "aluminum": "Aluminium", "total": "Total de la pièce", "newPart": "Neuf", "piece": "Pièce", "smallImpacts": "<25 mm", "largeImpacts": ">25 mm", "dents": "Bosses" },
+  "technicianInspectionPdf": {"saveAndGenerate": "Enregistrer + générer PDF", "forward": "Partager", "chooseFormat": "Dans quel format partager ?", "pdf": "PDF", "image": "Image", "cancel": "Annuler", "close": "Fermer", "title": "Aperçu de l’expertise", "loading": "Chargement du PDF", "shareError": "Impossible de partager le document.", "page": "Page {{number}}"},
   "inspectionActions": { "save": "Enregistrer l’expertise", "pdf": "Générer le PDF", "start": "Démarrer le véhicule" },
   "accountEntry": {
     "choose": "Choisissez votre profil",
