@@ -26,7 +26,7 @@
         "NSUserNotificationsUsageDescription": "Permita notificações para receber atualizações importantes sobre o status das suas solicitações de serviços."
       },
       "appleTeamId": "H8Y8NDU7D5",
-      "buildNumber": "37"
+      "buildNumber": "38"
     },
     "android": {
       "package": "com.binotto.mobile",
