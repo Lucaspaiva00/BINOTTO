@@ -29,6 +29,9 @@ import { formatMoneyOrDash } from "@/utils/currency";
 import LegendDot from "@/components/common/LegendDot";
 import { REPAIR_COLORS } from "@/theme/repairColors";
 import CarDiagram from "@/components/common/CarDiagram";
+import { InspectionLegend } from "@/components/common/InspectionLegend";
+import InspectionSummary from "@/components/common/InspectionSummary";
+import { useAppSettings } from "@/hooks/useAppSettings";
 import {
   CAR_PARTS,
   createInitialPartsState,
@@ -66,6 +69,7 @@ export default function TechnicianInspectionDetailsScreen() {
   const navigation = useNavigation<any>();
   const { locale } = useLanguage();
   const { t } = useTranslation();
+  const settings = useAppSettings();
   const route = useRoute<any>();
   const inspectionId = route.params?.inspectionId;
   const { backTo, backToParams } = route.params;
@@ -317,11 +321,8 @@ const displayOrder: RepairType[] = [
           </Text> */}
           <View style={styles.diagramWrap}>
             <View style={styles.carFrame}>
-              <View style={[styles.wheel, styles.wheelFrontLeft]} />
-              <View style={[styles.wheel, styles.wheelFrontRight]} />
-              <View style={[styles.wheel, styles.wheelRearLeft]} />
-              <View style={[styles.wheel, styles.wheelRearRight]} />
               <CarDiagram
+                separated
                 partsState={partsState}
                 selectedPartId={selectedPartId}
                 setSelectedPartId={(id) => {
@@ -333,35 +334,13 @@ const displayOrder: RepairType[] = [
               />
             </View>
           </View>
-          <View style={styles.legendRow}>
-            <LegendDot color={REPAIR_COLORS.PDR} label={t("repairTypes.PDR")} />
-
-            <LegendDot
-              color={REPAIR_COLORS.PINTURA}
-              label={t("repairTypes.PINTURA")}
-            />
-
-            <LegendDot
-              color={REPAIR_COLORS.TROCA}
-              label={t("repairTypes.TROCA")}
-            />
-
-            <LegendDot
-              color={REPAIR_COLORS.ALUMINIO_PDR}
-              label={t("repairTypes.ALUMINIO_PDR")}
-            />
-
-            <LegendDot
-              color={REPAIR_COLORS.ALUMINIO_PINTURA}
-              label={t("repairTypes.ALUMINIO_PINTURA")}
-            />
-
-            <LegendDot
-              color={REPAIR_COLORS.SEM_DANO}
-              label={t("repairTypes.SEM_DANO")}
-            />
-          </View>
+          <InspectionLegend />
         </View>
+
+        <InspectionSummary
+          parts={Object.fromEntries(Object.entries(partsState).filter(([, part]) => part.avaliada !== false))}
+          visible={settings?.resumo ?? {}} onSelectPart={openPartModal}
+        />
 
         {!showStatusSummary ? (
           <TouchableOpacity
@@ -645,7 +624,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   carFrame: {
-    width: 300,
+    width: "100%", maxWidth: 300,
     height: "100%",
     alignSelf: "center",
     position: "relative",

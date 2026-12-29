@@ -29,6 +29,8 @@ import { formatMoneyOrDash } from "@/utils/currency";
 import LegendDot from "@/components/common/LegendDot";
 import { REPAIR_COLORS } from "@/theme/repairColors";
 import CarDiagram from "@/components/common/CarDiagram";
+import { InspectionLegend } from "@/components/common/InspectionLegend";
+import InspectionSummary from "@/components/common/InspectionSummary";
 import {
   CAR_PARTS,
   createInitialPartsState,
@@ -253,11 +255,8 @@ export default function WorkshopInspectionDetailsScreen() {
         <View style={styles.carMapCard}>
           <View style={styles.diagramWrap}>
             <View style={styles.carFrame}>
-              <View style={[styles.wheel, styles.wheelFrontLeft]} />
-              <View style={[styles.wheel, styles.wheelFrontRight]} />
-              <View style={[styles.wheel, styles.wheelRearLeft]} />
-              <View style={[styles.wheel, styles.wheelRearRight]} />
               <CarDiagram
+                separated
                 partsState={partsState}
                 selectedPartId={selectedPartId}
                 setSelectedPartId={(id) => {
@@ -269,15 +268,13 @@ export default function WorkshopInspectionDetailsScreen() {
               />
             </View>
           </View>
-          <View style={styles.legendRow}>
-            <LegendDot color={REPAIR_COLORS.PDR} label={t("repairTypes.PDR")} />
-            <LegendDot color={REPAIR_COLORS.PINTURA} label={t("repairTypes.PINTURA")} />
-            <LegendDot color={REPAIR_COLORS.TROCA} label={t("repairTypes.TROCA")} />
-            <LegendDot color={REPAIR_COLORS.ALUMINIO_PDR} label={t("repairTypes.ALUMINIO_PDR")} />
-            <LegendDot color={REPAIR_COLORS.ALUMINIO_PINTURA} label={t("repairTypes.ALUMINIO_PINTURA")} />
-            <LegendDot color={REPAIR_COLORS.SEM_DANO} label={t("repairTypes.SEM_DANO")} />
-          </View>
+          <InspectionLegend />
         </View>
+
+        <InspectionSummary
+          parts={Object.fromEntries(Object.entries(partsState).filter(([, part]) => part.avaliada !== false))}
+          visible={{ tipo_reparo: true, fotos: false }}
+        />
 
         <View>
           <View style={styles.summaryAlterationsCard}>
@@ -375,7 +372,7 @@ const styles = StyleSheet.create({
   generatePdfButtonText: { color: colors.black, fontWeight: "800", fontSize: 15 },
   carMapCard: { borderRadius: 16, padding: 12, backgroundColor: colors.card_item, borderColor: colors.borderMutedCard, borderWidth: 1 },
   diagramWrap: { height: 400, borderRadius: 12, position: "relative", overflow: "hidden" },
-  carFrame: { width: 300, height: "100%", alignSelf: "center", position: "relative" },
+  carFrame: { width: "100%", maxWidth: 300, height: "100%", alignSelf: "center", position: "relative" },
   wheel: { position: "absolute", width: 26, height: 42, borderRadius: 14, backgroundColor: "#222A36" },
   wheelFrontLeft: { left: 8, top: 46 },
   wheelFrontRight: { right: 8, top: 46 },

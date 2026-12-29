@@ -27,6 +27,9 @@ import InfiniteImageCarousel from "@/components/common/InfiniteImageCarousel";
 import { useTranslation } from "react-i18next";
 import AppHeader from "@/components/common/AppHeader";
 import CarDiagram from "@/components/common/CarDiagram";
+import { InspectionLegend } from "@/components/common/InspectionLegend";
+import InspectionSummary from "@/components/common/InspectionSummary";
+import { useAppSettings } from "@/hooks/useAppSettings";
 import EmptyState from "@/components/common/EmptyState";
 import TechnicianManagementService from "@/services/TechnicianManagementService";
 import {
@@ -37,7 +40,6 @@ import {
 import { REPAIR_COLORS } from "@/theme/repairColors";
 import ImageViewerModal from "@/components/common/ImageViewerModal";
 import { GLOBAL } from "@/constants/global";
-import LegendDot from "@/components/common/LegendDot";
 import { FileDown } from "lucide-react-native";
 import InspectionModalVisualizer from "@/components/common/InspectionModalVisualizer";
 
@@ -55,6 +57,7 @@ const hasRelevantData = (repair: any): boolean => {
 export default function TechnicianCompleteCarScreen() {
   const navigation = useNavigation<any>();
   const { t } = useTranslation();
+  const settings = useAppSettings();
   const route = useRoute<any>();
   const serviceId = route.params?.serviceId;
 
@@ -241,11 +244,8 @@ export default function TechnicianCompleteCarScreen() {
           <View style={styles.carMapCard}>
             <View style={styles.diagramWrap}>
               <View style={styles.carFrame}>
-                <View style={[styles.wheel, styles.wheelFrontLeft]} />
-                <View style={[styles.wheel, styles.wheelFrontRight]} />
-                <View style={[styles.wheel, styles.wheelRearLeft]} />
-                <View style={[styles.wheel, styles.wheelRearRight]} />
                 <CarDiagram
+                  separated
                   partsState={partsState}
                   selectedPartId={selectedPartId}
                   setSelectedPartId={(id) => {
@@ -257,33 +257,13 @@ export default function TechnicianCompleteCarScreen() {
               </View>
             </View>
 
-            <View style={styles.legendRow}>
-              <LegendDot
-                color={REPAIR_COLORS.PDR}
-                label={t("repairTypes.PDR")}
-              />
-              <LegendDot
-                color={REPAIR_COLORS.PINTURA}
-                label={t("repairTypes.PINTURA")}
-              />
-              <LegendDot
-                color={REPAIR_COLORS.TROCA}
-                label={t("repairTypes.TROCA")}
-              />
-              <LegendDot
-                color={REPAIR_COLORS.ALUMINIO_PDR}
-                label={t("repairTypes.ALUMINIO_PDR")}
-              />
-              <LegendDot
-                color={REPAIR_COLORS.ALUMINIO_PINTURA}
-                label={t("repairTypes.ALUMINIO_PINTURA")}
-              />
-              <LegendDot
-                color={REPAIR_COLORS.SEM_DANO}
-                label={t("repairTypes.SEM_DANO")}
-              />
-            </View>
+            <InspectionLegend />
           </View>
+
+          <InspectionSummary
+            parts={Object.fromEntries(Object.entries(partsState).filter(([, part]) => part.avaliada !== false))}
+            visible={settings?.resumo ?? {}} onSelectPart={openVisualizeModal}
+          />
 
           {photosOficina?.length > 0 && (
             <InfiniteImageCarousel
@@ -501,7 +481,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   carFrame: {
-    width: 300,
+    width: "100%", maxWidth: 300,
     height: "100%",
     alignSelf: "center",
     position: "relative",
