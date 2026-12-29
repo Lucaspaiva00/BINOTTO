@@ -1,5 +1,7 @@
 import { PdfPreview, type PdfDocument } from "@/components/ui/pdf-preview";
 import { useState, type SetStateAction } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
+import { useListState } from "@/hooks/useListState";
 import { getApiErrorMessage } from "@/utils/getApiErrorMessage";
 import { FileText } from "lucide-react";
 import { toast } from "sonner";
@@ -53,7 +55,10 @@ export function InvoiceFooter({ invoicesOnly, selection, totals, kind, loading, 
   const [preview, setPreview] = useState<PdfDocument>();
   const [draft, setDraft] = useState<{ token: string; number: string; ids: number[] }>();
   const [number, setNumber] = useState("");
-  const [confirmed, setConfirmed] = useState("");
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [, setInvoiceTab] = useListState<string>("faturas:tab", "saida");
+  const [, setInvoicePage] = useListState<number>(`faturas:${kind}:page`, 1);
   const [confirming, setConfirming] = useState(false);
   const selected: InvoiceTotals = {};
   for (const item of selection.values()) {
@@ -72,7 +77,6 @@ export function InvoiceFooter({ invoicesOnly, selection, totals, kind, loading, 
       setPreview(pdfDocument(data));
       setDraft({ token: data.token, number: data.numero_fatura, ids });
       setNumber(data.numero_fatura);
-      setConfirmed("");
     } catch (error) {
       toast.error(getApiErrorMessage(error));
     } finally { setBusy(false); }
@@ -90,18 +94,20 @@ export function InvoiceFooter({ invoicesOnly, selection, totals, kind, loading, 
     setPreview(undefined);
     setDraft(undefined);
     setNumber("");
-    setConfirmed("");
   }
   async function confirm() {
-    if (!draft || !number.trim() || number.trim() !== draft.number || confirmed || busy || confirming) return;
+    if (!draft || !number.trim() || number.trim() !== draft.number || busy || confirming) return;
     setConfirming(true);
     try {
       const { data } = await api.post<InvoiceResponse>("/faturas/consolidada/confirmar", { token: draft.token });
-      setPreview(pdfDocument(data));
-      setConfirmed(data.numero_fatura);
+      setPreview(undefined);
       setDraft(undefined);
+      setNumber("");
+      setInvoiceTab(kind);
+      setInvoicePage(1);
       clear();
       onConfirmed();
+      if (location.pathname !== "/financeiro") navigate("/financeiro");
       toast.success(`Fatura ${data.numero_fatura} confirmada.`);
     } catch (error) {
       toast.error(getApiErrorMessage(error));
@@ -123,10 +129,10 @@ export function InvoiceFooter({ invoicesOnly, selection, totals, kind, loading, 
         <FileText className="size-4" />{busy ? "Gerando PDF…" : "Gerar fatura"}
       </Button>}
       <PdfPreview document={preview} onClose={closePreview}
-        title={confirmed ? `Fatura ${confirmed}` : "Prévia da fatura"}
+        title="Prévia da fatura"
         busy={busy || confirming}
-        shareDisabled={!confirmed && (!draft?.number || draft.number !== number.trim())}
-        controls={confirmed ? <span className="text-sm font-semibold text-green-700">Fatura confirmada: {confirmed}</span> : draft && <>
+        shareDisabled={!draft?.number || draft.number !== number.trim()}
+        controls={draft && <>
           <label htmlFor="invoice-confirm-number" className="text-sm font-medium">Nº da fatura</label>
           <input id="invoice-confirm-number" type="text" value={number} maxLength={100}
             onChange={event => setNumber(event.target.value)} placeholder="Ex.: 73/2026"
@@ -134,7 +140,7 @@ export function InvoiceFooter({ invoicesOnly, selection, totals, kind, loading, 
           {(!draft.number || number.trim() !== draft.number) && <Button variant="outline"
             disabled={!number.trim() || busy || confirming} onClick={() => void prepare(draft.ids, number.trim())}>Atualizar prévia</Button>}
         </>}
-        confirmAction={!confirmed && <Button
+        confirmAction={<Button
           disabled={!draft || !draft.number || number.trim() !== draft.number || busy || confirming}
           onClick={() => void confirm()}>{confirming ? "Confirmando…" : "Confirmar"}</Button>}
       />

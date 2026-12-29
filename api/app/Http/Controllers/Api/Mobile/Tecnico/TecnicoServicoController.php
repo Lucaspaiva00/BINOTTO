@@ -124,9 +124,19 @@ class TecnicoServicoController extends Controller
 
         $query->orderByDesc('created_at');
 
+        $page = $query->paginate(10);
+        $page->through(function (Servico $service) {
+            $data = $service->toArray();
+            if (in_array($service->status, [ServicoStatusEnum::CONCLUIDO, ServicoStatusEnum::FINALIZADO], true)) {
+                // valor_total é o valor da reparação, não inclui desmontagem.
+                // A lista de concluídos do próprio técnico sempre mostra este valor.
+                $data['valor_total'] = $service->valor_total;
+            }
+            return $data;
+        });
         return response()->json([
             'success' => true,
-            'data' => $query->paginate(10),
+            'data' => $page,
         ]);
     }
 
@@ -1332,9 +1342,8 @@ class TecnicoServicoController extends Controller
             }
 
             $config = $servico->precos_detalhados;
-            $allowed = (request()->attributes->get('precos_tecnico')['oficina_carro'] ?? false)
-                && (! is_array($config)
-                || (\App\Support\ServicoPrecos::paraPerfil($config, 'TECNICO')['oficina_carro'] ?? null) !== null);
+            $allowed = ! is_array($config)
+                || (\App\Support\ServicoPrecos::paraPerfil($config, 'TECNICO')['oficina_carro'] ?? null) !== null;
             $pdf = Pdf::loadView('pdf.executado', ['servico' => $servico, 'podeVerValor' => $allowed]);
 
             return $pdf->download("relatorio-executado-{$servico->id}.pdf");

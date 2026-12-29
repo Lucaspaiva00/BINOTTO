@@ -475,7 +475,7 @@ export function Receivables({ invoicesOnly = false }: { invoicesOnly?: boolean }
                       }} />
                   </TableCell>
                 {invoicesOnly ? <>
-                  <InvoiceData record={r} columns={invoiceColumns} combineVat={invoiceShowVat} />
+                  <InvoiceData record={r} columns={invoiceColumns} combineVat={invoiceShowVat} onOpen={() => setViewing(r)} />
 
                 </> : <>
                   {columns.map(id => {

@@ -26,7 +26,7 @@ export default function InspectionSummary({ parts, onSelectPart, visible }: Prop
       <View>
         <View style={[styles.row, styles.header]}>
           <Text style={styles.piece}>{t("inspectionSummary.piece")}</Text>
-          <Text style={styles.repair}>{t("inspectionModal.repairType")}</Text>
+          {visible?.tipo_reparo !== false && <Text style={styles.repair}>{t("inspectionModal.repairType")}</Text>}
           {show("amassados") && <Text style={styles.metric}>{t("inspectionSummary.dents", "Amassados")}</Text>}
           {show("menor_25") && <Text style={styles.metric}>{t("inspectionSummary.smallImpacts")}</Text>}
           {show("de_25_a_50") && <Text style={styles.metric}>25–50 mm</Text>}
@@ -37,7 +37,7 @@ export default function InspectionSummary({ parts, onSelectPart, visible }: Prop
           {show("porcentagem") && <Text style={styles.metric}>%</Text>}
           {show("ut") && <Text style={styles.metric}>UT</Text>}
           {show("valor_peca") && <Text style={styles.metric}>{t("inspectionSummary.total")}</Text>}
-          <Text style={styles.metric}>{t("inspectionModal.photos")}</Text>
+          {visible?.fotos !== false && <Text style={styles.metric}>{t("inspectionModal.photos")}</Text>}
         </View>
         {rows.map(id => {
           const part = parts[id];
@@ -47,10 +47,10 @@ export default function InspectionSummary({ parts, onSelectPart, visible }: Prop
               disabled={!onSelectPart} style={styles.piece} onPress={() => onSelectPart?.(id)}>
               <Text style={styles.pieceText}>{label}</Text>
             </Pressable>
-            <View style={[styles.repair, styles.repairCell]}>
+            {visible?.tipo_reparo !== false && <View style={[styles.repair, styles.repairCell]}>
               <View style={[styles.dot, { backgroundColor: REPAIR_COLORS[part.tipoReparo] }]} />
               <Text style={styles.text}>{t(`repairTypes.${part.tipoReparo}`)}</Text>
-            </View>
+            </View>}
             {show("amassados") && <Text style={styles.metric}>{part.quantidadeAmassados || ((part.especificacoes?.amassadosMenor25 ?? part.quantidadeImpactosMenor25 ?? 0) + (part.especificacoes?.amassados25a50 ?? 0) + (part.especificacoes?.amassadosMaior50 ?? 0))}</Text>}
             {show("menor_25") && <Text style={styles.metric}>{part.especificacoes?.amassadosMenor25 ?? part.quantidadeImpactosMenor25 ?? "—"}</Text>}
             {show("de_25_a_50") && <Text style={styles.metric}>{part.especificacoes?.amassados25a50 ?? "—"}</Text>}
@@ -61,7 +61,7 @@ export default function InspectionSummary({ parts, onSelectPart, visible }: Prop
             {show("porcentagem") && <Text style={styles.metric}>{part.especificacoes?.percentual == null ? "—" : `${part.especificacoes.percentual}%`}</Text>}
             {show("ut") && <Text style={styles.metric}>{part.especificacoes?.ut ?? "—"}</Text>}
             {show("valor_peca") && <Text style={styles.metric}>{part.tipoReparo === "TROCA" ? t("inspectionSummary.newPart") : part.especificacoes?.total ?? "—"}</Text>}
-            <Text style={styles.metric}>{part.fotos?.length ?? 0}</Text>
+            {visible?.fotos !== false && <Text style={styles.metric}>{part.fotos?.length ?? 0}</Text>}
           </View>;
         })}
       </View>

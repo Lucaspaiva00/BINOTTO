@@ -12,7 +12,6 @@ import { DateInput } from "@/components/ui/date-input";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 import { serviceRepairSwatch } from "@/constants/repairTypes";
 import { getServiceVehicleView } from "@/constants/serviceVehicleView";
 import { VehiclePhotoCard } from "./VehiclePhotoCard";
@@ -174,20 +173,19 @@ export function ServiceAdminForm({ value, onChange, workshops, technicians, part
   );
 
   const priceGrid = pricingFirst
-    ? "grid-cols-[9rem_minmax(9rem,1fr)_5.5rem_minmax(19rem,1.8fr)]"
-    : "grid-cols-[9rem_minmax(9rem,1fr)_5.5rem_minmax(19rem,1.8fr)_minmax(10rem,1fr)_5.5rem]";
+    ? "grid-cols-[9rem_minmax(9rem,1fr)_minmax(19rem,1.8fr)]"
+    : "grid-cols-[9rem_minmax(9rem,1fr)_minmax(19rem,1.8fr)_minmax(10rem,1fr)]";
   const pricing = (
     <section className="rounded-2xl border border-border bg-card p-5 space-y-4 [&_input]:text-right [&_input]:tabular-nums">
       <h2 className="font-semibold flex items-center gap-2"><CircleDollarSign className="h-5 w-5"/>Precificação</h2>
 
       <div className="overflow-x-auto">
-        <div className={pricingFirst ? "min-w-[760px] space-y-2" : "min-w-[980px] space-y-2"}>
+        <div className={pricingFirst ? "min-w-[620px] space-y-2" : "min-w-[820px] space-y-2"}>
           <div className={`grid ${priceGrid} items-center gap-3 border-b pb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground`}>
             <span aria-hidden="true" />
             <span>Fatura</span>
-            <span className="text-center">Visível</span>
             <span>Técnico</span>
-            {!pricingFirst && <><span>Sugestão Técnico</span><span className="text-center">Visível</span></>}
+            {!pricingFirst && <span>Sugestão Técnico</span>}
           </div>
 
           {(["carro", "desmontagem"] as const).map(item => {
@@ -220,14 +218,6 @@ export function ServiceAdminForm({ value, onChange, workshops, technicians, part
                 )}
               </div>
 
-              <div className="flex justify-center">
-                <Switch
-                  aria-label={`Fatura visível — ${heading}`}
-                  checked={office.visivel_app}
-                  onCheckedChange={checked => updatePrice(officeKey, { visivel_app: checked })}
-                />
-              </div>
-
               <div className="flex items-center gap-2">
                 <div className="flex shrink-0 rounded-md border p-0.5">
                   <Button
@@ -257,25 +247,9 @@ export function ServiceAdminForm({ value, onChange, workshops, technicians, part
                   value={formatted(calculated?.tecnico)}
                   title="Valor do técnico em dinheiro"
                 />}
-                <label className="flex items-center gap-2 text-xs">
-                <Switch
-                  aria-label={`Preço do técnico visível para a oficina — ${heading}`}
-                  checked={tech.visivel_app}
-                  onCheckedChange={checked => updatePrice(techKey, { visivel_app: checked })}
-                />
-                Mostrar à oficina
-                </label>
               </div>
 
-              {!pricingFirst && <><CurrencyInput aria-label={`Sugestão técnico — ${heading}`} value={parseAmount(suggestion.valor)} onChange={amount => updatePrice(suggestionKey, { tipo: "valor", valor: String(amount) })} />
-
-              <div className="flex justify-center">
-                <Switch
-                  aria-label={`Sugestão técnico visível — ${heading}`}
-                  checked={suggestion.habilitado_preenchimento_app}
-                  onCheckedChange={checked => updatePrice(suggestionKey, { habilitado_preenchimento_app: checked })}
-                />
-              </div></>}
+              {!pricingFirst && <><CurrencyInput aria-label={`Sugestão técnico — ${heading}`} value={parseAmount(suggestion.valor)} onChange={amount => updatePrice(suggestionKey, { tipo: "valor", valor: String(amount) })} /></>}
             </div>;
           })}
 

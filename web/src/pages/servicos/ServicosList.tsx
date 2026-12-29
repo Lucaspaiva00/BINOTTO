@@ -26,7 +26,7 @@ import type { Service, ServiceStatus } from "@/types/service";
 import type { UserSelectionItem } from "@/types/user";
 
 const PER_PAGE = 20;
-const DELETABLE_STATUSES: ServiceStatus[] = ["aguardando", "aceito", "cancelado"];
+const DELETABLE_STATUSES: ServiceStatus[] = ["em_breve", "aguardando", "aceito", "cancelado"];
 const LIST_STATUSES = Object.keys(SERVICE_STATUS_LABEL) as ServiceStatus[];
 
 function ServiceActions({ service, open, deleting, onOpenChange, onEdit, onDelete }: {
@@ -86,7 +86,7 @@ function ServiceActions({ service, open, deleting, onOpenChange, onEdit, onDelet
             <button type="button" className="flex w-full items-center rounded px-3 py-2 text-sm hover:bg-accent" onClick={() => { onOpenChange(false); void downloadServicePdf(service.id); }}>
               <FileText className="mr-2 h-4 w-4" />Gerar PDF
             </button>
-            <button type="button" disabled={deleting || !canDelete} title={canDelete ? "Excluir serviço" : "Exclusão disponível apenas para serviços abertos, aceitos ou cancelados"} className="flex w-full items-center rounded px-3 py-2 text-sm text-destructive hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40" onClick={() => { onOpenChange(false); onDelete(); }}>
+            <button type="button" disabled={deleting || !canDelete} title={canDelete ? "Excluir serviço" : "Exclusão disponível apenas para serviços em breve, aguardando, aceitos ou cancelados"} className="flex w-full items-center rounded px-3 py-2 text-sm text-destructive hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40" onClick={() => { onOpenChange(false); onDelete(); }}>
               <Trash2 className="mr-2 h-4 w-4" />Deletar
             </button>
           </div>

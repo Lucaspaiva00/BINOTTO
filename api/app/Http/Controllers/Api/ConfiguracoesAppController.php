@@ -32,7 +32,7 @@ final class ConfiguracoesAppController extends Controller
             } elseif (is_array($options)) {
                 $rules[$group] = ['required', 'array:'.implode(',', array_keys($options))];
                 foreach ($options as $key => $_) {
-                    $rules["$group.$key"] = ['required', 'boolean'];
+                    $rules["$group.$key"] = ['resumo' === $group && in_array($key, ['tipo_reparo', 'fotos'], true) ? 'sometimes' : 'required', 'boolean'];
                 }
             } else {
                 $rules[$group] = ['required', 'boolean'];
@@ -43,6 +43,7 @@ final class ConfiguracoesAppController extends Controller
             if ($group === 'oficinas') {
                 $options[$group] = array_map('intval', $options[$group]);
             } else {
+                if ($group === 'resumo') $options[$group] = array_replace(ConfiguracoesApp::read($user)['resumo'], $options[$group]);
                 $options[$group] = is_array($value)
                     ? array_map('boolval', $options[$group]) : (bool) $options[$group];
             }

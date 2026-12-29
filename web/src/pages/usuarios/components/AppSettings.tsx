@@ -11,7 +11,7 @@ type Settings = { dashboard: Flags } | { resumo: Flags; precos: Flags; todas_ofi
 type Client = { id: number; name: string | null };
 const summary = {
   amassados: "Número de amassados", menor_25: "< 25", de_25_a_50: "25–50", maior_50: "> 50",
-  cola: "Cola", aluminio: "Alumínio", pintura: "Pintura", porcentagem: "Porcentagem", ut: "UT", valor_peca: "Valor da peça",
+  cola: "Cola", aluminio: "Alumínio", pintura: "Pintura", porcentagem: "Porcentagem", ut: "UT", valor_peca: "Valor da peça", tipo_reparo: "Tipo de reparo", fotos: "Fotos",
 };
 const prices = { oficina: "Preço da oficina", tecnico: "Preço para o técnico", tecnico_sugestao: "Sugestão do técnico" };
 
@@ -79,7 +79,7 @@ export default function AppSettings({ userId, technician }: { userId: number; te
       <div className="grid items-stretch gap-4 lg:grid-cols-2">
       <section className="min-w-0 space-y-2 rounded-lg border p-4">
         <h2 className="font-semibold">Clientes autorizados</h2>
-          <Input type="search" placeholder="Buscar por cliente ou código" aria-label="Buscar cliente" value={filter} onChange={e => setFilter(e.target.value)} />
+          <Input className="block w-full min-w-0 max-w-none" type="search" placeholder="Buscar por cliente ou código" aria-label="Buscar cliente" value={filter} onChange={e => setFilter(e.target.value)} />
           <div className="grid max-h-48 overflow-y-auto rounded-lg border p-2">
             {visible.map(client => <label key={client.id} className="flex cursor-pointer items-center gap-2 rounded p-2 text-sm hover:bg-muted">
               <input type="checkbox" checked={settings.todas_oficinas || settings.oficinas.includes(client.id)}
@@ -99,7 +99,7 @@ export default function AppSettings({ userId, technician }: { userId: number; te
       </div>
       <section className="border-t pt-4">
         <h2 className="font-semibold">Precificação</h2>
-        <p className="text-sm text-muted-foreground">Os valores também precisam estar liberados no serviço.</p>
+        <p className="text-sm text-muted-foreground">Estas opções controlam somente a Nova Perícia do técnico. O preço da reparação continua visível em Concluídos.</p>
         <div className="mt-3 grid gap-4 md:grid-cols-2">
           {Object.entries({ carro: "Reparação", desmontagem: "Desmontagem" }).map(([item, name]) =>
             <fieldset key={item} className="rounded-lg border px-4 pb-2">

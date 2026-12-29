@@ -1,5 +1,6 @@
 import type { Dispatch, SetStateAction } from "react";
 import { CircleDollarSign, Send, Users } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { TableCell, TableHead } from "@/components/ui/table";
 import { INVOICE_COLUMNS } from "@/constants/tablePreferences";
 import type { Payable, Receivable } from "@/types/finance";
@@ -52,10 +53,11 @@ export function IncomingStatus({ record }: { record: Payable }) {
     </TableCell>)}</>;
 }
 
-export function InvoiceData({ record, columns, combineVat = false }: {
+export function InvoiceData({ record, columns, combineVat = false, onOpen }: {
   record: Payable | Receivable;
   columns: (keyof typeof INVOICE_COLUMNS)[];
   combineVat?: boolean;
+  onOpen?: () => void;
 }) {
   const incoming = "amountDue" in record;
   const formatCurrency = (value: number) => amount(record.currency || "EUR", Math.round(value * 100));
@@ -63,7 +65,7 @@ export function InvoiceData({ record, columns, combineVat = false }: {
     date: formatDate(record.issueDate ?? record.serviceDate ?? record.launchDate ?? record.dueDate),
     number: record.invoiceAttachment
       ? <InvoiceAttachment kind={incoming ? "pagar" : "receber"} id={record.id} attached label={record.invoiceNumber || "Anexo"} />
-      : record.invoiceNumber,
+      : record.invoiceNumber && onOpen ? <Button variant="link" size="sm" onClick={onOpen}>{record.invoiceNumber}</Button> : record.invoiceNumber,
     value: formatCurrency(incoming ? record.amountDue : record.serviceAmount),
     vat: record.vat == null ? "—" : formatCurrency(record.vat),
     technician: record.technician || (incoming && record.supplier),

@@ -254,9 +254,9 @@ export function Payables({ invoicesOnly = false }: { invoicesOnly?: boolean } = 
           <p className="text-2xl font-semibold mt-1 text-amber-600">{formatCurrency(summary.total_to_pay)}</p>
         </div>
       </div>
-      <div className="flex justify-end">
+      {!invoicesOnly && <div className="flex justify-end">
         <Button onClick={openNew}><Plus className="w-4 h-4 mr-1" /> Novo lançamento</Button>
-      </div>
+      </div>}
 
       <div className="bg-card border border-border rounded-2xl overflow-x-auto">
         <Table className="min-w-max">
@@ -310,7 +310,7 @@ export function Payables({ invoicesOnly = false }: { invoicesOnly?: boolean } = 
                       }} />
                   </TableCell>
                   {invoicesOnly ? <>
-                  <InvoiceData record={p} columns={invoiceColumns} combineVat={invoiceShowVat} />
+                  <InvoiceData record={p} columns={invoiceColumns} combineVat={invoiceShowVat} onOpen={() => setViewing(p)} />
                   <IncomingStatus record={p} />
                 </> : <>
                   {columns.map(id => {
@@ -331,8 +331,7 @@ export function Payables({ invoicesOnly = false }: { invoicesOnly?: boolean } = 
                     return <TableCell key={id} className={id === "value" || id === "vat" ? "text-right tabular-nums" : ""}><span className="block max-w-40 truncate" title={value}>{value}</span></TableCell>;
                   })}
                   <TableCell className="sticky right-26 min-w-24 border-l bg-card px-2">
-                    <span className="block max-w-20 truncate" title={p.invoiceNumber ?? undefined}>{p.invoiceNumber || (p.invoice ? "Cadastrada" : "—")}</span>
-                    <InvoiceAttachment kind="pagar" id={p.id} attached={p.invoiceAttachment} />
+                    {p.invoiceAttachment ? <InvoiceAttachment kind="pagar" id={p.id} attached label={p.invoiceNumber || "Anexo"} /> : p.invoiceNumber ? <Button variant="link" size="sm" onClick={() => setViewing(p)}>{p.invoiceNumber}</Button> : <span>{p.invoice ? "Cadastrada" : "—"}</span>}
                   </TableCell>
                   <TableCell className="sticky right-0 min-w-26 border-l bg-card px-2"><StatusBadge status={p.status} /></TableCell>
                 </>}

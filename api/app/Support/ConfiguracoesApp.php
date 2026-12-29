@@ -16,7 +16,7 @@ final class ConfiguracoesApp
         return [
             'resumo' => array_fill_keys([
                 'amassados', 'menor_25', 'de_25_a_50', 'maior_50', 'cola',
-                'aluminio', 'pintura', 'porcentagem', 'ut', 'valor_peca',
+                'aluminio', 'pintura', 'porcentagem', 'ut', 'valor_peca', 'tipo_reparo', 'fotos',
             ], true),
             'precos' => array_fill_keys([
                 'oficina_carro', 'tecnico_carro', 'tecnico_sugestao_carro',

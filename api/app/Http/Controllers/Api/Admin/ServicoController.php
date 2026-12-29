@@ -546,14 +546,15 @@ class ServicoController extends Controller
                 return response()->json(['message' => 'Serviço não encontrado.'], 404);
             }
 
-            // Apenas serviços abertos, aceitos ou cancelados podem ser excluídos.
+            // Apenas serviços em breve, aguardando, aceitos ou cancelados podem ser excluídos.
             if (! in_array($servico->status, [
+                ServicoStatusEnum::EM_BREVE,
                 ServicoStatusEnum::AGUARDANDO,
                 ServicoStatusEnum::ACEITO,
                 ServicoStatusEnum::CANCELADO,
             ], true)) {
                 return response()->json([
-                    'message' => 'Apenas serviços abertos, aceitos ou cancelados podem ser excluídos.',
+                    'message' => 'Apenas serviços em breve, aguardando, aceitos ou cancelados podem ser excluídos.',
                 ], 409);
             }
 

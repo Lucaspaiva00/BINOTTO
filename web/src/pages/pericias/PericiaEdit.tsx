@@ -6,23 +6,20 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Spinner } from "@/components/ui/spinner";
 import { userService } from "@/services/userService";
-import { periciaService, type PriceVisibility } from "@/services/periciaService";
+import { periciaService } from "@/services/periciaService";
 import { getApiErrorMessage } from "@/utils/getApiErrorMessage";
 import { useUnsavedChanges } from "@/hooks/useUnsavedChanges";
 import type { UserSelectionItem } from "@/types/user";
 
-const DEFAULT_VISIBILITY: PriceVisibility={carro:false,desmontagem:false,total:false,sugerido:false};
-function EditableValue({label,value,onChange,visible,onVisible,locked}:{
-  label:string;value:number;onChange?:(v:number)=>void;visible:boolean;onVisible:(v:boolean)=>void;locked?:boolean;
+function EditableValue({label,value,onChange,locked}:{
+  label:string;value:number;onChange?:(v:number)=>void;locked?:boolean;
 }){
   return <div className="space-y-2 rounded-xl border border-border p-4">
     <Label>{label}</Label><CurrencyInput value={value} onChange={onChange??(()=>undefined)} disabled={locked}/>
-    <label className="flex items-center gap-2 text-sm"><Switch checked={visible} onCheckedChange={onVisible}/>Exibir ao técnico</label>
   </div>;
 }
 export default function PericiaEdit() {
@@ -38,7 +35,6 @@ export default function PericiaEdit() {
   const [carValue,setCarValue]=useState(0);
   const [disassembly,setDisassembly]=useState(0);
   const [suggested,setSuggested]=useState(0);
-  const [visibility,setVisibility]=useState<PriceVisibility>(DEFAULT_VISIBILITY);
   const [password,setPassword]=useState("");
   const [publicNumber,setPublicNumber]=useState("");
   const [loading,setLoading]=useState(true);
@@ -55,12 +51,10 @@ export default function PericiaEdit() {
       setBrand(p.brand??"");setVehicleModel(p.vehicleModel??"");
       setCarValue(p.inspectionValue??p.suggestedPrice??0);
       setDisassembly(p.disassemblyValue??0);setSuggested(p.technicianSuggestedValue??0);
-      setVisibility(p.priceVisibility??{carro:true,desmontagem:true,total:true,sugerido:true});
       markSaved();
     }).catch(error=>toast.error(getApiErrorMessage(error))).finally(()=>{if(!cancelled)setLoading(false);});
     return()=>{cancelled=true;};
   },[id,markSaved]);
-  function setVisible(field:keyof PriceVisibility,v:boolean){setVisibility(c=>({...c,[field]:v}));markDirty();}
   async function submit(e:React.FormEvent){
     e.preventDefault();
     if(!password){toast.error("Informe a senha do administrador.");return;}
@@ -72,7 +66,7 @@ export default function PericiaEdit() {
         senha:password,oficina_id:Number(workshopId),placa:plate,chassi:chassis,
         marca_modelo:joined,marca:brand,modelo:vehicleModel,perito_nome:inspectorName,
         valor_pericia:carValue,valor_desmontagem:disassembly,
-        valor_sugerido_tecnico:suggested,visibilidade_valores:visibility,
+        valor_sugerido_tecnico:suggested,
       });
       markSaved();toast.success(`Perícia ${updated.publicNumber||`#${updated.id}`} atualizada.`);navigate(`/pericias/${id}`);
     }catch(error){toast.error(getApiErrorMessage(error));}finally{setSaving(false);}
@@ -90,12 +84,12 @@ export default function PericiaEdit() {
         <div className="space-y-2"><Label>Modelo</Label><Input value={vehicleModel} onChange={e=>setVehicleModel(e.target.value)}/></div>
       </section>
       <section className="rounded-2xl border border-border bg-card p-5 space-y-4">
-        <h2 className="font-semibold">Valores e visibilidade ao técnico</h2>
+        <h2 className="font-semibold">Precificação</h2>
         <div className="grid gap-3 md:grid-cols-2">
-          <EditableValue label="Valor do veículo" value={carValue} onChange={v=>{setCarValue(v);markDirty();}} visible={visibility.carro} onVisible={v=>setVisible("carro",v)}/>
-          <EditableValue label="Valor de desmontagem" value={disassembly} onChange={v=>{setDisassembly(v);markDirty();}} visible={visibility.desmontagem} onVisible={v=>setVisible("desmontagem",v)}/>
-          <EditableValue label="Valor total (calculado)" value={Math.round((carValue+disassembly)*100)/100} locked visible={visibility.total} onVisible={v=>setVisible("total",v)}/>
-          <EditableValue label="Valor sugerido pelo técnico" value={suggested} onChange={v=>{setSuggested(v);markDirty();}} visible={visibility.sugerido} onVisible={v=>setVisible("sugerido",v)}/>
+          <EditableValue label="Valor do veículo" value={carValue} onChange={v=>{setCarValue(v);markDirty();}}/>
+          <EditableValue label="Valor de desmontagem" value={disassembly} onChange={v=>{setDisassembly(v);markDirty();}}/>
+          <EditableValue label="Valor total (calculado)" value={Math.round((carValue+disassembly)*100)/100} locked/>
+          <EditableValue label="Valor sugerido pelo técnico" value={suggested} onChange={v=>{setSuggested(v);markDirty();}}/>
         </div>
       </section>
       <section className="rounded-2xl border border-amber-500/30 bg-card p-5 space-y-3">

@@ -69,6 +69,7 @@ class ContaPagarController extends Controller
             ->when($request->filled('data_ate'), fn ($query) => $query->whereRaw("$date <= ?", [$request->input('data_ate')]))
             ->when($request->filled('ordem_data'), fn ($query) =>
                 $query->orderByRaw($date.($request->input('ordem_data') === 'asc' ? ' ASC' : ' DESC')))
+            ->when($request->boolean('painel_faturas') && !$request->filled('ordem_data'), fn ($query) => $query->orderByRaw("$date DESC")->orderByDesc('updated_at'))
             ->orderByDesc('id');
 
         $today = Carbon::today()->toDateString();

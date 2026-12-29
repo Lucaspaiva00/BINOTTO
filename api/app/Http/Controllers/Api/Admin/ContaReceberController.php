@@ -110,6 +110,7 @@ class ContaReceberController extends Controller
             })
             ->when($request->filled('ordem_data'), fn ($query) =>
                 $query->orderByRaw($date.($request->input('ordem_data') === 'asc' ? ' ASC' : ' DESC')))
+            ->when($request->boolean('painel_faturas') && !$request->filled('ordem_data'), fn ($query) => $query->orderByRaw("$date DESC")->orderByDesc('updated_at'))
             ->orderByDesc('id');
 
         $invoiceTotals = [];
@@ -125,11 +126,12 @@ class ContaReceberController extends Controller
             }
         }
         $summaryQuery = (clone $query)->reorder()->select([
-            'id', 'status', 'valor_servico', 'parcelas', 'data_vencimento', 'numero_fatura', 'fatura_nome', 'fatura',
+            'id', 'oficina_id', 'status', 'valor_servico', 'parcelas', 'data_vencimento', 'numero_fatura', 'fatura_nome', 'fatura',
         ]);
         $summaryRows = $summaryQuery->get();
         $today = Carbon::today()->toDateString();
         $summary = ['balance' => 0.0, 'overdue' => 0.0, 'open_invoices' => 0];
+        $openInvoices = [];
         foreach ($summaryRows as $row) {
             $status = $row->status instanceof \BackedEnum ? $row->status->value : $row->status;
             if ($status === 'cancelado') continue;
@@ -149,9 +151,16 @@ class ContaReceberController extends Controller
                 $summary['overdue'] += $pending;
             }
             if ($pending > 0 && ($row->numero_fatura || $row->fatura_nome || $row->fatura)) {
-                $summary['open_invoices']++;
+                // Uma fatura consolidada pode incluir vários serviços. O número
+                // emitido identifica a mesma fatura em todos os lançamentos.
+                $number = mb_strtolower(trim((string) $row->numero_fatura));
+                $legacy = mb_strtolower(trim((string) $row->fatura));
+                $key = $number !== '' ? 'number:'.$number : ($legacy !== '' ? 'legacy:'.($row->oficina_id ?? 'avulsa').':'.$legacy : 'attachment:'.$row->id);
+                $openInvoices[$key] = true;
             }
         }
+
+        $summary['open_invoices'] = count($openInvoices);
 
         $contasReceber = (clone $query)->paginate($request->integer('per_page', 20));
 
